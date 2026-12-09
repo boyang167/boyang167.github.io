@@ -1,0 +1,996 @@
+<!DOCTYPE html><html lang="zh-CN"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="从 IgG 的链组成、免疫球蛋白折叠、V(D)J 重排、CDR/FR、铰链柔性、Fc 糖基化到同种型差异和酶切片段，建立读序列和读 PDB 共用的结构图。"><meta id="theme-color" name="theme-color" content="#f5f7fb"><script>
+      {
+        const LIGHT_THEME_COLOR = '#f5f7fb';
+        const DARK_THEME_COLOR = '#0d1422';
+        const syncThemeColor = (theme) => {
+          const themeColor = document.querySelector('#theme-color');
+          themeColor?.setAttribute('content', theme === 'dark' ? DARK_THEME_COLOR : LIGHT_THEME_COLOR);
+        };
+        const initialTheme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
+        document.documentElement.classList.toggle('dark', initialTheme === 'dark');
+        syncThemeColor(initialTheme);
+        window.addEventListener('theme-change', (event) => syncThemeColor(event.detail));
+      }
+    </script><title>抗体设计入门：Y 形分子、结构域、铰链与 Fc · Boyang Wang</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/_astro/about.t04Za6ld.css">
+<link rel="stylesheet" href="/_astro/_slug_.BBHBVTRi.css">
+<link rel="stylesheet" href="/_astro/_slug_.B3BXc7_W.css"></head> <body> <header class="site-header wrap" data-astro-cid-3ef6ksr2> <a class="brand" href="/" aria-label="返回首页" data-astro-cid-3ef6ksr2><span class="brand-mark" data-astro-cid-3ef6ksr2>B</span><span data-astro-cid-3ef6ksr2>Boyang Wang<span class="brand-sub" data-astro-cid-3ef6ksr2>PERSONAL TECH HUB</span></span></a> <nav id="primary-navigation" aria-label="主导航" data-astro-cid-3ef6ksr2> <a class="nav-link" href="/" data-astro-cid-3ef6ksr2>首页</a><a class="nav-link" href="/about/" data-astro-cid-3ef6ksr2>关于我</a><a class="nav-link active" href="/blog/" aria-current="page" data-astro-cid-3ef6ksr2>技术博客</a><a class="nav-link" href="/notes/" data-astro-cid-3ef6ksr2>笔记</a><a class="nav-link" href="/knowledge/" data-astro-cid-3ef6ksr2>知识库</a><a class="nav-link" href="/skills/" data-astro-cid-3ef6ksr2>Skill</a> </nav> <div class="header-actions" data-astro-cid-3ef6ksr2> <button class="language-button" id="language-toggle" aria-label="切换语言" title="切换语言" data-astro-cid-3ef6ksr2>EN</button> <button class="icon-button" id="theme-toggle" type="button" aria-label="切换深色模式" title="切换深色模式" aria-pressed="false" data-astro-cid-3ef6ksr2>◐</button> <a class="icon-button github-link" href="https://github.com/boyang167" target="_blank" rel="noopener noreferrer" aria-label="GitHub：boyang167" title="GitHub · boyang167" data-astro-cid-3ef6ksr2> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-astro-cid-3ef6ksr2> <path fill="currentColor" d="M12 0C5.37 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.565 22.092 24 17.592 24 12c0-6.627-5.373-12-12-12z" data-astro-cid-3ef6ksr2></path> </svg> </a> <div class="header-cta" aria-label="联系与社交" data-astro-cid-3ef6ksr2> <a class="contact-pill" href="/about/#contact" data-astro-cid-3ef6ksr2>联系我 <span aria-hidden="true" data-astro-cid-3ef6ksr2>↗</span></a> </div> <button class="menu-toggle" id="menu-toggle" aria-label="打开导航" aria-controls="primary-navigation" aria-expanded="false" data-astro-cid-3ef6ksr2>☰</button> </div> </header> <script type="module">const t=document.querySelector("#language-toggle"),a=document.querySelector("#theme-toggle"),s=document.querySelector("#menu-toggle"),i=(e=document.documentElement.lang)=>{const n=document.documentElement.classList.contains("dark"),l=e==="en"?n?"Switch to light mode":"Switch to dark mode":n?"切换浅色模式":"切换深色模式";a?.setAttribute("aria-pressed",String(n)),a?.setAttribute("aria-label",l),a?.setAttribute("title",l)};a?.addEventListener("click",()=>{const e=document.documentElement.classList.toggle("dark");localStorage.setItem("theme",e?"dark":"light"),i(),window.dispatchEvent(new CustomEvent("theme-change",{detail:e?"dark":"light"}))});i();const d=()=>{const e=document.documentElement.lang==="en";t&&(t.textContent=e?"ZH":"EN"),t&&t.setAttribute("aria-label",e?"Switch to Chinese":"切换到英文"),t&&t.setAttribute("title",e?"Switch to Chinese":"切换到英文")};t?.addEventListener("click",()=>{const e=document.documentElement.lang==="en"?"zh":"en";window.dispatchEvent(new CustomEvent("language-change",{detail:e})),d(),c(o?.classList.contains("menu-open")??!1)});window.addEventListener("language-change",e=>i(e.detail));d();const o=document.querySelector(".site-header"),c=e=>{o?.classList.toggle("menu-open",e),s?.setAttribute("aria-expanded",String(e));const n=document.documentElement.lang==="en";s?.setAttribute("aria-label",n?e?"Close navigation":"Open navigation":e?"关闭导航":"打开导航")},u=()=>c(!1);c(!1);s?.addEventListener("click",()=>{c(!o?.classList.contains("menu-open"))});o?.querySelectorAll("nav a").forEach(e=>e.addEventListener("click",u));document.addEventListener("keydown",e=>{e.key==="Escape"&&u()});</script>  <main> <article class="wrap post-page" data-astro-cid-7jjqptxk> <header class="post-top" data-astro-cid-7jjqptxk> <a class="text-link post-back" href="/blog/" data-astro-cid-7jjqptxk>← 返回技术博客</a> <div class="post-banner" data-astro-cid-7jjqptxk> <span class="post-banner-icon" aria-hidden="true" data-astro-cid-7jjqptxk>🧬</span> </div> <div class="post-head" data-astro-cid-7jjqptxk> <div class="eyebrow" data-astro-cid-7jjqptxk>生物制药</div> <h1 data-astro-cid-7jjqptxk>抗体设计入门：Y 形分子、结构域、铰链与 Fc</h1> <p class="post-lead" data-astro-cid-7jjqptxk>从 IgG 的链组成、免疫球蛋白折叠、V(D)J 重排、CDR/FR、铰链柔性、Fc 糖基化到同种型差异和酶切片段，建立读序列和读 PDB 共用的结构图。</p> <p class="post-meta muted" data-astro-cid-7jjqptxk> <span data-astro-cid-7jjqptxk>Boyang Wang</span> <span class="post-meta-sep" data-astro-cid-7jjqptxk>·</span> <span data-astro-cid-7jjqptxk>2026-11-24</span> <span class="post-meta-sep" data-astro-cid-7jjqptxk>·</span> <span data-astro-cid-7jjqptxk>阅读 22 分钟</span> </p> </div> </header> <div class="post-layout" data-astro-cid-7jjqptxk> <aside class="post-toc article-toc-panel" aria-label="本文目录"> <div class="toc-panel-head"> <p class="post-toc-title">本文目录</p> <button type="button" class="toc-panel-hide" aria-expanded="true" aria-controls="article-toc-nav" data-i18n-label-zh="隐藏目录" data-i18n-label-en="Hide table of contents"> <span class="toc-panel-hide-icon" aria-hidden="true"></span> </button> </div> <nav id="article-toc-nav" class="post-toc-nav"> <div class="toc-branch"><a href="#1-整分子两臂和一条茎" class="post-toc-link depth-2 toc-branch-leaf">1. 整分子：两臂和一条茎</a></div><div class="toc-branch"><a href="#2-链有多长分子有多重" class="post-toc-link depth-2 toc-branch-leaf">2. 链有多长，分子有多重</a></div><div class="toc-branch"><a href="#3-免疫球蛋白折叠和域的排列" class="post-toc-link depth-2 toc-branch-leaf">3. 免疫球蛋白折叠和域的排列</a></div><div class="toc-branch"><a href="#4-可变区谁真正接触抗原" class="post-toc-link depth-2 toc-branch-leaf">4. 可变区：谁真正接触抗原</a></div><div class="toc-branch toc-branch--parent"><script type="module">const n=t=>{document.querySelectorAll(".toc-branch-toggle").forEach(e=>{const c=e.getAttribute("aria-expanded")==="true",a=c?e.dataset.i18nAriaZh:e.dataset.i18nExpandZh,o=c?e.dataset.i18nAriaEn:e.dataset.i18nExpandEn;e.setAttribute("aria-label",t==="en"?o??"":a??"")})},r=()=>{document.querySelectorAll(".toc-branch-toggle").forEach(t=>{t.dataset.tocCollapseBound!=="1"&&(t.dataset.tocCollapseBound="1",t.addEventListener("click",()=>{const c=t.closest(".toc-branch")?.querySelector(":scope > .toc-branch-children"),a=t.getAttribute("aria-expanded")==="true";t.setAttribute("aria-expanded",String(!a)),c?.classList.toggle("is-collapsed",a),n(document.documentElement.lang)}))}),n(document.documentElement.lang)};r();window.addEventListener("language-change",t=>{n(t.detail)});window.expandTocBranchForLink=t=>{let e=t.closest(".toc-branch");for(;e;){const c=e.querySelector(":scope > .toc-branch-children"),a=e.querySelector(":scope > .toc-branch-head .toc-branch-toggle");c?.classList.remove("is-collapsed"),a?.setAttribute("aria-expanded","true"),e=e.parentElement?.closest(".toc-branch")??null}n(document.documentElement.lang)};</script><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#5-VDJ-基因可变区是拼出来的" class="post-toc-link depth-2">5. VDJ 基因：可变区是拼出来的</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#51-人的三套基因座" class="post-toc-link depth-3 toc-branch-leaf">5.1 人的三套基因座</a></div><div class="toc-branch"><a href="#52-细胞里按什么顺序发生" class="post-toc-link depth-3 toc-branch-leaf">5.2 细胞里按什么顺序发生</a></div><div class="toc-branch"><a href="#53-重链VDJ-各写成哪一段" class="post-toc-link depth-3 toc-branch-leaf">5.3 重链：V、D、J 各写成哪一段</a></div><div class="toc-branch"><a href="#54-轻链只有-VJ没有-D" class="post-toc-link depth-3 toc-branch-leaf">5.4 轻链：只有 V–J，没有 D</a></div><div class="toc-branch"><a href="#55-多样性从哪来分别改写序列的哪一层" class="post-toc-link depth-3 toc-branch-leaf">5.5 多样性从哪来，分别改写序列的哪一层</a></div><div class="toc-branch"><a href="#56-怎样才算一次能用的重排" class="post-toc-link depth-3 toc-branch-leaf">5.6 怎样才算一次能用的重排</a></div><div class="toc-branch"><a href="#57-基因名怎么读注释要留下什么" class="post-toc-link depth-3 toc-branch-leaf">5.7 基因名怎么读，注释要留下什么</a></div></div></div><div class="toc-branch"><a href="#6-铰链两臂怎么摆从哪里被切开" class="post-toc-link depth-2 toc-branch-leaf">6. 铰链：两臂怎么摆，从哪里被切开</a></div><div class="toc-branch"><a href="#7-Fc糖链和三套受体界面" class="post-toc-link depth-2 toc-branch-leaf">7. Fc、糖链和三套受体界面</a></div><div class="toc-branch"><a href="#8-同种型改的是恒定区架构" class="post-toc-link depth-2 toc-branch-leaf">8. 同种型改的是恒定区架构</a></div><div class="toc-branch"><a href="#9-蛋白酶从铰链的哪一侧切" class="post-toc-link depth-2 toc-branch-leaf">9. 蛋白酶从铰链的哪一侧切</a></div><div class="toc-branch"><a href="#10-打开-PDB-时按这个顺序看" class="post-toc-link depth-2 toc-branch-leaf">10. 打开 PDB 时按这个顺序看</a></div><div class="toc-branch"><a href="#11-和后面笔记的接口" class="post-toc-link depth-2 toc-branch-leaf">11. 和后面笔记的接口</a></div><div class="toc-branch"><a href="#自测" class="post-toc-link depth-2 toc-branch-leaf">自测</a></div><div class="toc-branch"><a href="#小结" class="post-toc-link depth-2 toc-branch-leaf">小结</a></div> </nav> </aside> <script type="module">const u="portal-article-toc-hidden",y=()=>document.documentElement.lang,i=()=>{const t=y()!=="en";document.querySelectorAll(".toc-panel-hide").forEach(o=>{o.setAttribute("aria-label",t?o.dataset.i18nLabelZh??"":o.dataset.i18nLabelEn??"")}),document.querySelectorAll(".toc-panel-restore").forEach(o=>{o.textContent=t?o.dataset.i18nTextZh??"":o.dataset.i18nTextEn??"",o.setAttribute("aria-label",t?o.dataset.i18nAriaZh??"":o.dataset.i18nAriaEn??"")})},p=e=>e.closest(".detail-layout, .post-layout");let l=null;const d=e=>{l=e;let t=document.body.querySelector(".toc-panel-restore");return t||(t=document.createElement("button"),t.type="button",t.className="toc-panel-restore",t.hidden=!0,t.dataset.i18nTextZh="目录",t.dataset.i18nTextEn="TOC",t.dataset.i18nAriaZh="显示目录",t.dataset.i18nAriaEn="Show table of contents",t.textContent="目录",document.body.appendChild(t),t.addEventListener("click",()=>{l&&r(l,!1)})),t},r=(e,t)=>{const n=e.querySelector(".article-toc-panel")?.querySelector(".toc-panel-hide"),a=d(e);e.classList.toggle("layout--toc-hidden",t),e.classList.toggle("post-layout--solo",t&&e.classList.contains("post-layout")),e.classList.toggle("detail-layout--no-toc",t&&e.classList.contains("detail-layout")),n?.setAttribute("aria-expanded",String(!t)),a&&(a.hidden=!t);try{localStorage.setItem(u,t?"1":"0")}catch{}i()},g=()=>{document.querySelectorAll(".article-toc-panel").forEach(e=>{const t=p(e);if(!t||e.dataset.tocPanelBound==="1")return;e.dataset.tocPanelBound="1";const o=e.querySelector(".toc-panel-hide");d(t),o?.addEventListener("click",()=>r(t,!0));let n=!1;try{n=localStorage.getItem(u)==="1"}catch{n=!1}r(t,n)}),i()},s=()=>{const t=document.querySelector(".detail-layout:not(.layout--toc-hidden), .post-layout:not(.layout--toc-hidden)")?.querySelector(".article-toc-panel"),o=t?.querySelector(".toc-link.is-active, .post-toc-link.is-active");if(!t||!o||t.scrollHeight<=t.clientHeight+1)return;const n=t.getBoundingClientRect(),a=o.getBoundingClientRect(),c=12;a.top<n.top+c?t.scrollTop-=n.top+c-a.top:a.bottom>n.bottom-c&&(t.scrollTop+=a.bottom-n.bottom+c)},h=()=>{const t=document.querySelector(".detail-layout, .post-layout")?.querySelector(".toc-nav, .post-toc-nav");if(!t||t.dataset.tocAutoscrollBound==="1")return;t.dataset.tocAutoscrollBound="1",t.addEventListener("click",()=>requestAnimationFrame(s)),new MutationObserver(()=>s()).observe(t,{subtree:!0,attributes:!0,attributeFilter:["class"]});let n=0;window.addEventListener("scroll",()=>{n||(n=requestAnimationFrame(()=>{n=0,s()}))},{passive:!0})};g();h();window.addEventListener("language-change",()=>i());</script>  <div class="post-main" data-astro-cid-7jjqptxk> <div class="post-prose prose" data-astro-cid-7jjqptxk><blockquote>
+<p><strong>系列笔记</strong>：<a href="/blog/bioinformatics/antibody_design_basics/">分类术语</a> · <a href="/blog/bioinformatics/antibody_rational_design_tools/">从头设计开源工具</a> · <a href="/blog/bioinformatics/antibodyknowledge1/">序列注释与 Fc 工程</a> · <a href="/blog/bioinformatics/antibody_algorithm_overview/">算法总览</a> · <a href="/blog/bioinformatics/trastuzumab/">Trastuzumab 案例</a></p>
+</blockquote>
+<p>上一篇把抗体按同种型、格式和用途贴上标签。这篇回答标签下面的分子长什么样：一条 IgG 从 N 端到 C 端有哪些域，哪些界面配对，可变区由哪些 V、D、J 基因拼成，铰链和糖链各自管什么，以及打开 PDB 时先看哪里。</p>
+<p>抗体是 B 细胞分化出的浆细胞分泌的糖蛋白，也能以 B 细胞受体（B cell receptor，BCR）的形式锚在膜上。BCR 的抗原识别部分与分泌型抗体的可变区同源，膜上多一段跨膜区和胞内尾。下面以血清中最常见的 IgG 为默认图。</p>
+<p>位点若无说明，Fc 讨论用 EU 编号。PDB 里的残基序号以该结构文件为准，和 EU、Kabat、IMGT 都需要一次映射。</p>
+<hr>
+<h2 id="1-整分子两臂和一条茎">1. 整分子：两臂和一条茎</h2>
+<p>血清 IgG 是单体，两条重链（Heavy chain，H）和两条轻链（Light chain，L）靠二硫键和非共价界面组成异四聚体，分子式 H₂L₂。外形是 Y：两臂是抗原结合片段 Fab，茎是可结晶片段 Fc，中间是铰链。</p>
+<p><img src="/blog-media/img/bioinformatics/antibody-drug-delivery-overview.png" alt="IgG 的 Y 形结构：Fab、铰链、Fc、结构域与二硫键"></p>
+<p align="center"><em>图 1：每条臂是 VH–CH1 与 VL–CL；铰链连接两臂和茎部；Fc 为两条重链的 CH2–CH3，CH2 上带 N-糖链。S 表示半胱氨酸之间的二硫键。</em></p>
+
+<table>
+<thead>
+<tr>
+<th>分区</th>
+<th>含有的结构域</th>
+<th>功能</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Fab</td>
+<td>一条重链的 VH–CH1，加一条轻链的 VL–CL</td>
+<td>一个抗原结合位点</td>
+</tr>
+<tr>
+<td>铰链</td>
+<td>CH1 与 CH2 之间的肽段，不是独立的 β 桶</td>
+<td>让两臂相对 Fc 摆动，并提供重链之间的二硫键</td>
+</tr>
+<tr>
+<td>Fc</td>
+<td>两条重链的 CH2–CH3</td>
+<td>结合 Fcγ 受体、补体 C1q 和 FcRn</td>
+</tr>
+</tbody></table>
+<p>一个 Fab 只有一个结合位点。IgG 有两个 Fab，所以是双价分子。价、亲和力和亲和力增强的差别见 <a href="/blog/bioinformatics/antibody_design_basics/">分类术语</a>。</p>
+<p>Fab、Fc 这两个名字来自蛋白酶切下来的片段：能结合抗原的叫 Fab，容易结晶的叫 Fc。工程里说的 scFv、VHH 是另一条路线，见第 9 节。</p>
+<hr>
+<h2 id="2-链有多长分子有多重">2. 链有多长，分子有多重</h2>
+<table>
+<thead>
+<tr>
+<th>链或分子</th>
+<th>大约规模</th>
+<th>结构要点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>轻链</td>
+<td>约 214 个残基，约 25 kDa</td>
+<td>VL + CL；哺乳动物为 κ 或 λ，同一分子两条轻链型别一致</td>
+</tr>
+<tr>
+<td>IgG 重链</td>
+<td>约 450 个残基，约 50 kDa</td>
+<td>VH + CH1 + 铰链 + CH2 + CH3；铰链长度随亚类变化</td>
+</tr>
+<tr>
+<td>IgG 单体</td>
+<td>约 150 kDa</td>
+<td>血清主力；人 IgG 半衰期大约三周，主要靠 FcRn 再循环</td>
+</tr>
+<tr>
+<td>分泌型 IgM</td>
+<td>约 970 kDa</td>
+<td>多为 (H₂L₂)₅，另加 J 链</td>
+</tr>
+<tr>
+<td>分泌型 IgA 二聚体</td>
+<td>约 385 kDa</td>
+<td>二聚体、J 链，再加分泌片</td>
+</tr>
+</tbody></table>
+<p>IgG、IgA、IgD 的重链恒定区是 CH1–铰链–CH2–CH3。IgM 和 IgE 没有 IgG 那种铰链，恒定区是 CH1–CH2–CH3–CH4。</p>
+<p>J 链参与分泌型 IgM 和 IgA 的多聚组装。分泌片来自上皮细胞的多聚免疫球蛋白受体，留在分泌型 IgA 上，和黏膜转运有关。</p>
+<hr>
+<h2 id="3-免疫球蛋白折叠和域的排列">3. 免疫球蛋白折叠和域的排列</h2>
+<p>每个免疫球蛋白结构域是一个三明治式 β 桶：两层反平行 β 片夹着疏水核心，域内一对保守二硫键把两层扣住。VH、VL、CH、CL 共用这套折叠。可变域在桶的一端伸出高变环，恒定域用表面残基做配对和受体识别。</p>
+<p>IgG 一条臂从 N 端到 C 端的顺序是：</p>
+<pre><code class="language-text">轻链    N — VL — CL — C
+重链    N — VH — CH1 — 铰链 — CH2 — CH3 — C
+</code></pre>
+<p>配对发生在两侧的对应域上，而不是沿一条链前后粘在一起：</p>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart TB
+  subgraph FabArm[&quot;Fab&quot;]
+    direction LR
+    VH[&quot;VH&quot;] --- VL[&quot;VL&quot;]
+    CH1[&quot;CH1&quot;] --- CL[&quot;CL&quot;]
+  end
+  Hinge[&quot;铰链&lt;br/&gt;延伸肽，重链–重链二硫键&quot;]
+  subgraph FcStem[&quot;Fc&quot;]
+    direction LR
+    CH2a[&quot;CH2 + N-糖&quot;] --- CH2b[&quot;CH2 + N-糖&quot;]
+    CH3a[&quot;CH3&quot;] --- CH3b[&quot;CH3&quot;]
+  end
+  FabArm --&gt; Hinge --&gt; FcStem</pre></div>
+<p>VH–VL 构成识别核心 Fv。CH1–CL 把这条臂固定成稳定的 Fab。两条 CH3 相互堆积，是 Fc 二聚的主要界面。CH2 之间隔着糖链，接触不如 CH3 紧密。铰链富含脯氨酸，保持伸展，所以蛋白酶容易从这里切开。</p>
+<hr>
+<h2 id="4-可变区谁真正接触抗原">4. 可变区：谁真正接触抗原</h2>
+<p>VH 和 VL 各自含三段高变环，合称互补决定区（CDR）：重链 H1、H2、H3，轻链 L1、L2、L3。环之间是骨架区 FR1–FR4，负责维持 β 桶和两条可变域的配对角度。</p>
+<p><img src="/blog-media/img/bioinformatics/antibody-igg-heavy-chain-domains.png" alt="VH 与 VL 上 FR 和 CDR 的交替排列"></p>
+<p align="center"><em>图 2：VH、VL 都按 FR1–CDR1–FR2–CDR2–FR3–CDR3–FR4 排列。红色是 CDR，其余是骨架。</em></p>
+
+<p>六条环里，CDR-H3 的长度和构象变化最大。它落在重链 V、D、J 的连接处。轻链没有 D 片段，CDR-L3 只由 V 和 J 的连接处形成。每一段胚系基因对应哪一条 FR 或 CDR，见下一节。</p>
+<p>互补位以 CDR 为主，骨架残基也会参与接触或决定环的朝向。结合既可以接近预先互补的构象，也可以在接触后发生诱导契合；亲和力是焓和熵一起决定的，不能只看成「形状对上了」。</p>
+<p>读文献和做人源化时要声明编号方案：</p>
+<table>
+<thead>
+<tr>
+<th>方案</th>
+<th>擅长的事</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Kabat</td>
+<td>按序列变异划 CDR，便于和早期文献对照</td>
+</tr>
+<tr>
+<td>Chothia</td>
+<td>按结构中的环位置修正部分边界</td>
+</tr>
+<tr>
+<td>IMGT</td>
+<td>面向免疫遗传学和数据库，序列与结构较好对齐</td>
+</tr>
+</tbody></table>
+<p>同一条序列在不同方案下，CDR 边界可以差几个残基。移植 CDR、统计回复突变之前先固定一种方案。</p>
+<hr>
+<h2 id="5-VDJ-基因可变区是拼出来的">5. V<span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span></span></span></span>J 基因：可变区是拼出来的</h2>
+<p>可变区的氨基酸序列不是一条胚系基因直接编码的。在 B 细胞发育早期，胚系 DNA 上分开存放的基因片段（gene segment）经 V<span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span></span></span></span>J 重组剪开再接上。重链有 D，轻链没有，所以重链写作 VDJ，轻链写作 VJ；括号里的 D 表示只有重链带这个片段。</p>
+<p>这个拼接由重组激活基因（recombination-activating gene，RAG）编码的 RAG1/RAG2 复合物完成。RAG 只在淋巴细胞发育早期表达。它识别每个片段旁侧的重组信号序列（recombination signal sequence，RSS）：七聚体、12 bp 或 23 bp 间隔、九聚体。RAG 在 RSS 处做位点特异的 DNA 断裂，编码端再重新连接。断裂只发生在一条 12 bp RSS 和一条 23 bp RSS 之间，这就是 12/23 规则。</p>
+<p>把免疫遗传学和上一节的结构分区对齐，就是要回答：哪一段胚系 DNA 写成哪一段 FR 或 CDR。</p>
+<h3 id="51-人的三套基因座">5.1 人的三套基因座</h3>
+<p><img src="/blog-media/img/bioinformatics/antibody-vdj-loci.png" alt="人类抗体胚系基因座：IGH 先 D–J 再 V–DJ，IGK 与 IGL 直接 V–J"></p>
+<p align="center"><em>图 3：方块数量只表示「有很多个」，不是基因个数。重链必须经过 D；两条轻链基因座都没有 D。</em></p>
+
+<table>
+<thead>
+<tr>
+<th>链</th>
+<th>基因座</th>
+<th>染色体</th>
+<th>片段</th>
+<th>重排</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>重链</td>
+<td>IGH</td>
+<td>14q32</td>
+<td>IGHV、IGHD、IGHJ，后面是 Cμ、Cδ、Cγ、Cα、Cε</td>
+<td>先 D–J，再 V 连到 DJ</td>
+</tr>
+<tr>
+<td>轻链 κ</td>
+<td>IGK</td>
+<td>2p11</td>
+<td>IGKV、IGKJ、一份 Cκ</td>
+<td>V 直接连 J</td>
+</tr>
+<tr>
+<td>轻链 λ</td>
+<td>IGL</td>
+<td>22q11</td>
+<td>IGLV、IGLJ、多份 Cλ</td>
+<td>V 直接连 J</td>
+</tr>
+</tbody></table>
+<p>功能基因大约是这个量级：IGHV 约 40 个、IGHD 23 个、IGHJ 6 个；IGKV 约 30 余个、IGKJ 5 个；IGLV 约 30 个、IGLJ 4–5 个。每个基因还有等位基因，假基因和开放读框不会贡献功能性多肽。精确数目随单体型和 IMGT 版本变化，注释时以所用参考库为准，不要把上表写成固定库存。</p>
+<p>IGH 上 V 的下游和 J 的上游都是 23 bp 间隔，D 的两侧都是 12 bp。因此 V 可以连 D，D 可以连 J，V 不能跳过 D 直接连 J。IGK 是 V 侧 12 bp、J 侧 23 bp；IGL 正好相反。两边都满足 12/23，所以轻链是一次 V–J 连接。</p>
+<h3 id="52-细胞里按什么顺序发生">5.2 细胞里按什么顺序发生</h3>
+<p>重链在前 B 细胞里先完成。D 先连到某个 J，中间的 DNA 被环出删除；然后某个 V 再连到这个 DJ。连成的重链如果能折叠，就和替代轻链（VpreB 与 λ5）组成前 B 细胞受体，细胞才进入轻链重排。</p>
+<p>轻链在前 B 细胞阶段进行，通常先试 κ。一条等位基因失败，再试另一条；κ 都失败，才重排 λ。同一个分子上两条轻链型别一致。一个细胞最终只稳定表达一种重链和一种轻链，这是等位基因排斥的结果。</p>
+<p>重排完成后，可变区成为一个外显子，再和下游的恒定区（C）基因一起转录、剪接。Ig 类别由重链 C 区决定：最初是 Cμ（和同时表达的 Cδ），对应 IgM、IgD。类别转换重组（class switch recombination，CSR）发生在 V<span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span></span></span></span>J 之后，把已经形成的 VDJ 从 Cμ 改接到 Cγ、Cα 或 Cε。VH 序列保持不变，同一对 VH/VL 的抗原特异性还在，变的是效应功能，例如从 IgM 换成 IgG。CSR 切的是恒定区上游的转换区，不重新打开 V、D、J。</p>
+<h3 id="53-重链VDJ-各写成哪一段">5.3 重链：V、D、J 各写成哪一段</h3>
+<p><img src="/blog-media/img/bioinformatics/antibody-vdj-fr-cdr-map.png" alt="V<span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span></span></span></span>J 基因片段与可变区 FR/CDR 的对应，以及 CDR3 连接区的删、P、N"></p>
+<p align="center"><em>图 4：V<span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span></span></span></span>J 基因片段与 FR/CDR 的对应。上带是结构分区，下带是胚系片段。CDR-H3 跨在 V 末端、D 和 J 前端；CDR-L3 只有 V 和 J。</em></p>
+
+<p>按 IMGT 的保守锚点，重链三段片段的分工是：</p>
+<table>
+<thead>
+<tr>
+<th>片段</th>
+<th>写成的结构</th>
+<th>对识别的意义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>V<sub>H</sub>（IGHV）</td>
+<td>FR1、CDR-H1、FR2、CDR-H2、整个 FR3，再加 CDR-H3 最 N 端的几个残基</td>
+<td>CDR-H1、CDR-H2 的序列主要来自所选 V 片段。FR3 结束于 104 位半胱氨酸，这个半胱氨酸属于 V，不属于 J</td>
+</tr>
+<tr>
+<td>D（IGHD）</td>
+<td>CDR-H3 的中段</td>
+<td>只有重链有。D 以某个读框插入，是 H3 长度和序列多样性的核心来源之一</td>
+</tr>
+<tr>
+<td>J<sub>H</sub>（IGHJ）</td>
+<td>CDR-H3 的 C 端，加上整个 FR4</td>
+<td>J 从 CDR3 内部开始，写到 118 位色氨酸，后面才是 FR4。FR4 上常见 WGXG</td>
+</tr>
+</tbody></table>
+<p>因此 CDR-H3 的氨基酸几乎全在 V–D–J 连接区（junction）：V 的 3′ 末端、整段 D、J 的 5′ 末端，再加上末端修剪和 P、N 核苷酸。结构库里人源 CDR-H3 的常见长度大约是 3–25 个残基，更长的也有。长度和环的走向都缺少其余五条 CDR 那种有限的规范构象，所以 H3 是结构预测里最难的一段。</p>
+<p>IMGT 把这对锚点编成 104 和 118，中间的 105–117 定义为 CDR3。注释、人源化和突变表都先声明用的是这套边界，还是 Kabat、Chothia。</p>
+<h3 id="54-轻链只有-VJ没有-D">5.4 轻链：只有 V–J，没有 D</h3>
+<p>轻链基因座没有 D。κ 是 Vκ 直接连 Jκ，λ 是 Vλ 直接连 Jλ。图 4 下半就是这条轻链。</p>
+<table>
+<thead>
+<tr>
+<th>区段</th>
+<th>来自哪段胚系 DNA</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>FR1、CDR-L1、FR2、CDR-L2、整个 FR3</td>
+<td>V 片段。CDR-L1、CDR-L2 因此主要由所选 V 基因决定</td>
+</tr>
+<tr>
+<td>CDR-L3</td>
+<td>完全由 V 的 3′ 端和 J 的 5′ 端接成，中间同样有修剪和 P、N 添加</td>
+</tr>
+<tr>
+<td>FR4</td>
+<td>J 片段的其余部分，锚点是 118 位苯丙氨酸，常见 FGXG</td>
+</tr>
+</tbody></table>
+<p>因为没有 D 插入，CDR-L3 的长度和序列变化通常小于 CDR-H3。κ 的 CDR-L1 可以比较长，那是 Vκ 基因库自身的长度差异，不是多出来一个 D。</p>
+<p>同一个抗体分子的两条轻链要么都是 κ，要么都是 λ。人血清里 κ 通常多于 λ，这和发育时先重排 κ、以及 κ/λ 的 V 基因库大小都有关。两种轻链的 VL 都是同一套免疫球蛋白折叠，配对几何不因型别而换成另一种拓扑。</p>
+<h3 id="55-多样性从哪来分别改写序列的哪一层">5.5 多样性从哪来，分别改写序列的哪一层</h3>
+<table>
+<thead>
+<tr>
+<th>机制</th>
+<th>发生位置</th>
+<th>主要影响</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>V/D/J 组合</td>
+<td>选择哪条胚系片段</td>
+<td>重链库容按 V×D×J 相乘，轻链按 V×J 相乘</td>
+</tr>
+<tr>
+<td>连接区修剪</td>
+<td>各片段的编码端</td>
+<td>CDR3 变短；切掉的碱基数不是 3 的倍数时，读框改变</td>
+</tr>
+<tr>
+<td>P 核苷酸 / N 核苷酸</td>
+<td>片段与片段的连接处</td>
+<td>P 是发夹打开留下的回文碱基，仍来自片段自身末端。N 由 TdT 随机添加，不是任何胚系片段编码的。重链重排时 TdT 更活跃，所以 H3 更不规则</td>
+</tr>
+<tr>
+<td>体细胞超突变（SHM）</td>
+<td>重排完成之后的生发中心，作用在已经拼好的 V 区</td>
+<td>亲和力成熟。点突变落在 CDR，也会落到 FR</td>
+</tr>
+</tbody></table>
+<p>SHM 不属于胚系重排。它由激活诱导的胞苷脱氨酶（activation-induced cytidine deaminase，AID）在生发中心里启动，改写的是已经形成的 CDR 和 FR。读亲和力成熟的序列时，要把刚重排出来的 V<span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span></span></span></span>J 和后来叠加上去的超突变分开：相对 IGHV3-23 的氨基酸差异里，有一部分是生发中心之后才写入的。</p>
+<p>AID 也参与类别转换。两件事的靶点不同：SHM 打在 V 区及其附近，CSR 打在恒定区上游的转换区。前者改抗原结合序列，后者只换 C 基因。</p>
+<p>D 片段短，又能按三个读框翻译，有的读框里带终止密码子，两端还常被切掉。所以软件给出的 D 基因调用，置信度通常低于 V 和 J。V 用 FR1–FR3 就能较稳定地找到最近的等位基因；J 靠 CDR3 后半和 FR4；D 往往只是连接区里的一段候选。</p>
+<h3 id="56-怎样才算一次能用的重排">5.6 怎样才算一次能用的重排</h3>
+<p>能表达的重排需要同时满足：从 104 位半胱氨酸连续翻译到 118 位色氨酸（重链）或苯丙氨酸（轻链），读框不断，中间没有提前终止。大约三分之二的随机连接会错框。错框的等位基因可以留在基因组里，但不会成为这条抗体的多肽。</p>
+<h3 id="57-基因名怎么读注释要留下什么">5.7 基因名怎么读，注释要留下什么</h3>
+<p>一条人重链可变区基因名可以拆开读。以 <code>IGHV3-23*01</code> 为例：</p>
+<table>
+<thead>
+<tr>
+<th>片段</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>IGH</td>
+<td>重链基因座</td>
+</tr>
+<tr>
+<td>V</td>
+<td>片段类型，此外还有 D、J、C</td>
+</tr>
+<tr>
+<td>3</td>
+<td>亚群</td>
+</tr>
+<tr>
+<td>23</td>
+<td>该亚群里的基因编号</td>
+</tr>
+<tr>
+<td>*01</td>
+<td>等位基因</td>
+</tr>
+</tbody></table>
+<p>轻链对应写成 <code>IGKV1-39*01</code>、<code>IGKJ2</code>，或 <code>IGLV2-14*01</code>、<code>IGLJ2</code>。重链还要记录 D 和 J，例如 <code>IGHD3-10</code>、<code>IGHJ4</code>。</p>
+<p>序列注释至少留下：物种、链型（κ 或 λ）、最接近的 V 等位基因和 J 等位基因、D 调用及其不确定说明、CDR3 氨基酸、连接是否保持读框。相似度通常在 V 区、不含连接区的范围内计算。和参考胚系的差异表怎么出，见 <a href="/blog/bioinformatics/antibodyknowledge1/">序列注释与 Fc 工程</a>。最接近某条胚系，只说明序列参照，不能单独证明这是发育上的真实亲本克隆。</p>
+<hr>
+<h2 id="6-铰链两臂怎么摆从哪里被切开">6. 铰链：两臂怎么摆，从哪里被切开</h2>
+<p>IgG 铰链在 CH1 和 CH2 之间。它让 Fab 相对 Fc 摆动，从而决定两个结合位点之间的距离和张角。膜上抗原被双价抗体交联时，这个几何会影响受体能不能被拉到一起。</p>
+<p>铰链里的半胱氨酸形成重链之间的二硫键，数目和序列随亚类变化：</p>
+<table>
+<thead>
+<tr>
+<th>亚类</th>
+<th>铰链上值得记住的差别</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>IgG1</td>
+<td>核心基序 CPPC，两对重链间二硫键；治疗抗体最常见</td>
+</tr>
+<tr>
+<td>IgG2</td>
+<td>铰链半胱氨酸更多，轻链–重链的连接方式也有异构</td>
+</tr>
+<tr>
+<td>IgG3</td>
+<td>铰链很长，链间二硫键多，效应功能强，蛋白酶也更容易切</td>
+</tr>
+<tr>
+<td>IgG4</td>
+<td>核心基序 CPSC；天然 IgG4 可发生半分子交换，S228P 用来压住这种交换</td>
+</tr>
+</tbody></table>
+<p>EU 编号是按人 IgG1 恒定区定下的一套残基号。文献里的 Asn297 就是这套编号下 CH2 的 N-糖基化位点。换亚类、换物种或打开另一套编号时，要先比对再引用这个号。晶体结构里的序号经常从 1 重新计，或者只包含表达出来的片段，不能直接当成 EU 号。</p>
+<hr>
+<h2 id="7-Fc糖链和三套受体界面">7. Fc、糖链和三套受体界面</h2>
+<p>Fc 对外的功能来自几块不同的表面，加上 CH2 上的糖链。</p>
+<table>
+<thead>
+<tr>
+<th>相互作用</th>
+<th>主要落在哪</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Fcγ 受体</td>
+<td>下铰链和 CH2</td>
+<td>ADCC、ADCP 等细胞效应；NK 细胞上的 FcγRIIIa（CD16）是 ADCC 的主要受体</td>
+</tr>
+<tr>
+<td>补体 C1q</td>
+<td>CH2</td>
+<td>启动 CDC</td>
+</tr>
+<tr>
+<td>FcRn</td>
+<td>CH2–CH3 界面</td>
+<td>在酸性内体中结合 IgG，回到中性环境后释放，从而延长血清半衰期</td>
+</tr>
+</tbody></table>
+<p>人 IgG1 的 N-糖链接在 EU 297 位天冬酰胺上，位于两个 CH2 之间。糖链撑开两个 CH2，并影响 Fcγ 受体结合的偏向。核心岩藻糖会妨碍 FcγRIIIa 靠近，去掉核心岩藻糖常增强 ADCC，这是糖工程抗体的一个主要抓手。糖型本身用色谱和质谱看，不写在氨基酸序列里；序列分析至少要标出这个保守糖基化位点是否还在。</p>
+<p>降低效应、保留半衰期时，常见做法是改 Fcγ 受体接触面，例如 L234A/L235A（常称 LALA），有的分子再加 P329G。这些名字是突变组合的简称，是否真的沉默、是否影响 FcRn，要以具体序列和实验为准。Fc 突变怎样落到 EU 位点，见 <a href="/blog/bioinformatics/antibodyknowledge1/">序列注释与 Fc 工程</a>。</p>
+<hr>
+<h2 id="8-同种型改的是恒定区架构">8. 同种型改的是恒定区架构</h2>
+<p>同种型由重链恒定区决定。可变区可以相似，分子的域数、多聚状态和受体却不同。</p>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th>重链</th>
+<th>和 IgG 相比多出来的结构事实</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>IgG</td>
+<td>γ</td>
+<td>单体；IgG1–4 的铰链和二硫键模式不同</td>
+</tr>
+<tr>
+<td>IgM</td>
+<td>μ</td>
+<td>分泌型多为五聚体加 J 链；恒定区到 CH4</td>
+</tr>
+<tr>
+<td>IgA</td>
+<td>α</td>
+<td>血清中多为单体，分泌型多为二聚体加 J 链和分泌片</td>
+</tr>
+<tr>
+<td>IgD</td>
+<td>δ</td>
+<td>主要在 B 细胞表面；铰链长，容易被蛋白酶切开</td>
+</tr>
+<tr>
+<td>IgE</td>
+<td>ε</td>
+<td>恒定区到 CH4；与 FcεRI 亲和力高，和过敏相关</td>
+</tr>
+</tbody></table>
+<p>同种型、同种异型（allotype）和独特型（idiotype）是三套标签。同种异型是同一类恒定区上的遗传多态，独特型是可变区本身被其他抗体识别时的「面孔」。分类术语里的六把尺子见 <a href="/blog/bioinformatics/antibody_design_basics/">上一篇</a>。</p>
+<hr>
+<h2 id="9-蛋白酶从铰链的哪一侧切">9. 蛋白酶从铰链的哪一侧切</h2>
+<p>木瓜蛋白酶切在重链间二硫键靠 Fab 的一侧，经典产物是两个单价 Fab 和一个 Fc。胃蛋白酶切在二硫键靠 Fc 的一侧，两个臂仍由铰链二硫键连着，得到双价的 F(ab′)₂，Fc 被进一步切成 pFc′ 等小片段。</p>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart LR
+  IgG[&quot;完整 IgG&quot;]
+  IgG --&gt;|&quot;木瓜蛋白酶&lt;br/&gt;二硫键的 Fab 侧&quot;| Pap[&quot;2×Fab + Fc&quot;]
+  IgG --&gt;|&quot;胃蛋白酶&lt;br/&gt;二硫键的 Fc 侧&quot;| Pep[&quot;F(ab′)₂ + pFc′&quot;]</pre></div>
+<p>实际切点随亚类、物种和缓冲条件移动，片段产率要单独优化。免疫检测里的酶标二抗、ELISA 模块，以及一部分治疗用 Fab，都沿用这套划分。</p>
+<p>scFv 是用连接肽把 VH 和 VL 串成一条链。VHH 是骆驼科重链抗体上可以独立存在的可变域。二者都是工程或天然的单链格式，不是木瓜蛋白酶或胃蛋白酶的直接产物。</p>
+<hr>
+<h2 id="10-打开-PDB-时按这个顺序看">10. 打开 PDB 时按这个顺序看</h2>
+<p>完整人 IgG1 可以用 <a href="https://www.rcsb.org/structure/1HZH">1HZH</a> 作对照。它说明一件事：铰链很柔，晶体里的 Y 可以明显不对称。一张静态结构是许多张角里的一个，也受结晶堆积影响。</p>
+<ol>
+<li><strong>认链。</strong> 重链、轻链的链 ID 依条目而定，常见是 H 和 L，嵌合或多特异性分子会有更多链。</li>
+<li><strong>看整体。</strong> Fab 相对 Fc 的张角、缺失的铰链密度、用来结晶而加上的标签或融合段。</li>
+<li><strong>看界面。</strong> VH–VL、CH1–CL 的疏水堆积和氢键；CDR 的 B 因子偏高，通常表示这截环在晶体里仍较灵活。</li>
+<li><strong>看糖。</strong> CH2 糖基化位点有没有糖的电子密度。为了结晶而去掉糖的结构，不能直接用来判断效应功能。</li>
+<li><strong>看工程突变。</strong> Fc 沉默、铰链稳定化、Knob-into-Hole 都以序列为准。商品名或突变绰号要回到残基表。</li>
+</ol>
+<hr>
+<h2 id="11-和后面笔记的接口">11. 和后面笔记的接口</h2>
+<table>
+<thead>
+<tr>
+<th>结构事实</th>
+<th>序列分析里要留下的记录</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>域顺序 VH–CH1–铰链–CH2–CH3，VL–CL</td>
+<td>结构域边界和链型</td>
+</tr>
+<tr>
+<td>六条 CDR 与四段 FR</td>
+<td>编号方案，以及 CDR 起止</td>
+</tr>
+<tr>
+<td>V、D、J 与连接区</td>
+<td>最接近的 V/J 等位基因、D 调用是否可信、CDR3 是否保持读框</td>
+</tr>
+<tr>
+<td>域内、链间二硫键</td>
+<td>哪些半胱氨酸应该配对，哪些可能游离</td>
+</tr>
+<tr>
+<td>H₂L₂、两个 Fab</td>
+<td>链的拷贝数和分子拓扑</td>
+</tr>
+<tr>
+<td>Asn297 与 Fc 受体界面</td>
+<td>糖基化位点是否保留，Fc 突变用哪套编号</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="自测">自测</h2>
+<ol>
+<li>指出 IgG 上 Fab、铰链、Fc 各自包含哪些结构域。</li>
+<li>为什么铰链不算一个免疫球蛋白折叠域。</li>
+<li>CDR-H3 由哪些基因片段组成？为什么它通常比 CDR-L3 更不规则？</li>
+<li>为什么重链的 V 不能直接连到 J，而轻链可以？</li>
+<li>木瓜蛋白酶和胃蛋白酶切下来的片段，价数有什么差别。</li>
+<li>文献写 Asn297 时，为什么还要声明编号体系，并和 PDB 序号分开。</li>
+</ol>
+<hr>
+<h2 id="小结">小结</h2>
+<ul>
+<li>IgG 是二硫键稳定的 H₂L₂：两臂为 Fab，茎为 CH2–CH3，中间的铰链提供柔性和重链间二硫键。</li>
+<li>每个结构域是带保守域内二硫键的 β 桶；VH–VL、CH1–CL、CH3–CH3 是三对主要界面。</li>
+<li>可变区由胚系片段拼成：重链是 V–D–J，轻链是 V–J。CDR1/CDR2 来自 V，CDR3 在连接区，FR4 来自 J。</li>
+<li>特异性主要来自六条 CDR，其中 CDR-H3 因为有 D 和更多 N 核苷酸而最不规则；编号方案决定这些环的边界。</li>
+<li>Fc 的效应和半衰期分属 Fcγ 受体、C1q 和 FcRn 三套界面，CH2 的 N-糖链参与效应偏向。</li>
+<li>同种型改变恒定区域数和多聚状态；Fab、Fc、F(ab′)₂ 是铰链酶切产物。</li>
+</ul>
+<p>结构框架整理自 <a href="https://www.ben-air.cn/01.%E7%9F%A5%E8%AF%86-40.%E8%9B%8B%E7%99%BD%E5%B7%A5%E7%A8%8B-%E6%8A%97%E4%BD%93/%E6%8A%97%E4%BD%93-01.%E7%BB%93%E6%9E%84-01.%E8%AE%A4%E8%AF%86%E6%8A%97%E4%BD%93%E7%BB%93%E6%9E%84/">Ben-air：认识抗体结构</a> 与 <a href="https://www.ben-air.cn/01.%E7%9F%A5%E8%AF%86-40.%E8%9B%8B%E7%99%BD%E5%B7%A5%E7%A8%8B-%E6%8A%97%E4%BD%93/%E6%8A%97%E4%BD%93-01.%E7%BB%93%E6%9E%84-02.%E5%8F%AF%E5%8F%98%E5%8C%BA%E7%BB%93%E6%9E%84/">可变区结构</a>，并按本仓库的序列分析笔记重新组织。V<span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span></span></span></span>J 两张示意图为本文绘制；IgG 分区图和 FR/CDR 条带图用的是本库已有图片。</p>
+</div> <footer class="post-end" data-astro-cid-7jjqptxk> <p data-astro-cid-7jjqptxk> <strong data-page-zh="读到这里了？" data-page-en="Made it this far?" data-astro-cid-7jjqptxk>读到这里了？</strong> <span data-page-zh="如果这篇文章对你有帮助，欢迎分享或交流。" data-page-en="If this article helped, feel free to share it or get in touch." data-astro-cid-7jjqptxk>如果这篇文章对你有帮助，欢迎分享或交流。</span> </p> <div class="post-end-links" data-astro-cid-7jjqptxk> <a href="/blog/" data-page-zh="返回博客" data-page-en="Back to blog" data-astro-cid-7jjqptxk>返回博客</a> <a href="/about/#contact" data-page-zh="与我交流 ↗" data-page-en="Get in touch ↗" data-astro-cid-7jjqptxk>与我交流 ↗</a> </div> </footer> </div> </div> </article> <script type="module" src="/_astro/MermaidInit.astro_astro_type_script_index_0_lang.C6nPK8iy.js"></script> </main> <footer class="site-footer wrap"> <span>© 2026 Boyang Wang</span> <span>用好奇心构建，用工程落地。</span> <a class="footer-wechat-link" href="/about/#wechat">微信公众号 ↗</a> <a href="#top">回到顶部 ↑</a> </footer> <script>
+  const zhToEn = {
+    '首页':'Home','关于我':'About','技术博客':'Blog','笔记':'Notes','项目作品':'Projects','知识库':'Knowledge Base','Skill':'Skill','联系我':'Contact','了解我':'About me','阅读博客':'Read blog','阅读最新文章':'Read latest article','持续探索':'Exploring','连接模型能力、数据基础设施与真实业务问题。':'Connecting model capabilities, data infrastructure, and real business problems.','探索项目':'Explore projects','查看项目集':'View projects','全部文章':'All articles','认识我':'About me','技术兴趣与研究方向':'Areas of interest','项目作品集':'Selected projects','技术知识库':'Knowledge base','项目说明':'Project notes','查看项目':'View projects','与我交流':'Let’s connect','回到顶部 ↑':'Back to top ↑','持续迭代':'Iterating','研究中':'Researching','实践项目':'In practice','实践研究':'Applied research','架构探索':'Architecture study','工程实践':'Engineering practice','持续学习':'Always learning','公开内容':'Public notes','持续生长中':'Growing continuously','全部':'All','数据工程':'Data engineering','机器学习':'Machine learning','知识管理':'Knowledge management','系统架构':'System architecture','开发工具':'Developer tools','平台架构':'Platform architecture','你好，我是':'Hi, I’m','具备 AI Agent & Harness Engineering、Data Platform、云原生 DevOps 及 Machine Learning / Deep Learning 的综合技术能力，聚焦 CMC 生物制药领域的数字化与智能化建设。':'Integrated expertise in AI Agent & Harness Engineering, data platforms, cloud-native DevOps, and machine learning / deep learning—focused on digital and intelligent transformation in CMC biopharmaceuticals.','从想法到可用的系统':'From ideas to useful systems','最近在思考什么':'What I’m thinking about','我如何看待技术':'How I approach technology','有相似的问题或想法？':'Have a similar problem or idea?','联系我 ↗':'Get in touch ↗','了解我的方法 ↗':'Learn my approach ↗','用好奇心构建，用工程落地。':'Built with curiosity, grounded in engineering.','一名关注 AI 工程、数据系统与机器学习落地的技术实践者。':'An engineer focused on applying AI, data systems, and machine learning.','没有找到匹配的文章，试试其他关键词。':'No matching articles found. Try another keyword.','查找知识主题…':'Search knowledge topics…','搜索文章…':'Search articles…','知识目录':'Knowledge directory','按主题探索':'Explore by topic','个人技术门户，记录 AI Agent、数据工程、机器学习与平台架构实践。':'A personal technology hub about AI agents, data engineering, machine learning, and platform architecture.','关注从模型能力到工程系统的落地路径，记录真实问题、架构选择与实践复盘，也持续探索 AI 如何改变知识工作。':'I explore how model capabilities become reliable engineering systems, documenting real problems, architecture choices, and lessons learned.','连接 AI 能力、数据基础设施与真实业务问题。':'Connecting AI capabilities, data infrastructure, and real business problems.','不只关注技术是什么，更关注它如何真正发挥作用。':'I care less about what technology is, and more about how it creates real value.','我相信好的技术成果来自清晰的问题定义、可靠的工程实现，以及持续复盘和分享。':'Good technical work comes from clear problem definition, reliable engineering, and continuous reflection and sharing.','记录我正在构建、研究和持续迭代的项目。这里不仅展示结果，也希望说明问题背景、设计思路与工程取舍。':'A collection of projects I am building, researching, and iterating on—with the context, design thinking, and trade-offs behind them.','记录技术学习、工程实践与思考复盘。比起追逐每一个新概念，我更想弄清楚它解决什么问题，以及如何把它做得可靠。':'Notes on learning, engineering practice, and reflection. I care more about the problems a concept solves and how to make it reliable than chasing every new trend.','把零散的阅读、实践与思考组织成可以持续迭代的知识体系。':'A continuously evolving system for organizing reading, practice, and reflection.','从真实问题出发':'Start with real problems','先理解业务约束、数据质量与使用者目标，再选择合适的技术方案。':'Understand constraints, data quality, and user goals before choosing technology.','让 AI 进入工程系统':'Bring AI into engineering systems','关注 Agent 的工具使用、上下文管理、工作流、评估与可靠性，而不止是模型调用。':'Focus on tools, context, workflows, evaluation, and reliability—not just model calls.','把经验沉淀成资产':'Turn experience into assets','通过文档、可复用组件、自动化流程和开源项目，让一次实践产生长期价值。':'Create lasting value through documentation, reusable components, automation, and open source.','关注的技术交叉点':'Technical intersection','以工程实践为导向':'Engineering-led','持续学习与复盘':'Continuous learning and reflection','公开沉淀技术经验':'Share engineering lessons','技术的价值不只在于新颖，':'Technology matters not because it is new,','更在于能否可靠地解决问题。':'but because it reliably solves problems.','技术能力与研究方向':'Skills and research','我的实践路径':'My path in practice','以下为可编辑的经历结构，请替换为真实履历。':'This is an editable structure—replace it with your real experience.','一起交流想法，探索新的可能。':'Let’s exchange ideas and explore what’s next.','阅读技术文章 ↗':'Read technical notes ↗','项目作品':'Projects','技术文章':'Technical notes','知识库':'Knowledge base','上线前请将以上占位链接替换成你的真实账号。':'Replace these placeholder links with your real accounts before launch.','阅读约 6 分钟 ↗':'6 min read ↗','查看项目集 ↗':'View project collection ↗','了解项目 →':'View project →','项目说明':'Project notes','欢迎交流技术方案、开源项目和工程实践。':'Open to discussing technical solutions, open source, and engineering practice.','大语言模型、提示词、推理与应用实践。':'LLMs, prompting, reasoning, and application practice.','Agent 系统':'Agent systems','Agent 架构、工具调用、工作流与评估。':'Agent architecture, tool use, workflows, and evaluation.','数据平台、语义层、数据治理与工程实践。':'Data platforms, semantic layers, governance, and engineering practice.','建模方法、验证策略、指标与可解释性。':'Modeling methods, validation, metrics, and interpretability.','系统设计、API、分布式系统与可靠性。':'System design, APIs, distributed systems, and reliability.','开发环境、自动化、Git 与效率工具。':'Development environments, automation, Git, and productivity tools.','边学习，边整理，边分享。':'Learn, organize, and share.','从一个主题开始，逐步建立完整的知识图谱。':'Start with one topic and build a complete knowledge map.','从知识库到个人 Wiki':'From knowledge base to personal Wiki','建议使用私有 Git 仓库存放原始笔记和工作材料，审核后的内容再发布到这个公开门户。':'Keep raw notes and work materials in a private Git repository, then publish reviewed content here.','打造个人 LLM Wiki：从 0 到 1 的实践':'Building a Personal LLM Wiki: From Zero to One','面向 AI 的数据平台架构思考':'Thinking about Data Platforms for AI','配对数据建模：如何避免验证集泄漏':'Paired-data modeling: avoiding validation leakage','Agent 评估不止看最终答案':'Agent evaluation is more than the final answer','从 ReAct 到 Agentic Workflow：智能体的演进与实践':'From ReAct to Agentic Workflows','从推理循环到工作流编排，梳理 Agent 系统设计中的关键选择。':'From reasoning loops to workflow orchestration, key choices in Agent system design.','把 Markdown、知识组织与 AI 辅助研究组合成可持续的个人知识系统。':'Combining Markdown, knowledge organization, and AI-assisted research into a sustainable personal knowledge system.','从数据管道、语义层到 Agent 工具接口，探索可落地的企业架构。':'From pipelines and semantic layers to Agent tools, exploring practical enterprise architecture.'
+  };
+  Object.assign(zhToEn, {
+    '原始学习记录':'Raw learning notes',
+    '审核后的专题知识':'Reviewed topic knowledge',
+    '实践、思考与取舍':'Practice, reflection, and trade-offs',
+    '可复用的 Agent 工作流':'Reusable Agent workflows',
+    '工程实践':'Engineering practice',
+    '持续研究':'Ongoing research',
+    '开放分享':'Open sharing',
+    '全部文章 ↗':'All articles ↗',
+    '返回首页':'Back to home',
+    '主导航':'Main navigation',
+    '切换语言':'Switch language',
+    '切换到中文':'Switch to Chinese',
+    '切换深色模式':'Toggle dark mode',
+    '切换主题':'Toggle theme',
+    '打开导航':'Open navigation',
+    'AI / 数据':'AI / Data',
+    '基于 Markdown、Git 与 Agent Skills 的个人知识系统。':'A personal knowledge system built with Markdown, Git, and Agent Skills.',
+    '研究自然语言到 SQL、语义层与企业数据问答的工程实践。':'Researching practical natural-language-to-SQL, semantic layers, and enterprise data Q&A.',
+    '围绕生物工艺数据，探索配对数据建模与可靠验证流程。':'Exploring paired-data modeling and reliable validation workflows for bioprocess data.',
+    '不只关注技术是什么，':'I care not only about what technology is,',
+    '更关注它如何真正发挥作用。':'but how it creates real value.',
+    '与我交流 ↗':'Let’s connect ↗',
+    '微信公众号':'WeChat Official Account',
+    '微信公众号 ↗':'WeChat Official Account ↗',
+    '微信搜一搜或扫码关注，阅读技术文章与工程实践':'Follow via WeChat Search or scan for articles and engineering notes',
+    '也可通过微信公众号获取更新；扫码或微信搜一搜即可关注。':'Follow on WeChat for updates—search or scan to subscribe.',
+    '探索 AI Agent 与企业级智能应用':'Exploring AI Agents and enterprise intelligence',
+    '构建数据平台与工程基础设施':'Building data platforms and engineering foundations',
+    '把数据建模应用到实际问题':'Applying data modeling to real problems',
+    '把过程公开，':'Share the process,',
+    '让影响力持续积累。':'and let impact compound.',
+    '我会持续分享项目拆解、技术方案、踩坑记录与学习笔记。希望这些内容不仅是答案，也能帮助其他人更快建立自己的判断框架。':'I share project breakdowns, technical approaches, lessons learned, and study notes to help others build their own judgment frameworks faster.',
+    '系统化记录学习与工程实践':'Structured notes on learning and engineering practice',
+    '展示思路、架构与实现过程':'Ideas, architecture, and implementation',
+    '把零散笔记组织成知识体系':'Turn scattered notes into a knowledge system',
+    '将 Markdown、PARA、Git 与 Agent Skills 结合，构建长期可维护、可检索、可持续发布的个人知识系统。':'Combining Markdown, PARA, Git, and Agent Skills into a maintainable, searchable, and publishable personal knowledge system.',
+    '围绕自然语言数据问答，研究 SQL 生成、语义层、工具调用、权限控制与可观测性。':'Researching SQL generation, semantic layers, tool use, access controls, and observability for natural-language data Q&A.',
+    '探索配对小罐—大罐数据的建模流程，强调分组验证、OOF、独立测试集与结果可解释性。':'Exploring paired small- and large-scale bioprocess modeling with grouped validation, OOF, independent test sets, and interpretability.',
+    '研究多 Agent 协作、工具注册、工作流编排、权限体系与人机协同的工程架构。':'Researching engineering architecture for multi-Agent collaboration, tool registration, workflows, access control, and human-AI collaboration.',
+    '围绕数据集成、元数据、API 治理与自动化运维，沉淀平台工程实践与标准化方法。':'Building reusable platform-engineering practices around data integration, metadata, API governance, and automated operations.',
+    '构建可复用的表格数据回归建模流程，涵盖数据检查、基线模型、调参、评估和模型报告。':'Building a reusable tabular regression workflow covering data checks, baselines, tuning, evaluation, and reporting.',
+    '搜索文章':'Search articles',
+    '从推理循环到可控工作流，理解 Agent 系统设计中的关键选择。':'From reasoning loops to controlled workflows: the key choices in Agent system design.',
+    '将 Markdown、Git、PARA 与 Agent Skills 组合成可持续迭代的个人知识系统。':'Combining Markdown, Git, PARA, and Agent Skills into a continuously evolving personal knowledge system.',
+    '从数据管道、语义层到 Agent 工具接口，梳理企业数据平台的演进方向。':'From data pipelines and semantic layers to Agent tools: the evolution of enterprise data platforms.',
+    '当样本存在实体关联时，如何设计分组交叉验证、OOF 与独立测试集。':'How to design grouped cross-validation, OOF, and independent test sets when samples are related.',
+    '从工具调用、任务完成率、轨迹质量和可观测性建立评估框架。':'Building an evaluation framework from tool use, task completion, trajectory quality, and observability.',
+    '把零散的阅读、实践与思考组织成可以持续迭代的知识体系。当前为公开知识入口，后续可扩展成独立的 Starlight 文档站。':'Organize scattered reading, practice, and reflection into an evolving knowledge system. This public entry point can later grow into a standalone Starlight documentation site.',
+    '⌂　总览':'⌂ Overview',
+    '◈　Agent 系统':'◈ Agent systems',
+    '⌁　数据工程':'⌁ Data engineering',
+    '◉　机器学习':'◉ Machine learning',
+    '▦　系统架构':'▦ System architecture',
+    '✳　开发工具':'✳ Developer tools',
+    '← 返回技术博客':'← Back to blog',
+    '本文目录':'On this page',
+    '本文围绕一个核心问题展开：如何把技术概念转化为可验证、可维护，并能在真实场景中持续运行的工程实践。':'This article explores one core question: how to turn technical concepts into engineering practices that are verifiable, maintainable, and durable in real-world use.',
+    '实践提醒':'Practice note',
+    '本文为可编辑的示例文章。发布前请结合自己的项目经历补充真实案例、架构图、实验结果和参考链接。':'This is an editable sample article. Before publishing, add real cases, architecture diagrams, experiment results, and references from your own work.',
+    '如果这篇文章对你有帮助，欢迎分享或交流。':'If this article was helpful, feel free to share it or get in touch.',
+    '从推理循环到工作流编排，理解 Agent 系统设计中的关键选择。':'From reasoning loops to workflow orchestration: understanding key choices in Agent system design.',
+    '1. 为什么需要工作流':'1. Why workflows matter',
+    '2. 设计时关注什么':'2. What to focus on in design',
+    '3. 从 Demo 走向生产':'3. Moving from demo to production',
+    '单一 Agent 循环适合开放式探索，但在复杂业务中，任务边界、权限、重试、超时和审计都需要明确约束。工作流可以把模型判断与确定性逻辑组合起来，让系统更容易调试、评估和维护。':'A single Agent loop suits open-ended exploration, but complex business use needs explicit task boundaries, permissions, retries, timeouts, and audit trails. Workflows combine model judgment with deterministic logic, making systems easier to debug, evaluate, and maintain.',
+    '先定义任务输入和完成条件，再划分步骤、工具权限和异常分支。对每个节点记录输入输出、耗时、模型版本与工具结果，能显著降低问题定位成本。':'Define task inputs and completion criteria first, then separate steps, tool permissions, and exception branches. Recording inputs, outputs, latency, model versions, and tool results for each node substantially lowers debugging cost.',
+    '为关键节点建立评估集，分别评估最终任务成功率、工具调用准确率、成本和延迟。对高风险操作保留人工确认，并为失败路径设计可恢复机制。':'Build evaluation sets for critical nodes and separately measure task success, tool-call accuracy, cost, and latency. Keep human approval for high-risk actions and design recoverable failure paths.',
+    '把 Markdown、Git、PARA 与 Agent Skills 组合成可持续迭代的个人知识系统。':'Combining Markdown, Git, PARA, and Agent Skills into a personal knowledge system that can evolve continuously.',
+    '1. 让知识保持可迁移':'1. Keep knowledge portable',
+    '2. 用 PARA 组织行动':'2. Organize action with PARA',
+    '3. 让 AI 帮助整理，而不是代替判断':'3. Let AI organize, not replace judgment',
+    '优先用 Markdown 保存原始笔记、项目复盘和研究摘要。纯文本文件容易搜索、版本管理，也不被单一知识管理工具锁定。':'Use Markdown first for raw notes, project retrospectives, and research summaries. Plain-text files are easy to search and version, and do not lock you into one knowledge tool.',
+    'Projects 管理有明确目标和期限的事项；Areas 管理长期责任；Resources 收集主题资料；Archives 保存已完成或暂时搁置的内容。目录结构服务于检索，不需要一开始就设计得过于复杂。':'Projects manage time-bound goals; Areas cover ongoing responsibilities; Resources collect topical material; Archives hold completed or paused content. Folder structures should serve retrieval, not become overdesigned from day one.',
+    '可以用 Skills 统一摘要、归档、引用和复核流程。重要结论保留来源与日期，生成内容先审核再进入长期知识库；公开发布前再从私有笔记中挑选并编辑。':'Use Skills to standardize summarizing, archiving, citation, and review. Keep sources and dates for important conclusions, review generated content before it enters the long-term base, then select and edit private notes before public release.',
+    '1. 数据底座仍然重要':'1. Data foundations still matter',
+    '2. 语义层连接业务问题与数据模型':'2. Semantic layers connect business questions and data models',
+    '3. 为 Agent 设计受控工具':'3. Design controlled tools for Agents',
+    '数据质量、权限、血缘、元数据和新鲜度决定了 AI 应用可以回答什么。没有可靠的数据治理，模型只能更快地放大已有问题。':'Data quality, access, lineage, metadata, and freshness determine what AI applications can answer. Without reliable governance, models only amplify existing problems faster.',
+    '业务术语、指标定义、维度关系和数据口径应成为可维护的资产。自然语言问答可以复用语义层，而不是每次都从原始表结构猜测业务含义。':'Business terms, metric definitions, dimensional relationships, and data conventions should be maintained as assets. Natural-language Q&A can reuse a semantic layer rather than guessing business meaning from raw tables every time.',
+    '工具接口需要清晰的 schema、权限范围、超时和审计记录。查询执行应优先采用只读、限额和可解释的策略，并为敏感数据设置明确边界。':'Tool interfaces need clear schemas, permission scopes, timeouts, and audit records. Query execution should prefer read-only, limited, explainable strategies with explicit boundaries for sensitive data.',
+    '我喜欢把复杂的问题拆解成清晰的系统：从数据如何流动、模型如何验证，到 Agent 如何可靠地调用工具并融入真实工作流。我也在持续记录实践、分享思考，并把知识转化为可复用的工具。':'I enjoy breaking complex problems into clear systems—from data flow and model validation to reliable Agent tool use in real workflows. I document experiments, share ideas, and turn knowledge into reusable tools.',
+    '研究 Agent 架构、工具编排、数据问答和可观测性，尝试将 AI 能力转化为可维护的工程系统。':'Researching Agent architecture, tool orchestration, data Q&A, and observability to turn AI capabilities into maintainable systems.',
+    '围绕数据集成、平台标准化、API 治理与自动化运维，关注系统稳定性和团队协作效率。':'Working on data integration, platform standards, API governance, and automation with a focus on stability and collaboration.',
+    '关注数据泄漏防控、交叉验证、独立测试集与模型可解释性，让模型评估更接近真实应用场景。':'Focusing on leakage prevention, cross-validation, independent test sets, and interpretability for realistic model evaluation.',
+    '把过程公开，让影响力持续积累。':'Share the process and let impact compound.',
+    '如果你对 AI Agent、数据平台、机器学习工程或知识管理感兴趣，欢迎联系交流。':'If you are interested in AI agents, data platforms, ML engineering, or knowledge management, let’s connect.',
+    '项目展示前请补充可公开的真实结果与脱敏案例。':'Add publishable results and anonymized examples before showcasing this project.',
+    '目标是建立可扩展、可审计的企业级 Agent 基础能力。':'The goal is an extensible and auditable enterprise Agent foundation.',
+    '适合加入架构图、关键决策与工程复盘。':'Add architecture diagrams, key decisions, and engineering retrospectives.',
+    '适合展示可复现代码、实验记录和指标对比。':'Showcase reproducible code, experiment logs, and metric comparisons.',
+    '⌘　LLM & AI':'⌘ LLM & AI',
+    '关注知识结构、自动整理与公开发布工作流。':'Focused on knowledge structure, automated organization, and a publish workflow.',
+    '对比开源项目与可落地的企业架构方案。':'Comparing open-source projects with practical enterprise architecture options.',
+    '了解 Boyang Wang 的技术方向、工程理念、项目实践与联系方式。':'Learn about Boyang Wang’s technical focus, engineering principles, projects, and contact information.',
+    '王渤洋（Boyang Wang）— 算法与数据平台实践者，关注 Agent Harness、CMC 数据工程与企业级智能应用落地。':'Boyang Wang (王渤洋) — data scientist and engineer focused on Agent Harness, CMC data platforms, and enterprise AI delivery.',
+    '兼具算法研发、AI 工程化与产品交付能力的复合型数据科学家，具备从算法设计与优化、系统架构设计到独立软件产品研发及落地交付的端到端能力。':'A hybrid data scientist combining algorithm R&D, AI engineering, and product delivery—with end-to-end capability from algorithm design and optimization and system architecture to independent software R&D and production rollout.',
+    '具备从 0 到 1 构建算法平台、数据平台与 DevOps 平台的实践经验，打通算法研发、数据治理、知识工程、Agent Engineering 到云原生部署的完整技术链路。在 AI Agent 领域，专注于 Agent Architecture、Harness Engineering、Agent Runtime、Multi-Agent Orchestration、MCP 与 Skills 等核心技术，致力于构建具备任务规划、工具编排、上下文管理、执行控制与可追溯能力的企业级 Agent 系统。':'Hands-on experience building algorithm, data, and DevOps platforms from zero to one—connecting algorithm R&D, data governance, knowledge engineering, Agent Engineering, and cloud-native deployment. In AI Agents, I focus on Agent Architecture, Harness Engineering, Agent Runtime, Multi-Agent Orchestration, MCP, and Skills—building enterprise-grade Agent systems with task planning, tool orchestration, context management, execution control, and traceability.',
+    '深耕生物制药 CMC 领域，擅长将复杂的工艺与质量业务转化为结构化、可计算、可推理的领域知识，融合 Machine Learning、Deep Learning、Knowledge Graph 与 Agent 技术，推动 AI 从算法模型走向工程化平台与业务产品落地。':'Deep experience in biopharmaceutical CMC—turning complex process and quality operations into structured, computable, reasoning-ready domain knowledge; combining machine learning, deep learning, knowledge graphs, and Agents to move AI from models to engineered platforms and business products.',
+    '核心技术方向':'Core technical focus',
+    '核心能力领域':'Core capabilities',
+    '从领域知识到产品交付的方法':'From domain knowledge to product delivery',
+    '把实践沉淀为知识，':'Turn practice into knowledge,',
+    '把技术连接到真实问题。':'and connect technology to real problems.',
+    '持续分享 Agent、数据平台、机器学习与 CMC 数字化实践，也欢迎交流企业级 Agent 与数据智能系统的工程落地。':'I share practical work on Agents, data platforms, machine learning, and CMC digitalization—and welcome conversations about delivering enterprise Agent and data intelligence systems.',
+    '内容与联系':'Content and contact',
+    '实践、架构与复盘':'Practice, architecture, and reflection',
+    '结构化领域知识':'Structured domain knowledge',
+    '代码与公开项目':'Code and public projects',
+    '使用文档':'User guide',
+    'SparkOps Agent 产品手册':'SparkOps Agent product handbook',
+    'CMC 数字化':'CMC digitalization',
+    'MLOps':'MLOps',
+    'Deep Learning':'Deep Learning',
+    'DevOps':'DevOps',
+    'Full Stack':'Full Stack',
+    'Boyang Wang — 复合型数据科学家，专注 AI 工程化、Agent Engineering、数据平台与生物制药 CMC 领域落地。':'Boyang Wang — hybrid data scientist focused on AI engineering, Agent Engineering, data platforms, and biopharmaceutical CMC delivery.',
+    'Boyang Wang — 兼具算法研发、工程实践与产品交付的数据科学家，专注 Agent Harness、数据平台与 CMC 领域 AI 工程化落地。':'Boyang Wang — data scientist spanning algorithm R&D, engineering, and product delivery; focused on Agent Harness, data platforms, and engineered AI in CMC.',
+    '端到端':'End-to-end',
+    '算法设计、架构到产品交付':'Algorithm design, architecture, and product delivery',
+    '算法 / 数据 / DevOps 平台':'Algorithm, data, and DevOps platforms',
+    'CMC × Agent':'CMC × Agent',
+    '可计算领域知识与工具调用':'Computable domain knowledge and tool use',
+    '工程化':'Engineering at scale',
+    '云原生部署与 MLOps 治理':'Cloud-native deployment and MLOps governance',
+    '0 → 1':'0 → 1',
+    '我如何将技术转化为价值':'How I turn technology into value',
+    '从业务问题出发，以算法与工程为核心，让技术从模型研发走向产品交付，形成可验证、可复用、可持续演进的闭环。':'Starting from business problems, with algorithms and engineering at the core—moving from model R&D to product delivery in a verifiable, reusable, evolving loop.',
+    'AI Agent 与智能系统':'AI Agents & Intelligent Systems',
+    '从架构、运行时到可信执行':'From architecture and runtime to reliable execution',
+    '数据平台与知识工程':'Data Platforms & Knowledge Engineering',
+    '从数据治理到知识服务':'From data governance to knowledge services',
+    '算法研发与工程交付':'Algorithm R&D & Engineering Delivery',
+    '从模型验证到生产落地':'From model validation to production',
+    '设计可规划、可调用工具、可追踪并可评估的企业级智能体系统。':'Designing enterprise Agent systems that can plan, use tools, remain traceable, and be evaluated.',
+    '构建连接数据治理、知识组织与智能分析的数据基础设施。':'Building data infrastructure that connects governance, knowledge organization, and intelligent analytics.',
+    '覆盖经典建模、深度学习、自然语言处理与模型生命周期。':'Covering classical modeling, deep learning, NLP, and the model lifecycle.',
+    '以全栈、云原生与工程治理能力支撑可靠的软件产品交付。':'Delivering reliable software through full-stack, cloud-native, and engineering governance capabilities.',
+    '专业能力矩阵':'Professional capability matrix',
+    '从智能体系统、数据基础设施到模型工程与生产交付，呈现完整技术纵深。':'A complete technical spectrum spanning Agent systems, data infrastructure, model engineering, and production delivery.',
+    '问题定义':'Problem definition',
+    '识别业务目标、约束与可验证的成功标准。':'Identify business goals, constraints, and verifiable success criteria.',
+    '架构设计':'Architecture',
+    '建立领域模型、系统边界与可演进的技术路径。':'Define domain models, system boundaries, and an evolvable technical path.',
+    '工程实现':'Engineering',
+    '打通数据、算法、工具与产品交付链路。':'Connect data, algorithms, tools, and product delivery.',
+    '验证交付':'Validation & delivery',
+    '以评估、可观测性和反馈闭环保证长期价值。':'Use evaluation, observability, and feedback loops to sustain long-term value.',
+    '01｜':'01｜',
+    '02｜':'02｜',
+    '03｜':'03｜',
+    '业务知识的可计算化':'Computable domain knowledge',
+    '将复杂业务转化为机器可理解的领域模型。':'Turn complex business into machine-understandable domain models.',
+    '从业务流程、领域术语与数据关系出发，构建统一的领域知识与数据模型，让业务经验转化为可计算、可推理、可复用的数字资产。':'From processes, terminology, and data relationships—unified domain knowledge and data models that turn experience into computable, reasoning-ready digital assets.',
+    '构建可信赖的 Agent 系统':'Trustworthy Agent systems',
+    '让 AI 不止于生成答案，更能执行任务、调用工具并交付结果。':'AI that does more than answer—it executes tasks, uses tools, and delivers outcomes.',
+    '通过任务规划与分解、SQL / 知识图谱 / 业务规则等工具协同，实现过程可追踪、结论有依据、结果可验证的人机协同系统。':'Planning, decomposition, and tools (SQL, knowledge graphs, business rules)—human–AI systems with traceable processes, grounded conclusions, and verifiable results.',
+    '从算法研发到产品交付':'From algorithm R&D to product delivery',
+    '打通算法、数据、工程与云原生部署的完整链路。':'A full chain linking algorithms, data, engineering, and cloud-native deployment.',
+    '通过算法平台、数据平台与 DevOps 工程体系，结合 Skill / MCP 扩展机制，将模型与智能体能力沉淀为可复用、可部署、可持续迭代的软件产品。':'Algorithm and data platforms plus DevOps, with Skills/MCP—turning models and agents into reusable, deployable, iteratively improving software products.',
+    '机器学习与深度学习':'Machine learning and deep learning',
+    '兼具算法研发、AI 工程化与产品交付能力的复合型数据科学家。':'A hybrid data scientist combining algorithm R&D, AI engineering, and product delivery.',
+    '兼具算法研发、工程实践与产品交付能力的数据科学家。':'A data scientist combining algorithm R&D, engineering practice, and product delivery.',
+    '从 0 到 1 构建算法、数据与 DevOps 平台，在 CMC 领域落地可工具调用、结论可追溯的 Agent 系统；推动 AI 从研发走向工程化交付。':'Building algorithm, data, and DevOps platforms from zero to one; shipping traceable, tool-using Agents in CMC—from research to engineered delivery.',
+    'Agent Harness':'Agent Harness',
+    '01 /':'01 /',
+    '02 /':'02 /',
+    '03 /':'03 /',
+    '04 /':'04 /',
+    '05 /':'05 /',
+    'Agent Engineering & Harness':'Agent Engineering & Harness',
+    'Agent Engineering & Harness & Open-Source Ecosystem':'Agent Engineering & Harness & Open-Source Ecosystem',
+    '面向生产环境的智能体架构、运行时编排、上下文工程，以及开源 Agent 生态的持续研究与工程化实践。':'Production agent architecture, runtime orchestration, context engineering, and ongoing open-source Agent ecosystem research and engineering.',
+    '面向生产环境的 Agent 架构、运行时、上下文管理与系统集成。':'Production-oriented Agent architecture, runtime, context management, and system integration.',
+    '01. Architecture & Reasoning · 架构设计与推理范式':'01. Architecture & Reasoning',
+    '02. Agent Runtime & Harness · 运行时与执行控制':'02. Agent Runtime & Harness',
+    '03. Context & Knowledge Engineering · 上下文与知识工程':'03. Context & Knowledge Engineering',
+    '04. Integration & Orchestration · 系统集成与任务编排':'04. Integration & Orchestration',
+    'Open-Source Ecosystem · 开源项目生态':'Open-Source Ecosystem',
+    '按产品定位和工程职责分类，而非按技术名称分类。':'Organized by product role and engineering responsibility, not by technology names.',
+    'Agent Frameworks':'Agent Frameworks',
+    'General-purpose Agents':'General-purpose Agents',
+    'Personal Agents':'Personal Agents',
+    'Coding Agents':'Coding Agents',
+    'Multi-Agent Systems':'Multi-Agent Systems',
+    'Data Agents':'Data Agents',
+    'Workflow & Agent Platforms':'Workflow & Agent Platforms',
+    'Wren AI':'Wren AI',
+    'ORCA':'ORCA',
+    '架构设计与推理范式 · Architecture & Reasoning':'Architecture & Reasoning',
+    'LangChain · LangGraph · Vercel AI SDK · Multi-Agent Architecture · ReAct · Plan-and-Solve':'LangChain · LangGraph · Vercel AI SDK · Multi-Agent Architecture · ReAct · Plan-and-Solve',
+    '运行时与工具编排 · Runtime & Orchestration':'Runtime & Orchestration',
+    'Agent Harness · MCP · Agent Skills · Tool Calling · Workflow Orchestration · State Management · Execution Control':'Agent Harness · MCP · Agent Skills · Tool Calling · Workflow Orchestration · State Management · Execution Control',
+    '检索与上下文工程 · Retrieval & Context Engineering':'Retrieval & Context Engineering',
+    'RAG · GraphRAG · Memory Management · Context Engineering · Retrieval & Reranking':'RAG · GraphRAG · Memory Management · Context Engineering · Retrieval & Reranking',
+    '开源 Agent 项目研究 · Open-Source Agent Projects':'Open-Source Agent Projects',
+    'Personal Agent':'Personal Agent',
+    'OpenClaw · Hermes Agent':'OpenClaw · Hermes Agent',
+    'General-Purpose Agent':'General-Purpose Agent',
+    'DeerFlow':'DeerFlow',
+    'Code Agent':'Code Agent',
+    'Pi · Codex · Claude Code · Cursor':'Pi · Codex · Claude Code · Cursor',
+    'Multi-Agent Collaboration':'Multi-Agent Collaboration',
+    'Multica · Orca':'Multica · Orca',
+    'Data Agent':'Data Agent',
+    'DB-GPT · Wren':'DB-GPT · Wren',
+    'Agent Development Framework':'Agent Development Framework',
+    'Vercel AI SDK · LangGraph':'Vercel AI SDK · LangGraph',
+    'Workflow Orchestration':'Workflow Orchestration',
+    'Dify · n8n':'Dify · n8n',
+    'Data Engineering & AI for BI':'Data Engineering & AI for BI',
+    '企业级数据平台实践：统一接入、Lakehouse、DataOps 治理，并为 Data Agent / BI 提供可服务化的数据底座。':'Enterprise data platform practice: unified ingestion, Lakehouse, DataOps governance, and a serviceable data foundation for Data Agents and BI.',
+    '01. Data Integration · 数据集成':'01. Data Integration',
+    '02. Lakehouse & Compute · 湖仓与计算':'02. Lakehouse & Compute',
+    '03. DataOps & Governance · 开发与治理':'03. DataOps & Governance',
+    '04. Data Serving & AI Ready · 数据服务与智能分析':'04. Data Serving & AI Ready',
+    'Cloud Data Platform · 云数据中台':'Cloud Data Platform',
+    '基于阿里云数据中台能力实践，覆盖计算、实时服务与开发治理。':'Based on Alibaba Cloud data middle-platform practice—covering compute, real-time serving, and development governance.',
+    'Warehouse & Serving':'Warehouse & Serving',
+    'Dev & Governance':'Dev & Governance',
+    'Stream & Storage':'Stream & Storage',
+    'Landing Zone':'Landing Zone',
+    'Machine Learning & Deep Learning':'Machine Learning & Deep Learning',
+    'Math':'Math',
+    '概率基础、信息论、随机过程与采样方法。':'Probability, information theory, stochastic processes, and sampling.',
+    '概率与采样':'Probability & sampling',
+    '信息论':'Information theory',
+    'Entropy · Conditional Entropy · Mutual Information · Cross-Entropy':'Entropy · Conditional Entropy · Mutual Information · Cross-Entropy',
+    'Monte Carlo Method':'Monte Carlo Method',
+    'Markov Chain':'Markov Chain',
+    'MCMC · Metropolis-Hastings':'MCMC · Metropolis-Hastings',
+    'Gibbs Sampling':'Gibbs Sampling',
+    'Full-Stack Engineering':'Full-Stack Engineering',
+    'Full-Stack Engineering & Product Delivery':'Full-Stack Engineering & Product Delivery',
+    '覆盖前端应用、后端服务、数据架构、安全治理与系统集成，具备从架构设计、技术选型、工程实现到独立产品交付的端到端能力，专注构建可扩展、可维护、可观测、可持续演进的企业级软件系统。':'Covers frontend applications, backend services, data architecture, security governance, and system integration—with end-to-end capability from architecture design and technology selection through engineering implementation to independent product delivery, focused on building scalable, maintainable, observable, and continuously evolving enterprise software systems.',
+    '01. Frontend Engineering · 前端工程':'01. Frontend Engineering',
+    '前端架构、应用开发与交互体验':'Frontend architecture, application development, and interaction experience',
+    '02. Backend & API Engineering · 后端与接口工程':'02. Backend & API Engineering',
+    '服务架构、API 设计与业务逻辑实现':'Service architecture, API design, and business logic implementation',
+    '03. Data Access & Persistence · 数据访问与持久化':'03. Data Access & Persistence',
+    '数据建模、存储抽象与持久化架构':'Data modeling, storage abstraction, and persistence architecture',
+    '04. Security & Engineering Governance · 安全与工程治理':'04. Security & Engineering Governance',
+    '身份认证、权限控制、接口规范与质量保障':'Authentication, authorization, API standards, and quality assurance',
+    'Engineering Practices · 工程方法与交付能力':'Engineering Practices',
+    '01. Architecture & Design · 架构设计':'01. Architecture & Design',
+    '02. Engineering & Integration · 工程实现与系统集成':'02. Engineering & Integration',
+    '03. Production & Delivery · 生产级交付':'03. Production & Delivery',
+    '面向独立产品交付的全栈工程：前端、Go / Python 服务、数据访问，以及认证、API 与工程化质量闭环。':'Full-stack engineering for independent product delivery: frontend, Go/Python services, data access, plus authentication, APIs, and an engineering quality loop.',
+    '02. Backend Services · 后端服务':'02. Backend Services',
+    '04. Auth, API & Quality · 认证、接口与质量':'04. Auth, API & Quality',
+    'Project Practice · 工程实践':'Project Practice',
+    '按产品形态归类，覆盖管理后台、服务骨架、图谱 ORM、认证服务与平台控制面。':'Grouped by product form—covering admin scaffolds, service toolkits, graph ORM, auth services, and platform control planes.',
+    'Admin Scaffold':'Admin Scaffold',
+    'Service Toolkit':'Service Toolkit',
+    'Graph ORM':'Graph ORM',
+    'Auth Service':'Auth Service',
+    'Platform Control Plane':'Platform Control Plane',
+    'Kubernetes Client':'Kubernetes Client',
+    'Platform Engineering & Cloud Native':'Platform Engineering & Cloud Native',
+    'CAPABILITIES':'CAPABILITIES',
+    '覆盖 Harness Engineering、数据平台、建模算法、全栈工程与云原生交付，具备从技术架构设计到生产级落地的端到端能力，注重系统的可扩展性、可审计性与可运维性。':'Covers Harness Engineering, data platforms, modeling algorithms, full-stack engineering, and cloud-native delivery—with end-to-end capability from technical architecture to production rollout, emphasizing scalability, auditability, and operability.',
+    '面向生产环境的智能体架构设计、运行时编排与知识增强能力。':'Production-oriented agent architecture, runtime orchestration, and knowledge augmentation.',
+    '架构与推理范式':'Architecture & reasoning patterns',
+    'LangGraph · Multi-Agent · ReAct · Plan-and-Solve':'LangGraph · Multi-Agent · ReAct · Plan-and-Solve',
+    '运行时与工具编排':'Runtime & tool orchestration',
+    'Agent Harness · MCP · Skills · Workflow Orchestration':'Agent Harness · MCP · Skills · Workflow Orchestration',
+    '检索与上下文工程':'Retrieval & context engineering',
+    'RAG · GraphRAG · Memory · Tool Use · Context Management':'RAG · GraphRAG · Memory · Tool Use · Context Management',
+    '数据接入、平台治理与面向分析场景的智能问数能力。':'Data ingestion, platform governance, and analytics-oriented intelligent Q&A.',
+    '数据计算与接入':'Data compute & ingestion',
+    'NumPy · Pandas · PySpark · Hive · Flink · CDC':'NumPy · Pandas · PySpark · Hive · Flink · CDC',
+    '平台与数据治理':'Platform & data governance',
+    '智能分析与问数':'Intelligent analytics & Q&A',
+    'Data Agent · Text-to-SQL · 自然语言数据分析':'Data Agent · Text-to-SQL · natural-language analytics',
+    '经典机器学习':'Classical machine learning',
+    '分类':'Classification',
+    '回归':'Regression',
+    '聚类':'Clustering',
+    '聚类 · 主题 · 关联':'Clustering · Topic · Association',
+    '序列 · 集成':'Sequence · Ensemble',
+    '降维':'Dimensionality reduction',
+    'PCA · SVD':'PCA · SVD',
+    'Naive Bayes · Logistic Regression · SVM · Decision Tree · KNN · MaxEnt':'Naive Bayes · Logistic Regression · SVM · Decision Tree · KNN · MaxEnt',
+    'Linear Regression · Ridge · Lasso · Tree Regression':'Linear Regression · Ridge · Lasso · Tree Regression',
+    'K-Means · Hierarchical Clustering · LDA · pLSA · EM · Apriori · FP-Growth':'K-Means · Hierarchical Clustering · LDA · pLSA · EM · Apriori · FP-Growth',
+    'HMM · MEMM · CRF · AdaBoost · GBDT · XGBoost · LightGBM':'HMM · MEMM · CRF · AdaBoost · GBDT · XGBoost · LightGBM',
+    '典型学习任务：回归（连续值预测）、分类（标签判别）、聚类（无监督分群）':'Typical tasks: regression (continuous prediction), classification (label discrimination), clustering (unsupervised grouping)',
+    '深度学习与 NLP':'Deep learning & NLP',
+    '深度学习 · NLP':'Deep learning · NLP',
+    '深度学习 · Vision & Gen':'Deep learning · Vision & Gen',
+    '深度学习 · Graph':'Deep learning · Graph',
+    'Analytics':'Analytics',
+    'PageRank · HITS':'PageRank · HITS',
+    'Embedding':'Embedding',
+    'DeepWalk · LINE · node2vec · SDNE · struc2vec · EGES':'DeepWalk · LINE · node2vec · SDNE · struc2vec · EGES',
+    'Message Passing':'Message passing',
+    'GCN · GAT · GraphSAGE':'GCN · GAT · GraphSAGE',
+    'Signed · Directed':'Signed · Directed',
+    'SGCN · SiGAT · SDGNN':'SGCN · SiGAT · SDGNN',
+    'Heterogeneous':'Heterogeneous',
+    'HAN · GTN · metapath2vec · GATNE · BiNE':'HAN · GTN · metapath2vec · GATNE · BiNE',
+    'Dynamic':'Dynamic',
+    'DySAT · EvolveGCN · TGAT · DGNN':'DySAT · EvolveGCN · TGAT · DGNN',
+    '深度学习 · RL':'Deep learning · RL',
+    'Foundations':'Foundations',
+    'MDP · MRP · POMDP · Bellman':'MDP · MRP · POMDP · Bellman',
+    'Bootstrapping':'Bootstrapping',
+    'MC · TD · DP · n-step TD · TD(λ)':'MC · TD · DP · n-step TD · TD(λ)',
+    'Tabular':'Tabular',
+    'Q-Learning · SARSA':'Q-Learning · SARSA',
+    'Deep Value':'Deep value',
+    'DQN · Double DQN · Prioritized ER':'DQN · Double DQN · Prioritized ER',
+    'Policy · Actor-Critic':'Policy · Actor-Critic',
+    'Policy Gradient · Actor-Critic · PPO · DDPG':'Policy Gradient · Actor-Critic · PPO · DDPG',
+    'Word Repr.':'Word representation',
+    'Autoencoder LM':'Autoencoder LM',
+    'Autoregressive LM':'Autoregressive LM',
+    'Sequence':'Sequence',
+    'Vision':'Vision',
+    'Backbone':'Backbone',
+    'LeNet · AlexNet · ResNet · ViT · Swin · MobileViT · CapsNet':'LeNet · AlexNet · ResNet · ViT · Swin · MobileViT · CapsNet',
+    'Detection':'Detection',
+    'Faster R-CNN · YOLO':'Faster R-CNN · YOLO',
+    'Classical CV':'Classical CV',
+    'Morphology · Binary Ops · Hough · Augmentation':'Morphology · Binary Ops · Hough · Augmentation',
+    'OpenCV':'OpenCV',
+    'OpenCV · cv2 Pipeline':'OpenCV · cv2 Pipeline',
+    'Generative':'Generative',
+    'One-Hot · GloVe · Word2Vec · FastText · TextCNN · ELMo':'One-Hot · GloVe · Word2Vec · FastText · TextCNN · ELMo',
+    'Transformer · Transformer-XL':'Transformer · Transformer-XL',
+    'BERT · ALBERT · RoBERTa · ERNIE · XLNet · BART · T5':'BERT · ALBERT · RoBERTa · ERNIE · XLNet · BART · T5',
+    'GPT-1 · GPT-2 · GPT-3 · InstructGPT':'GPT-1 · GPT-2 · GPT-3 · InstructGPT',
+    'RNN · LSTM · Attention':'RNN · LSTM · Attention',
+    'GAN · U-Net · VAE · Flow':'GAN · U-Net · VAE · Flow',
+    'Protein':'Protein',
+    'ESM · AlphaFold2':'ESM · AlphaFold2',
+    '覆盖经典建模、深度网络、训练框架与模型全生命周期工程。':'Classical modeling, deep networks, training frameworks, and full model lifecycle engineering.',
+    '训练与推理框架':'Training & inference frameworks',
+    'PyTorch · TensorFlow · Scikit-learn':'PyTorch · TensorFlow · Scikit-learn',
+    'MLOps 与模型工程':'MLOps & model engineering',
+    'Feature Engineering · Model Evaluation · Cross-Validation · Ensembling · Explainability · Deployment':'Feature Engineering · Model Evaluation · Cross-Validation · Ensembling · Explainability · Deployment',
+    '支撑独立产品交付的前后端开发、数据访问与工程化质量保障。':'Full-stack development, data access, and engineering quality for independent product delivery.',
+    '前端工程':'Frontend engineering',
+    'React · Vue · TypeScript · HTML · CSS':'React · Vue · TypeScript · HTML · CSS',
+    '后端与服务架构':'Backend & service architecture',
+    'Go · Python · Java · Microservices · Serverless':'Go · Python · Java · Microservices · Serverless',
+    '持久化与缓存':'Persistence & caching',
+    'SQL · PostgreSQL · MySQL · Redis · Kafka · RabbitMQ':'SQL · PostgreSQL · MySQL · Redis · Kafka · RabbitMQ',
+    '集成与交付质量':'Integration & delivery quality',
+    'API Integration · AuthN/AuthZ · Automated Testing · 全栈协同交付':'API Integration · AuthN/AuthZ · Automated Testing · full-stack collaborative delivery',
+    '企业级平台架构、云原生运维与多云环境落地经验。':'Enterprise platform architecture, cloud-native operations, and multi-cloud delivery.',
+    '平台与 API 治理':'Platform & API governance',
+    'Microservices · API Design & Governance · Enterprise Platform':'Microservices · API Design & Governance · Enterprise Platform',
+    'Kubernetes · Docker · CI/CD · Automated Release':'Kubernetes · Docker · CI/CD · Automated Release',
+    '多云基础设施':'Multi-cloud infrastructure',
+    'Microsoft Azure · Alibaba Cloud · Tencent Cloud':'Microsoft Azure · Alibaba Cloud · Tencent Cloud',
+    '经历与教育':'Experience and education',
+    '生物制药领域 · Manager Data Scientist':'Biopharmaceuticals · Manager Data Scientist',
+    'CMC 数据、算法与智能化能力':'CMC data, algorithms, and intelligent systems',
+    '专业能力：具备生物药 CMC 场景的算法研发、数据架构与 AI Agent 应用设计能力，能够将业务需求转化为可交付的技术方案\n技术架构：熟悉数据建模、批流处理、知识图谱、RAG、工作流编排与云原生交付，具备企业级平台架构经验\n工程交付：覆盖需求分析、方案设计、研发实施、测试发布与运维治理，能够推动算法、数据与 Agent 能力产品化落地':'Expertise: Algorithm R&D, data architecture, and AI Agent application design for biologics CMC, translating business needs into deliverable technical solutions\nArchitecture: Data modeling, batch and stream processing, knowledge graphs, RAG, workflow orchestration, cloud-native delivery, and enterprise platform architecture\nDelivery: End-to-end ownership across requirements, solution design, implementation, testing, release, and operations, turning algorithms, data, and Agent capabilities into production-ready products',
+    '科技企业 · 算法实习生':'Technology company · Algorithm intern',
+    '文档智能与信息抽取':'Document intelligence and information extraction',
+    '参与 OCR、文档解析与命名实体识别方案研究，积累非结构化信息处理及团队工程协作经验。':'Researched OCR, document parsing, and named entity recognition, building experience in unstructured information processing and engineering collaboration.',
+    '互联网企业 · 算法实习生':'Internet company · Algorithm intern',
+    '大规模实体关系识别':'Large-scale entity relationship identification',
+    '参与名称结构化、候选召回与语义匹配算法研发，形成大规模数据场景下的建模与评估经验。':'Developed name structuring, candidate retrieval, and semantic matching methods for modeling and evaluation at scale.',
+    '计算机相关专业 · 硕士':'Computer Science · M.Sc.',
+    '计算机科学与技术（NLP 方向）':'Computer Science (NLP focus)',
+    '研究方向：自然语言处理、命名实体识别、预训练语言模型\n获奖荣誉：第十七届中国研究生数学建模竞赛全国一等奖、居家科研二等奖、学业奖学金二等奖\n主修课程：算法与复杂性、自然语言处理技术、矩阵分析与应用、数理统计与随机过程、机器学习、深度学习':'Research: Natural Language Processing, Named Entity Recognition, Pre-trained Language Models\nHonors: National First Prize (17th China Graduate Mathematical Contest in Modeling), Second Prize (Home Research Competition), Second-Class Academic Scholarship\nCore courses: Algorithms & Complexity, Natural Language Processing, Matrix Analysis & Applications, Mathematical Statistics & Stochastic Processes, Machine Learning, Deep Learning',
+    '信息系统相关专业 · 学士':'Information Systems · B.Sc.',
+    '信息管理与信息系统':'Information Management and Information Systems',
+    '获奖荣誉：第三届吉林省互联网+大学生创新创业省铜奖、第三届图灵杯 ACM 程序设计比赛（团队赛）全国赛三等奖、专业一、二等奖学金多次\n主修课程：C++、Java、数据结构、数据库系统概论、计算机网络、计算机组成原理、操作系统、Linux 系统':'Honors: Bronze Award (3rd Jilin Province Internet+ Innovation & Entrepreneurship Competition), National Third Prize (3rd Turing Cup ACM Team Contest), multiple first- and second-class academic scholarships\nCore courses: C++, Java, Data Structures, Database Systems, Computer Networks, Computer Organization, Operating Systems, Linux',
+    '我会持续分享项目拆解、架构选择、踩坑记录与学习笔记——涵盖 Agent、数据平台、机器学习与 CMC 数字化等方向，希望帮助读者更快建立自己的判断框架。':'I share breakdowns, architecture choices, lessons learned, and notes on Agents, data platforms, ML, and CMC digitalization.',
+    '如果你对 Agent Harness、企业数据平台、CMC 数字化、机器学习工程或知识管理感兴趣，欢迎通过 GitHub 联系交流。':'Interested in Agent Harness, enterprise data platforms, CMC digitalization, ML engineering, or knowledge management? Reach out on GitHub.',
+    '⌂ 个人站点':'⌂ Personal site',
+    '算法、数据平台与 Agent Harness 的工程实践者。':'An engineer focused on algorithms, data platforms, and Agent Harness.',
+    '从 0 到 1 搭建数据底座与 DevOps 平台，在 CMC 场景交付可工具接地、结论可追溯的智能体系统；并持续记录架构选择与实践复盘。':'Building data foundations and DevOps from zero to one; delivering traceable, tool-grounded Agents in CMC—and documenting architecture choices along the way.',
+    'AI Agent、数据工程、机器学习与平台架构实践。':'AI agents, data engineering, machine learning, and platform architecture.',
+    'Agent、数据平台、DevOps、机器学习、深度学习与 CMC 生物制药实践。':'Agents, data platforms, DevOps, machine learning, deep learning, and CMC biopharmaceutical practice.',
+    '个人技术门户，记录 Agent、数据平台、DevOps、机器学习、深度学习与 CMC 生物制药实践。':'A personal tech hub for agents, data platforms, DevOps, machine learning, deep learning, and CMC biopharmaceutical practice.',
+    '学习笔记 · Boyang Wang':'Study notes · Boyang Wang',
+    'Markdown 结构化学习笔记，来自 personal-knowledge-wiki 的 wiki 目录。':'Structured Markdown study notes from the wiki folder in personal-knowledge-wiki.',
+    '学习笔记':'Study notes',
+    '展示 wiki 子模块中的 Markdown 笔记（提炼自 raw 资料）。经审核对外发布的副本仍见':'Markdown notes from the wiki submodule (distilled from raw materials). Reviewed public copies are in the',
+    '知识库 ↗':'Knowledge base ↗',
+    '笔记目录':'Notes directory',
+    '全部笔记':'All notes',
+    '渲染 Markdown 正文；含 draft 状态条目，便于持续迭代。':'Renders Markdown bodies, including draft entries for ongoing iteration.',
+    '暂无 wiki 笔记。在':'No wiki notes yet. Add Markdown under',
+    '添加 Markdown 并 push 后重新部署门户即可。':'then redeploy the portal.',
+    '与知识库的区别':'Notes vs knowledge base',
+    '读取':'reads',
+    '（迭代中）；':' (work in progress);',
+    '（审核后公开）。':' (reviewed public).',
+    '← 返回笔记':'← Back to notes',
+    'Wiki 笔记':'Wiki note',
+    '若该主题已有审核版，可在':'If a reviewed version exists, see the',
+    '查看 publish 副本（路径相同时）。':' entry in the knowledge base (when paths match).',
+    '篇 wiki 笔记':' wiki notes',
+    '已关联 wiki':'Wiki linked',
+    '切换到英文':'Switch to English',
+    '1. 为什么随机拆分可能不够':'1. Why random splits may fail',
+    '如果同一实验、批次或小罐—大罐配对的样本同时出现在训练集和验证集，模型可能间接记住相近样本，得到偏乐观的指标。':'If samples from the same experiment, batch, or small-to-large paired runs appear in both train and validation sets, the model may memorize similar examples and report overly optimistic metrics.',
+    '2. 按业务实体分组':'2. Group by business entities',
+    '先确定真正独立的分组单位，再执行 GroupKFold 或等价的分组策略。预处理、特征选择和调参都应限制在每个训练折内部，避免验证信息进入训练流程。':'Identify truly independent grouping units first, then use GroupKFold or an equivalent strategy. Preprocessing, feature selection, and tuning must stay inside each training fold so validation information never leaks into training.',
+    '3. OOF 与独立测试集的职责':'3. Roles of OOF and a holdout test set',
+    'OOF 预测可用于比较候选方案和观察整体误差；独立测试集应尽量锁定，直到模型和参数选择完成后再进行最终评估。指标之外，也要检查残差、分组表现和适用范围。':'OOF predictions help compare candidates and inspect overall error; lock a holdout test set until modeling and tuning are done, then run a final evaluation. Beyond metrics, review residuals, group-level performance, and applicability.',
+    '1. 分层评估':'1. Layered evaluation',
+    '最终答案质量只是一个维度。还应评估任务是否完成、工具选择是否正确、参数是否符合 schema、是否遵守权限边界，以及执行成本和响应延迟。':'Final answer quality is only one dimension. Also measure task completion, correct tool choice, schema-valid parameters, permission boundaries, cost, and latency.',
+    '2. 用可复现的评估集':'2. Use reproducible evaluation sets',
+    '建立覆盖常见、边界和失败场景的测试集，记录输入、期望行为和评分标准。模型、提示词、工具或工作流改动后，运行回归评估。':'Build test sets for common, edge, and failure cases with inputs, expected behavior, and rubrics. Run regression evaluation after changing models, prompts, tools, or workflows.',
+    '3. 评估轨迹与失败原因':'3. Evaluate trajectories and failure modes',
+    '保留关键步骤的结构化日志，区分检索失败、规划失败、工具失败和最终生成失败。失败分类能帮助团队优先修复系统短板，而不是只修改提示词。':'Keep structured logs for critical steps and separate retrieval, planning, tool, and generation failures. Failure taxonomy helps teams fix systemic gaps instead of only tweaking prompts.',
+    'Skill':'Skill',
+    'Agent Skill · Boyang Wang':'Agent Skills · Boyang Wang',
+    '收藏 Cursor Agent Skill，来源 personal-knowledge-wiki/raw/4-Skill。':'A collection of Cursor Agent Skills from personal-knowledge-wiki/raw/4-Skill.',
+    '可复用的 Agent 工作流与规范 · 每个目录一份':'Reusable Agent workflows and conventions · one',
+    '个 Skill':' skills',
+    '未找到目录':'Directory not found',
+    '目录':'Sections',
+    '总览':'Overview',
+    '遵循 Cursor Skill 格式：':'Follow the Cursor Skill format:',
+    '写在 YAML 头；正文为 Agent 执行说明。':' in YAML frontmatter; body text for Agent instructions.',
+    'Wiki 仓库 ↗':'Wiki repo ↗',
+    '暂无 Skill。在 wiki 仓库':'No skills yet. In the wiki repo, add',
+    '下添加文件，保存后重新构建站点即可出现在此。':' then rebuild the site to list them here.',
+    '文件约定':'File conventions',
+    '遵循 Cursor Skill 格式：frontmatter 含':'Follow the Cursor Skill format: frontmatter with',
+    '；正文为 Agent 执行说明。可选子目录':'; body text for Agent instructions. Optional subfolders like',
+    '等不会被当作独立 Skill。':' are not treated as separate skills.',
+    '← 返回 Skill':'← Back to skills',
+    '未找到 Skill 目录':'Skill directory not found',
+  });
+  const enToZh = Object.fromEntries(Object.entries(zhToEn).map(([zh,en]) => [en,zh]));
+  const dictKeysByLength = Object.keys(zhToEn).sort((a, b) => b.length - a.length);
+  const enPatterns = [
+    [/阅读约\s*(\d+)\s*分钟/g, '~$1 min read'],
+    [/阅读\s*(\d+)\s*分钟/g, '$1 min read'],
+    [/(\d+)\s*篇笔记/g, '$1 notes'],
+    [/(\d+)\s*个 Skill/g, '$1 skills'],
+  ];
+  const zhPatterns = [
+    [/~\s*(\d+)\s*min read/g, '阅读约 $1 分钟'],
+    [/(\d+)\s*min read/g, '阅读 $1 分钟'],
+    [/(\d+)\s*notes/g, '$1 篇笔记'],
+    [/(\d+)\s*skills/g, '$1 个 Skill'],
+  ];
+  const transformText = (core, lang, dict) => {
+    if (!core) return core;
+    let translated = core;
+    const keys = lang === 'en' ? dictKeysByLength : Object.keys(dict).sort((a, b) => b.length - a.length);
+    for (const key of keys) {
+      if (!translated.includes(key)) continue;
+      translated = translated.split(key).join(dict[key]);
+    }
+    const patterns = lang === 'en' ? enPatterns : zhPatterns;
+    for (const [pattern, replacement] of patterns) translated = translated.replace(pattern, replacement);
+    return translated;
+  };
+  const translate = (lang) => {
+    const dict = lang === 'en' ? zhToEn : enToZh;
+    const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    while (textWalker.nextNode()) textNodes.push(textWalker.currentNode);
+    textNodes.forEach((node) => {
+      const value = node.nodeValue ?? '';
+      const match = value.match(/^(\s*)([\s\S]*?)(\s*)$/);
+      if (!match || !match[2]) return;
+      const translated = transformText(match[2], lang, dict);
+      if (translated !== match[2]) node.nodeValue = `${match[1]}${translated}${match[3]}`;
+    });
+    document.querySelectorAll('[placeholder],[aria-label],[title]').forEach((el) => {
+      for (const attr of ['placeholder','aria-label','title']) {
+        const value = el.getAttribute(attr);
+        if (!value) continue;
+        const next = transformText(value, lang, dict);
+        if (next !== value) el.setAttribute(attr, next);
+      }
+    });
+    const metaDescription = document.querySelector('meta[name="description"]');
+    if (metaDescription) {
+      const content = metaDescription.getAttribute('content');
+      if (content) {
+        const next = transformText(content, lang, dict);
+        if (next !== content) metaDescription.setAttribute('content', next);
+      }
+    }
+    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+    localStorage.setItem('language', lang);
+    const titleMap = {'关于我 · Boyang Wang':'About · Boyang Wang','技术博客 · Boyang Wang':'Technical blog · Boyang Wang','学习笔记 · Boyang Wang':'Study notes · Boyang Wang','技术知识库 · Boyang Wang':'Knowledge base · Boyang Wang','Agent Skill · Boyang Wang':'Agent Skills · Boyang Wang','Boyang Wang · AI & Data Engineering':'Boyang Wang · AI & Data Engineering'};
+    const reverseTitleMap = Object.fromEntries(Object.entries(titleMap).map(([zh,en]) => [en,zh]));
+    const titleSuffix = ' · Boyang Wang';
+    if (document.title.endsWith(titleSuffix)) {
+      const titleCore = document.title.slice(0, -titleSuffix.length);
+      const nextCore = transformText(titleCore, lang, dict);
+      if (nextCore !== titleCore) document.title = `${nextCore}${titleSuffix}`;
+    }
+    if (lang === 'en' && titleMap[document.title]) document.title = titleMap[document.title];
+    if (lang !== 'en' && reverseTitleMap[document.title]) document.title = reverseTitleMap[document.title];
+    const languageButton = document.querySelector('#language-toggle');
+    if (languageButton) {
+      const english = lang === 'en';
+      languageButton.textContent = english ? 'ZH' : 'EN';
+      languageButton.setAttribute('aria-label', english ? 'Switch to Chinese' : '切换到英文');
+      languageButton.setAttribute('title', english ? 'Switch to Chinese' : '切换到英文');
+    }
+  };
+  if (localStorage.getItem('language') === 'en') translate('en');
+  window.addEventListener('language-change', (event) => translate(event.detail));
+</script> </body></html> <script type="module">const g=[...document.querySelectorAll("[data-page-zh][data-page-en]")],i=c=>{g.forEach(a=>{a.textContent=c==="en"?a.dataset.pageEn??"":a.dataset.pageZh??""})};i(document.documentElement.lang);window.addEventListener("language-change",c=>{i(c.detail)});const s=[...document.querySelectorAll(".post-toc-link")];if(s.length>0){const c=new Map(s.map(e=>[decodeURIComponent(e.hash.slice(1)),e])),a=window.expandTocBranchForLink,r=e=>{s.forEach(n=>{const t=decodeURIComponent(n.hash.slice(1))===e;n.classList.toggle("is-active",t),t?(n.setAttribute("aria-current","location"),a?.(n)):n.removeAttribute("aria-current")})},o=[...document.querySelectorAll(".prose h2[id], .prose h3[id], .prose h4[id], .prose h5[id]")].filter(e=>c.has(e.id));if(o.length>0){r(o[0].id);const e=()=>{const l=window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-2?o[o.length-1]:o.reduce((h,d)=>d.getBoundingClientRect().top<=112?d:h,o[0]);r(l.id)},n=new IntersectionObserver(e,{rootMargin:"-96px 0px -65% 0px",threshold:[0,1]});o.forEach(t=>n.observe(t)),window.addEventListener("scroll",e,{passive:!0}),s.forEach(t=>t.addEventListener("click",()=>r(decodeURIComponent(t.hash.slice(1)))))}}</script> 

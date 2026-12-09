@@ -1,0 +1,1238 @@
+<!DOCTYPE html><html lang="zh-CN"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="配套研究文档，按连续章节说明各模块的输入输出、实现边界与验收要点；区分直接实现、工具封装、只读与抽象实现。"><meta id="theme-color" name="theme-color" content="#f5f7fb"><script>
+      {
+        const LIGHT_THEME_COLOR = '#f5f7fb';
+        const DARK_THEME_COLOR = '#0d1422';
+        const syncThemeColor = (theme) => {
+          const themeColor = document.querySelector('#theme-color');
+          themeColor?.setAttribute('content', theme === 'dark' ? DARK_THEME_COLOR : LIGHT_THEME_COLOR);
+        };
+        const initialTheme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
+        document.documentElement.classList.toggle('dark', initialTheme === 'dark');
+        syncThemeColor(initialTheme);
+        window.addEventListener('theme-change', (event) => syncThemeColor(event.detail));
+      }
+    </script><title>In Silico 算法实现手册：接口、边界与验收 · Boyang Wang</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/_astro/about.t04Za6ld.css">
+<link rel="stylesheet" href="/_astro/_slug_.BBHBVTRi.css">
+<link rel="stylesheet" href="/_astro/_slug_.B3BXc7_W.css"></head> <body> <header class="site-header wrap" data-astro-cid-3ef6ksr2> <a class="brand" href="/" aria-label="返回首页" data-astro-cid-3ef6ksr2><span class="brand-mark" data-astro-cid-3ef6ksr2>B</span><span data-astro-cid-3ef6ksr2>Boyang Wang<span class="brand-sub" data-astro-cid-3ef6ksr2>PERSONAL TECH HUB</span></span></a> <nav id="primary-navigation" aria-label="主导航" data-astro-cid-3ef6ksr2> <a class="nav-link" href="/" data-astro-cid-3ef6ksr2>首页</a><a class="nav-link" href="/about/" data-astro-cid-3ef6ksr2>关于我</a><a class="nav-link active" href="/blog/" aria-current="page" data-astro-cid-3ef6ksr2>技术博客</a><a class="nav-link" href="/notes/" data-astro-cid-3ef6ksr2>笔记</a><a class="nav-link" href="/knowledge/" data-astro-cid-3ef6ksr2>知识库</a><a class="nav-link" href="/skills/" data-astro-cid-3ef6ksr2>Skill</a> </nav> <div class="header-actions" data-astro-cid-3ef6ksr2> <button class="language-button" id="language-toggle" aria-label="切换语言" title="切换语言" data-astro-cid-3ef6ksr2>EN</button> <button class="icon-button" id="theme-toggle" type="button" aria-label="切换深色模式" title="切换深色模式" aria-pressed="false" data-astro-cid-3ef6ksr2>◐</button> <a class="icon-button github-link" href="https://github.com/boyang167" target="_blank" rel="noopener noreferrer" aria-label="GitHub：boyang167" title="GitHub · boyang167" data-astro-cid-3ef6ksr2> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-astro-cid-3ef6ksr2> <path fill="currentColor" d="M12 0C5.37 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.565 22.092 24 17.592 24 12c0-6.627-5.373-12-12-12z" data-astro-cid-3ef6ksr2></path> </svg> </a> <div class="header-cta" aria-label="联系与社交" data-astro-cid-3ef6ksr2> <a class="contact-pill" href="/about/#contact" data-astro-cid-3ef6ksr2>联系我 <span aria-hidden="true" data-astro-cid-3ef6ksr2>↗</span></a> </div> <button class="menu-toggle" id="menu-toggle" aria-label="打开导航" aria-controls="primary-navigation" aria-expanded="false" data-astro-cid-3ef6ksr2>☰</button> </div> </header> <script type="module">const t=document.querySelector("#language-toggle"),a=document.querySelector("#theme-toggle"),s=document.querySelector("#menu-toggle"),i=(e=document.documentElement.lang)=>{const n=document.documentElement.classList.contains("dark"),l=e==="en"?n?"Switch to light mode":"Switch to dark mode":n?"切换浅色模式":"切换深色模式";a?.setAttribute("aria-pressed",String(n)),a?.setAttribute("aria-label",l),a?.setAttribute("title",l)};a?.addEventListener("click",()=>{const e=document.documentElement.classList.toggle("dark");localStorage.setItem("theme",e?"dark":"light"),i(),window.dispatchEvent(new CustomEvent("theme-change",{detail:e?"dark":"light"}))});i();const d=()=>{const e=document.documentElement.lang==="en";t&&(t.textContent=e?"ZH":"EN"),t&&t.setAttribute("aria-label",e?"Switch to Chinese":"切换到英文"),t&&t.setAttribute("title",e?"Switch to Chinese":"切换到英文")};t?.addEventListener("click",()=>{const e=document.documentElement.lang==="en"?"zh":"en";window.dispatchEvent(new CustomEvent("language-change",{detail:e})),d(),c(o?.classList.contains("menu-open")??!1)});window.addEventListener("language-change",e=>i(e.detail));d();const o=document.querySelector(".site-header"),c=e=>{o?.classList.toggle("menu-open",e),s?.setAttribute("aria-expanded",String(e));const n=document.documentElement.lang==="en";s?.setAttribute("aria-label",n?e?"Close navigation":"Open navigation":e?"关闭导航":"打开导航")},u=()=>c(!1);c(!1);s?.addEventListener("click",()=>{c(!o?.classList.contains("menu-open"))});o?.querySelectorAll("nav a").forEach(e=>e.addEventListener("click",u));document.addEventListener("keydown",e=>{e.key==="Escape"&&u()});</script>  <main> <article class="wrap post-page" data-astro-cid-7jjqptxk> <header class="post-top" data-astro-cid-7jjqptxk> <a class="text-link post-back" href="/blog/" data-astro-cid-7jjqptxk>← 返回技术博客</a> <div class="post-banner" data-astro-cid-7jjqptxk> <span class="post-banner-icon" aria-hidden="true" data-astro-cid-7jjqptxk>🧬</span> </div> <div class="post-head" data-astro-cid-7jjqptxk> <div class="eyebrow" data-astro-cid-7jjqptxk>生物制药</div> <h1 data-astro-cid-7jjqptxk>In Silico 算法实现手册：接口、边界与验收</h1> <p class="post-lead" data-astro-cid-7jjqptxk>配套研究文档，按连续章节说明各模块的输入输出、实现边界与验收要点；区分直接实现、工具封装、只读与抽象实现。</p> <p class="post-meta muted" data-astro-cid-7jjqptxk> <span data-astro-cid-7jjqptxk>Boyang Wang</span> <span class="post-meta-sep" data-astro-cid-7jjqptxk>·</span> <span data-astro-cid-7jjqptxk>2026-12-07</span> <span class="post-meta-sep" data-astro-cid-7jjqptxk>·</span> <span data-astro-cid-7jjqptxk>阅读 45 分钟</span> </p> </div> </header> <div class="post-layout" data-astro-cid-7jjqptxk> <aside class="post-toc article-toc-panel" aria-label="本文目录"> <div class="toc-panel-head"> <p class="post-toc-title">本文目录</p> <button type="button" class="toc-panel-hide" aria-expanded="true" aria-controls="article-toc-nav" data-i18n-label-zh="隐藏目录" data-i18n-label-en="Hide table of contents"> <span class="toc-panel-hide-icon" aria-hidden="true"></span> </button> </div> <nav id="article-toc-nav" class="post-toc-nav"> <div class="toc-branch"><a href="#1-接口与坐标约定" class="post-toc-link depth-2 toc-branch-leaf">1. 接口与坐标约定</a></div><div class="toc-branch toc-branch--parent"><script type="module">const n=t=>{document.querySelectorAll(".toc-branch-toggle").forEach(e=>{const c=e.getAttribute("aria-expanded")==="true",a=c?e.dataset.i18nAriaZh:e.dataset.i18nExpandZh,o=c?e.dataset.i18nAriaEn:e.dataset.i18nExpandEn;e.setAttribute("aria-label",t==="en"?o??"":a??"")})},r=()=>{document.querySelectorAll(".toc-branch-toggle").forEach(t=>{t.dataset.tocCollapseBound!=="1"&&(t.dataset.tocCollapseBound="1",t.addEventListener("click",()=>{const c=t.closest(".toc-branch")?.querySelector(":scope > .toc-branch-children"),a=t.getAttribute("aria-expanded")==="true";t.setAttribute("aria-expanded",String(!a)),c?.classList.toggle("is-collapsed",a),n(document.documentElement.lang)}))}),n(document.documentElement.lang)};r();window.addEventListener("language-change",t=>{n(t.detail)});window.expandTocBranchForLink=t=>{let e=t.closest(".toc-branch");for(;e;){const c=e.querySelector(":scope > .toc-branch-children"),a=e.querySelector(":scope > .toc-branch-head .toc-branch-toggle");c?.classList.remove("is-collapsed"),a?.setAttribute("aria-expanded","true"),e=e.parentElement?.closest(".toc-branch")??null}n(document.documentElement.lang)};</script><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#2-算法实现契约" class="post-toc-link depth-2">2. 算法实现契约</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#21-成对序列比对NeedlemanWunsch--Gotoh--SmithWaterman" class="post-toc-link depth-3 toc-branch-leaf">2.1 成对序列比对：Needleman–Wunsch / Gotoh / Smith–Waterman</a></div><div class="toc-branch"><a href="#22-BLASTP-局部相似性搜索" class="post-toc-link depth-3 toc-branch-leaf">2.2 BLASTP 局部相似性搜索</a></div><div class="toc-branch"><a href="#23-Profile-HMM-与抗体编号" class="post-toc-link depth-3 toc-branch-leaf">2.3 Profile HMM 与抗体编号</a></div><div class="toc-branch"><a href="#24-OAS-位置频率与-OASis-九肽" class="post-toc-link depth-3 toc-branch-leaf">2.4 OAS 位置频率与 OASis 九肽</a></div><div class="toc-branch"><a href="#25-Sapiens--RoBERTa-掩码语言模型" class="post-toc-link depth-3 toc-branch-leaf">2.5 Sapiens / RoBERTa 掩码语言模型</a></div><div class="toc-branch"><a href="#26-netMHCIIpan-肽MHC-II-预测结果解析" class="post-toc-link depth-3 toc-branch-leaf">2.6 netMHCIIpan 肽–MHC-II 预测结果解析</a></div><div class="toc-branch"><a href="#27-翻译后修饰预测MusiteDeep-路线" class="post-toc-link depth-3 toc-branch-leaf">2.7 翻译后修饰预测（MusiteDeep 路线）</a></div><div class="toc-branch"><a href="#28-SignalP-45-与-PrediSi-PWM" class="post-toc-link depth-3 toc-branch-leaf">2.8 SignalP 4/5 与 PrediSi PWM</a></div><div class="toc-branch"><a href="#29-理论-pI分子量消光系数与回归校正" class="post-toc-link depth-3 toc-branch-leaf">2.9 理论 pI、分子量、消光系数与回归校正</a></div><div class="toc-branch"><a href="#210-有界计量组合枚举" class="post-toc-link depth-3 toc-branch-leaf">2.10 有界计量组合枚举</a></div><div class="toc-branch"><a href="#211-CAI--CPAI--tAI已有统计表的指标聚合" class="post-toc-link depth-3 toc-branch-leaf">2.11 CAI / CPAI / tAI：已有统计表的指标聚合</a></div><div class="toc-branch"><a href="#212-RNA-最小自由能折叠" class="post-toc-link depth-3 toc-branch-leaf">2.12 RNA 最小自由能折叠</a></div><div class="toc-branch"><a href="#213-束搜索与模板锁定" class="post-toc-link depth-3 toc-branch-leaf">2.13 束搜索与模板锁定</a></div><div class="toc-branch"><a href="#214-核酸复杂度退火温度与引物同源臂" class="post-toc-link depth-3 toc-branch-leaf">2.14 核酸复杂度、退火温度与引物/同源臂</a></div><div class="toc-branch"><a href="#215-DeepSCM--DeepSP-与黏度回归" class="post-toc-link depth-3 toc-branch-leaf">2.15 DeepSCM / DeepSP 与黏度回归</a></div><div class="toc-branch"><a href="#216-FreeSASA-与-PROPKA" class="post-toc-link depth-3 toc-branch-leaf">2.16 FreeSASA 与 PROPKA</a></div><div class="toc-branch"><a href="#217-IgFold-与-DeepAb" class="post-toc-link depth-3 toc-branch-leaf">2.17 IgFold 与 DeepAb</a></div><div class="toc-branch"><a href="#218-条码拆分最小化子比对与-Medaka-共识" class="post-toc-link depth-3 toc-branch-leaf">2.18 条码拆分、最小化子比对与 Medaka 共识</a></div><div class="toc-branch"><a href="#219-变异分析与单倍型重建" class="post-toc-link depth-3 toc-branch-leaf">2.19 变异分析与单倍型重建</a></div><div class="toc-branch"><a href="#220-CRISPR-在靶脱靶报告" class="post-toc-link depth-3 toc-branch-leaf">2.20 CRISPR 在靶/脱靶报告</a></div><div class="toc-branch"><a href="#221-基因组区间提取与剪接重建" class="post-toc-link depth-3 toc-branch-leaf">2.21 基因组区间提取与剪接重建</a></div><div class="toc-branch"><a href="#222-分域加权结构相似度" class="post-toc-link depth-3 toc-branch-leaf">2.22 分域加权结构相似度</a></div></div></div><div class="toc-branch"><a href="#3-移植交付清单" class="post-toc-link depth-2 toc-branch-leaf">3. 移植交付清单</a></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#4-逐算法伪代码对应-21222" class="post-toc-link depth-2">4. 逐算法伪代码（对应 2.1–2.22）</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#41-成对序列比对" class="post-toc-link depth-3 toc-branch-leaf">4.1 成对序列比对</a></div><div class="toc-branch"><a href="#42-BLASTP-局部搜索" class="post-toc-link depth-3 toc-branch-leaf">4.2 BLASTP 局部搜索</a></div><div class="toc-branch"><a href="#43-Profile-HMM-与抗体编号" class="post-toc-link depth-3 toc-branch-leaf">4.3 Profile HMM 与抗体编号</a></div><div class="toc-branch"><a href="#44-OAS-位置频率与-OASis" class="post-toc-link depth-3 toc-branch-leaf">4.4 OAS 位置频率与 OASis</a></div><div class="toc-branch"><a href="#45-Sapiens-模型分数只读" class="post-toc-link depth-3 toc-branch-leaf">4.5 Sapiens 模型分数（只读）</a></div><div class="toc-branch"><a href="#46-netMHCIIpan-结果解析只读" class="post-toc-link depth-3 toc-branch-leaf">4.6 netMHCIIpan 结果解析（只读）</a></div><div class="toc-branch"><a href="#47-MultiCNN--CapsNet-PTM-预测" class="post-toc-link depth-3 toc-branch-leaf">4.7 MultiCNN / CapsNet PTM 预测</a></div><div class="toc-branch"><a href="#48-SignalP-与-PWM" class="post-toc-link depth-3 toc-branch-leaf">4.8 SignalP 与 PWM</a></div><div class="toc-branch"><a href="#49-pI质量和消光系数" class="post-toc-link depth-3 toc-branch-leaf">4.9 pI、质量和消光系数</a></div><div class="toc-branch"><a href="#410-有界副产物计量枚举" class="post-toc-link depth-3 toc-branch-leaf">4.10 有界副产物计量枚举</a></div><div class="toc-branch"><a href="#411-CAI--CPAI--tAI只读聚合" class="post-toc-link depth-3 toc-branch-leaf">4.11 CAI / CPAI / tAI（只读聚合）</a></div><div class="toc-branch"><a href="#412-RNA-MFE-折叠只读" class="post-toc-link depth-3 toc-branch-leaf">4.12 RNA MFE 折叠（只读）</a></div><div class="toc-branch"><a href="#413-束搜索与锁定槽非生物符号" class="post-toc-link depth-3 toc-branch-leaf">4.13 束搜索与锁定槽（非生物符号）</a></div><div class="toc-branch"><a href="#414-复杂度--Tm抽象统计与报告导入" class="post-toc-link depth-3 toc-branch-leaf">4.14 复杂度 / Tm（抽象统计与报告导入）</a></div><div class="toc-branch"><a href="#415-DeepSCM--DeepSP-与黏度模型" class="post-toc-link depth-3 toc-branch-leaf">4.15 DeepSCM / DeepSP 与黏度模型</a></div><div class="toc-branch"><a href="#416-FreeSASA-与-PROPKA" class="post-toc-link depth-3 toc-branch-leaf">4.16 FreeSASA 与 PROPKA</a></div><div class="toc-branch"><a href="#417-IgFold--DeepAb既有治疗性抗体评估" class="post-toc-link depth-3 toc-branch-leaf">4.17 IgFold / DeepAb（既有治疗性抗体评估）</a></div><div class="toc-branch"><a href="#418-条码拆分比对与-Medaka" class="post-toc-link depth-3 toc-branch-leaf">4.18 条码拆分、比对与 Medaka</a></div><div class="toc-branch"><a href="#419-SVA-与单倍型质控" class="post-toc-link depth-3 toc-branch-leaf">4.19 SVA 与单倍型质控</a></div><div class="toc-branch"><a href="#420-CRISPR-报告规范化只读" class="post-toc-link depth-3 toc-branch-leaf">4.20 CRISPR 报告规范化（只读）</a></div><div class="toc-branch"><a href="#421-区间提取和剪接重建" class="post-toc-link depth-3 toc-branch-leaf">4.21 区间提取和剪接重建</a></div><div class="toc-branch"><a href="#422-分域加权结构相似度" class="post-toc-link depth-3 toc-branch-leaf">4.22 分域加权结构相似度</a></div></div></div><div class="toc-branch"><a href="#5-实现类型速查" class="post-toc-link depth-2 toc-branch-leaf">5. 实现类型速查</a></div><div class="toc-branch"><a href="#6-后续方向" class="post-toc-link depth-2 toc-branch-leaf">6. 后续方向</a></div> </nav> </aside> <script type="module">const u="portal-article-toc-hidden",y=()=>document.documentElement.lang,i=()=>{const t=y()!=="en";document.querySelectorAll(".toc-panel-hide").forEach(o=>{o.setAttribute("aria-label",t?o.dataset.i18nLabelZh??"":o.dataset.i18nLabelEn??"")}),document.querySelectorAll(".toc-panel-restore").forEach(o=>{o.textContent=t?o.dataset.i18nTextZh??"":o.dataset.i18nTextEn??"",o.setAttribute("aria-label",t?o.dataset.i18nAriaZh??"":o.dataset.i18nAriaEn??"")})},p=e=>e.closest(".detail-layout, .post-layout");let l=null;const d=e=>{l=e;let t=document.body.querySelector(".toc-panel-restore");return t||(t=document.createElement("button"),t.type="button",t.className="toc-panel-restore",t.hidden=!0,t.dataset.i18nTextZh="目录",t.dataset.i18nTextEn="TOC",t.dataset.i18nAriaZh="显示目录",t.dataset.i18nAriaEn="Show table of contents",t.textContent="目录",document.body.appendChild(t),t.addEventListener("click",()=>{l&&r(l,!1)})),t},r=(e,t)=>{const n=e.querySelector(".article-toc-panel")?.querySelector(".toc-panel-hide"),a=d(e);e.classList.toggle("layout--toc-hidden",t),e.classList.toggle("post-layout--solo",t&&e.classList.contains("post-layout")),e.classList.toggle("detail-layout--no-toc",t&&e.classList.contains("detail-layout")),n?.setAttribute("aria-expanded",String(!t)),a&&(a.hidden=!t);try{localStorage.setItem(u,t?"1":"0")}catch{}i()},g=()=>{document.querySelectorAll(".article-toc-panel").forEach(e=>{const t=p(e);if(!t||e.dataset.tocPanelBound==="1")return;e.dataset.tocPanelBound="1";const o=e.querySelector(".toc-panel-hide");d(t),o?.addEventListener("click",()=>r(t,!0));let n=!1;try{n=localStorage.getItem(u)==="1"}catch{n=!1}r(t,n)}),i()},s=()=>{const t=document.querySelector(".detail-layout:not(.layout--toc-hidden), .post-layout:not(.layout--toc-hidden)")?.querySelector(".article-toc-panel"),o=t?.querySelector(".toc-link.is-active, .post-toc-link.is-active");if(!t||!o||t.scrollHeight<=t.clientHeight+1)return;const n=t.getBoundingClientRect(),a=o.getBoundingClientRect(),c=12;a.top<n.top+c?t.scrollTop-=n.top+c-a.top:a.bottom>n.bottom-c&&(t.scrollTop+=a.bottom-n.bottom+c)},h=()=>{const t=document.querySelector(".detail-layout, .post-layout")?.querySelector(".toc-nav, .post-toc-nav");if(!t||t.dataset.tocAutoscrollBound==="1")return;t.dataset.tocAutoscrollBound="1",t.addEventListener("click",()=>requestAnimationFrame(s)),new MutationObserver(()=>s()).observe(t,{subtree:!0,attributes:!0,attributeFilter:["class"]});let n=0;window.addEventListener("scroll",()=>{n||(n=requestAnimationFrame(()=>{n=0,s()}))},{passive:!0})};g();h();window.addEventListener("language-change",()=>i());</script>  <div class="post-main" data-astro-cid-7jjqptxk> <div class="post-prose prose" data-astro-cid-7jjqptxk><p>这份手册是 <a href="/blog/product/helixiq/insilico/">《In Silico 算法与应用：从抗体候选评估到测序质控》</a> 的实现侧配套文档。</p>
+<table>
+<thead>
+<tr>
+<th>文档</th>
+<th>侧重点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>研究文档</td>
+<td>业务背景、科学问题与算法原理</td>
+</tr>
+<tr>
+<td>本手册</td>
+<td>模块输入 / 输出、实现边界、验收用例与可移植伪代码</td>
+</tr>
+</tbody></table>
+<p>手册按连续章节编号：第 2 节写实现契约（<code>2.1</code>–<code>2.22</code>），第 4 节用相同尾号给出伪代码（<code>4.1</code>–<code>4.22</code>）。查阅实现类型时，可直接打开 <a href="#5-%E5%AE%9E%E7%8E%B0%E7%B1%BB%E5%9E%8B%E9%80%9F%E6%9F%A5">实现类型速查</a>。</p>
+<p><strong>如何使用本手册</strong></p>
+<ul>
+<li><strong>直接实现</strong>：用公式或伪代码复现明确的计算行为。</li>
+<li><strong>工具封装</strong>：固定工具版本、输入规范和输出解析规则。</li>
+<li><strong>只读</strong>：分析既有数据或解析已有报告，不生成替换序列或工程候选。</li>
+<li><strong>抽象实现</strong>：用非生物符号说明通用算法结构，避免接出生物候选生成闭环。</li>
+</ul>
+<blockquote>
+<p>文中示例只用于检验代码行为，不代表生产输出，也不能替代实验验证。除注明的源码核对外，项目事实以研究文档为准，未验证线上配置；公开模型名称或架构 ≠ 已具备可替换权重、特征顺序与校准数据。</p>
+</blockquote>
+<h2 id="1-接口与坐标约定">1. 接口与坐标约定</h2>
+<ul>
+<li><strong>计算层职责：</strong> 输入校验 → 标准化 → 计算 → 结构化输出。HTTP、文件上传、队列与报告渲染放在调用层。</li>
+<li><strong>统一返回：</strong> <code>{status, result, warnings, provenance}</code>。<code>provenance</code> 记录算法、工具、数据、模型版本与关键参数。区分 <code>no_hit</code>、<code>insufficient_data</code>、<code>unsupported_input</code> 与执行失败；缺失值不用 <code>0</code> 冒充。</li>
+<li><strong>坐标约定：</strong> 内部区间统一为 0-based 半开 <code>[start, end)</code>。GFF / BLAST 的 1-based 闭区间在入口转换为 <code>[min(a,b)-1, max(a,b))</code>；方向单独存储。抗体标准编号的插入码与原序列索引分别保存。</li>
+<li><strong>验收分层：</strong> 小样例检查公式与边界；参考结果对拍检查工具列名、单位、阈值、排序与浮点容差。能跑通新实现 ≠ 与旧版逐值兼容。</li>
+</ul>
+<h2 id="2-算法实现契约">2. 算法实现契约</h2>
+<p>每一小节固定给出：<strong>实现方式</strong>、<strong>输入</strong>、<strong>输出</strong>、说明正文与 <strong>验收</strong>。只读 / 抽象路径刻意切断生物候选生成；工具封装路径以「版本钉扎 + 解析契约」为主，不重写工具内部算法。</p>
+<h3 id="21-成对序列比对NeedlemanWunsch--Gotoh--SmithWaterman">2.1 成对序列比对：Needleman–Wunsch / Gotoh / Smith–Waterman</h3>
+<ul>
+<li><strong>实现方式：</strong> 直接实现</li>
+<li><strong>输入：</strong> 两个符号串、替换分函数、缺口开罚和延伸罚（均传正值）。</li>
+<li><strong>输出：</strong> 分数、对齐串、原始区间；有多个最优解时约定回溯优先级。</li>
+</ul>
+<p>使用 M（配对）、X（消耗 A）、Y（消耗 B）三张状态表。约定长度 k 的缺口罚分是 open + (k-1)*extend，且相邻两个方向相反的缺口不直接切换。</p>
+<p>全局比对初始化 M[0,0]=0，首列仅 X[i,0] 合法，首行仅 Y[0,j] 合法，其余不可达设 -∞。递推如下：</p>
+<pre><code class="language-text">M[i,j] = max(M[i-1,j-1], X[i-1,j-1], Y[i-1,j-1]) + sub(A[i-1], B[j-1])
+X[i,j] = max(M[i-1,j] - open, X[i-1,j] - extend)
+Y[i,j] = max(M[i,j-1] - open, Y[i,j-1] - extend)
+</code></pre>
+<p>全局从右下角最高分状态回溯；局部版对递推加 max(0, ...)，从全表最大分回溯，到零停止。Needleman–Wunsch 线性缺口版用一张表、三个方向。只求分数可滚动保存行；要对齐串则保留回溯信息。</p>
+<p><strong>验收：</strong> 匹配 +2、错配 -1、开罚 3、延伸 1 时，AC 对 AC 得 4；AC 全局对空串得 -4；TTAC 与 ACGG 局部最佳为 AC、得 4。原项目缺口设置需另核。</p>
+<h3 id="22-BLASTP-局部相似性搜索">2.2 BLASTP 局部相似性搜索</h3>
+<ul>
+<li><strong>实现方式：</strong> 工具封装</li>
+<li><strong>输入：</strong> 蛋白查询 FASTA、已建索引的蛋白库、筛选条件。</li>
+<li><strong>输出：</strong> 逐 HSP（局部高分片段）命中表。</li>
+</ul>
+<p>用 BLAST+ 的 <code>makeblastdb</code> 构建蛋白库，再调用 <code>blastp</code>；固定库版本、矩阵、低复杂度过滤和 E-value。种子命中、延伸与统计评分由工具完成，无需重写。</p>
+<p>结构化解析字段：<code>qseqid</code>、<code>sseqid</code>、<code>pident</code>、<code>length</code>、<code>qlen</code>、<code>qstart</code>、<code>qend</code>、<code>sstart</code>、<code>send</code>、<code>evalue</code>、<code>bitscore</code>。同一性百分比、对齐列数、查询覆盖率分开计算。单 HSP 查询覆盖率 = 查询跨度 / <code>qlen</code>；多 HSP 汇总覆盖率须先对区间求并集。</p>
+<p>先做业务过滤，再确定性排序并取 Top K。业务侧 Top K 与工具端截断不要混用。</p>
+<p><strong>验收：</strong> 用已有的非敏感蛋白数据验证同一性/覆盖率阈值、部分命中、多 HSP 以及合法无命中。这里不把命中进一步转成 DNA 片段复用方案。</p>
+<h3 id="23-Profile-HMM-与抗体编号">2.3 Profile HMM 与抗体编号</h3>
+<ul>
+<li><strong>实现方式：</strong> 工具封装</li>
+<li><strong>输入：</strong> 已有蛋白序列、HMM 库、编号方案。</li>
+<li><strong>输出：</strong> 结构域命中、链型、逐残基编号、FR/CDR 区间。</li>
+</ul>
+<p>hmmscan 使用带匹配、插入、删除状态的 profile HMM 扫描通用域；主表和域表分别保留序列级与域级置信度。固定 HMM 库及版本。</p>
+<p>抗体编号走 ANARCI。选定 IMGT、Kabat、Chothia 或 AHo 后，保留 <span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">c</span><span class="mord mathnormal">hai</span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord mathnormal">d</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">or</span><span class="mord mathnormal">i</span><span class="mord mathnormal" style="margin-right:0.0359em;">g</span><span class="mord mathnormal">ina</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0197em;">l</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0197em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord mathnormal">n</span><span class="mord mathnormal">d</span><span class="mord mathnormal">e</span><span class="mord mathnormal">x</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">sc</span><span class="mord mathnormal">h</span><span class="mord mathnormal">e</span><span class="mord mathnormal">m</span><span class="mord mathnormal">e</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">p</span><span class="mord mathnormal">os</span><span class="mord mathnormal">i</span><span class="mord mathnormal">t</span><span class="mord mathnormal">i</span><span class="mord mathnormal">o</span><span class="mord mathnormal">n</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">in</span><span class="mord mathnormal" style="margin-right:0.0278em;">ser</span><span class="mord mathnormal">t</span><span class="mord mathnormal">i</span><span class="mord mathnormal">o</span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">c</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord mathnormal">o</span><span class="mord mathnormal">d</span><span class="mord mathnormal">e</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mord mathnormal">es</span><span class="mord mathnormal">i</span><span class="mord mathnormal">d</span><span class="mord mathnormal">u</span><span class="mord mathnormal">e</span></span></span></span></span>。域起始偏移与插入位要进入坐标回映射。</p>
+<p>用与编号方案匹配的区域定义表标注 FR/CDR，不按原始序列固定偏移切割；不同方案的编号不可直接比较。</p>
+<p><strong>验收：</strong> 一个带插入码的已有编号样本应能逐残基回写；无域与多个域应明确区分。种系指派若未启用或无数据库，返回缺失。</p>
+<h3 id="24-OAS-位置频率与-OASis-九肽">2.4 OAS 位置频率与 OASis 九肽</h3>
+<ul>
+<li><strong>实现方式：</strong> 直接实现（只读）</li>
+<li><strong>输入：</strong> 已有抗体序列、标准编号、参考计数表及九肽供体统计。</li>
+<li><strong>输出：</strong> 每位点频率、每窗口流行度、通过阈值的窗口比例。</li>
+</ul>
+<p>按链型或原文已定义的参考分层，计算 count(分组, 编号, 残基) / count(分组, 编号, 全部有效残基)。分母为零时该位点记不可用。</p>
+<p>对长度 L≥9 的序列取 L-8 个重叠窗口。流行度=检出该窗口的去重供体数 / 总供体数，不是序列出现次数。相同窗口在输入中重复出现时仍按出现位置分别计分。</p>
+<p>Identity=达到流行度门槛的窗口数 / 可判定窗口数，同时返回全窗口数和未判定数。只有数据库明确保证「未收录等于未检出」时，才把查无记录计为零并纳入分母。原文 10% 对应以比例传参的 0.10；Percentile 另需固定临床参照分布。</p>
+<p><strong>验收：</strong> 两个窗口流行度 0.10 和 0.05，阈值 0.10，Identity 为 0.5。短于 9 或全部无法判定时返回不可用。</p>
+<h3 id="25-Sapiens--RoBERTa-掩码语言模型">2.5 Sapiens / RoBERTa 掩码语言模型</h3>
+<ul>
+<li><strong>实现方式：</strong> 只读接口</li>
+<li><strong>输入：</strong> 固定参考序列、链型和已批准的模型报告。</li>
+<li><strong>输出：</strong> 原始残基的模型分数及位点映射，不产出替换序列。</li>
+</ul>
+<p>MLM 的基本契约是「上下文 → 位点上的类别分布」，报告里要区分原始数值是 logits、概率还是其他分数。</p>
+<p>保存模型、词表、链型和位置映射版本；解析原始残基对应分数，并将无法映射的位置标为缺失。不得把单点模型分数解释成实验免疫原性。</p>
+<p><strong>验收：</strong> 构造含特殊 token、填充位和原序列位置的报告夹具，确认特殊 token 不参与统计。原文未确认的冻结策略及生物替换搜索不纳入复现。</p>
+<h3 id="26-netMHCIIpan-肽MHC-II-预测结果解析">2.6 netMHCIIpan 肽–MHC-II 预测结果解析</h3>
+<ul>
+<li><strong>实现方式：</strong> 只读工具封装</li>
+<li><strong>输入：</strong> 对已存在材料生成的工具报告及固定等位基因面板。</li>
+<li><strong>输出：</strong> 肽段、核心、等位基因、EL/BA %Rank 和风险分层。</li>
+</ul>
+<p>锁定 netMHCIIpan 版本，保存模式、面板和报告原始行。按列名分别解析 EL/BA，不将二者分数混用；%Rank 越小代表该工具下相对更靠前，不是患者免疫反应概率。</p>
+<p>恢复肽段在原始序列的坐标。按策略打标签时先给边界归属定义；例如门槛为 2、10 百分点，定义 ≤2 为强、(2,10] 为弱。参考库命中作为独立注释保留，不把自身肽命中当成无免疫风险。</p>
+<p><strong>验收：</strong> 夹具包含秩 2、10 和 10.01；测试非法等位基因、缺失 EL/BA 列和同一肽在多处出现。不提供降低免疫识别的序列改造步骤。</p>
+<h3 id="27-翻译后修饰预测MusiteDeep-路线">2.7 翻译后修饰预测（MusiteDeep 路线）</h3>
+<ul>
+<li><strong>实现方式：</strong> 工具封装</li>
+<li><strong>输入：</strong> 已有蛋白序列、位点及任务标签。</li>
+<li><strong>输出：</strong> 逐位点逐标签的预测分数。</li>
+</ul>
+<p>用模型支持的残基类型生成待测位置。对原文的 33 残基窗口模型取中心位点两侧各 16 位；端点填充符和字符编码必须匹配模型工件。</p>
+<p>批量调用已训练模型；核心是多尺度卷积抽取窗口特征、胶囊层组合特征，再按任务头输出。逐标签取模型指定的激活和阈值，不假定输出互斥。</p>
+<p>还原原始位置，保留未评分原因。不同标签同一位置可并存；预测不等同于实际发生。</p>
+<p><strong>验收：</strong> 对拍第一个、最后一个与内部位点的窗口；改变 batch size 不应改变坐标或标签顺序。</p>
+<h3 id="28-SignalP-45-与-PrediSi-PWM">2.8 SignalP 4/5 与 PrediSi PWM</h3>
+<ul>
+<li><strong>实现方式：</strong> 只读工具封装</li>
+<li><strong>输入：</strong> 已有蛋白序列、工具支持的生物体类别。</li>
+<li><strong>输出：</strong> 类型、置信度、预测切割边界和版本。</li>
+</ul>
+<p>固定 SignalP 主版本与类别选项；v4 的 C/S/Y/D 与 v5 的标签解码不是同一个输出协议。先解析原生字段，再明确「切割后首位」与「最后一个被切残基」的转换。</p>
+<p>抽象 PWM 核心：从已对齐的观测统计各列条件概率 p[i,a]，按固定伪计数平滑，与背景 q[a] 形成 log2(p[i,a]/q[a])。对完整观察窗口逐列求和；原版训练矩阵及分数校准不可由公式反推。</p>
+<p><strong>验收：</strong> 用两列非生物符号表对拍对数几率和；用已有工具报告验证无信号时边界为空。该模块用于注释与质控，不给出增强分泌的序列设计。</p>
+<h3 id="29-理论-pI分子量消光系数与回归校正">2.9 理论 pI、分子量、消光系数与回归校正</h3>
+<ul>
+<li><strong>实现方式：</strong> 直接实现 + 模型工件</li>
+<li><strong>输入：</strong> 多链序列、拷贝数、明确的末端/修饰状态、pKa 表。</li>
+<li><strong>输出：</strong> 理论 pI 向量、质量、消光系数及可选校正 pI。</li>
+</ul>
+<p>先确定物种状态模型：每条独立链各有一套自由末端，封端/切除单独表示。需要与历史结果对拍时，另做兼容模式复现原文的拼接与末端预处理；不要把 Q→E 当成焦谷氨酸的精确化学表示。</p>
+<p>酸基贡献 -n/<span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0824em;vertical-align:-0.1944em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mopen mtight">(</span></span></span></span></span></span></span></span><span class="mord mathnormal">p</span><span class="mord mathnormal" style="margin-right:0.0715em;">K</span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">p</span><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="mclose">)</span></span></span></span></span>，碱基贡献 +n/<span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0824em;vertical-align:-0.1944em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mopen mtight">(</span></span></span></span></span></span></span></span><span class="mord mathnormal">p</span><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">p</span><span class="mord mathnormal" style="margin-right:0.0715em;">K</span><span class="mord mathnormal">a</span><span class="mclose">)</span></span></span></span></span>。对总电荷 Q(pH) 在有根区间做二分，Q(mid)&gt;0 时更新低端。端点同号返回未夹根；整个区间不带电则不存在唯一解。</p>
+<p>对原文 16 张 pKa 表逐一计算，按模型 manifest 的列顺序拼特征。四回归器 LR、SVR、GBR、Bayesian Ridge 各自预测后等权平均；没有预处理器和权重时只输出理论值。若重新训练，按分子家族分组切分，禁止把相近变体随机泄漏到训练和测试两端。</p>
+<p>质量：使用游离残基质量表时，每条链减 (length-1)<em>水分子质量；使用残基质量表时，每条链末端补一分子水。按实际二硫键数每键约减 2.016 Da（平均质量口径），另外累加明确修饰质量。Pace 摩尔消光系数 5500</em>W + 1490<em>Y + 125</em>二硫键数；除以分子量得质量消光系数。不知道二硫键数时不要把所有 Cys 默认配对当实测事实。</p>
+<p><strong>验收：</strong> 仅有一个 pKa=4 的酸基和一个 pKa=8 的碱基，根为 6；1W+1Y+0 二硫键，摩尔消光系数 6990。四回归预测 [8.32,8.38,8.29,8.35] 的平均值为 8.335，显示舍入单独测试。</p>
+<h3 id="210-有界计量组合枚举">2.10 有界计量组合枚举</h3>
+<ul>
+<li><strong>实现方式：</strong> 直接实现</li>
+<li><strong>输入：</strong> 稳定排序的链 ID、目标拷贝向量 t、每维上界、候选预算。</li>
+<li><strong>输出：</strong> 非零计量向量及目标标记，可附加理化属性。</li>
+</ul>
+<p>用计量元组作主键，不要把多位数链索引拼成字符串。源码对拍：</p>
+<ul>
+<li><code>funcs/by_product/byproduct.py::generate_by_product</code>：普通分支按 HC/LC 各自总目标拷贝数为组内各链设上界，其他链用 <code>max(2, t_i)</code>。</li>
+<li><code>byproduct_v2.py::generate_by_enum</code>：普通分支才逐链用 <code>max(2, t_i)</code>，并可合并结构分支。</li>
+</ul>
+<p>两版 IgA/IgM 分支都会收缩对应高拷贝值，其余值原样保留。移植时必须显式选择模式。</p>
+<p>估计规模 <code>∏(cap_i+1)-1</code>；目标超界再加一条。超过预算时拒绝或显式切换受限模式，禁止静默截断。</p>
+<p>核心枚举：<code>for c in product(range(cap_i+1) for each i): if any(c): emit(c, c==t)</code>；若 <code>t</code> 为正且超界，额外 <code>emit(t, true)</code>。启用结构分支时，先按同一链 ID 顺序归一化再取并集。</p>
+<p>性质联算独立于枚举：可加性质预计算单链值后做向量点乘；pI 须先累加电荷曲线再求根，不能平均各链 pI。</p>
+<p><strong>验收：</strong> 上界 <span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8389em;vertical-align:-0.1944em;"></span><span class="mord">2</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">2</span></span></span></span></span> 得 8 条；目标 (4,4,1)、上界 (2,2,1) 得 17 条非空组合和 1 条补入的目标。候选不是形成概率或实测峰归属。</p>
+<h3 id="211-CAI--CPAI--tAI已有统计表的指标聚合">2.11 CAI / CPAI / tAI：已有统计表的指标聚合</h3>
+<ul>
+<li><strong>实现方式：</strong> 只读 / 抽象实现</li>
+<li><strong>输入：</strong> 已确定的逐项权重、相邻项权重、版本和有效项掩码。</li>
+<li><strong>输出：</strong> 各指标分值及有效计数。</li>
+</ul>
+<p>统一对正权重做对数聚合：score = exp<span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">s</span><span class="mord mathnormal">u</span><span class="mord mathnormal">m</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0197em;">l</span><span class="mord mathnormal">o</span><span class="mord mathnormal" style="margin-right:0.0359em;">g</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0269em;">w</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0269em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">))</span><span class="mord">/</span><span class="mord mathnormal">n</span></span></span></span></span>；已有项目定义若对相邻项另有归一化，按定义保留，别用同一个公式假装兼容 CPAI。tAI 的权重来源也不能用 CAI 权重替代。</p>
+<p>分开处理未知、真正为零与被排除项，固定平滑和缺失策略。空集合不返回 1。不提供宿主适配序列生成、权重搜索或表达优化流程。</p>
+<p><strong>验收：</strong> 抽象权重 [1.0,0.25] 得 0.5；缺失或零权重须按显式策略处理。CPAI 的项目归一化细节仍待确认。</p>
+<h3 id="212-RNA-最小自由能折叠">2.12 RNA 最小自由能折叠</h3>
+<ul>
+<li><strong>实现方式：</strong> 只读工具封装</li>
+<li><strong>输入：</strong> 固定的已存在 RNA 参照、版本和模型参数。</li>
+<li><strong>输出：</strong> dot-bracket 结构、MFE（kcal/mol）和求解器配置。</li>
+</ul>
+<p>仅对既定输入做结构分析。锁定 ViennaRNA 或 LinearFold 版本、温度和参数集；精确热力学 DP 与束近似不承诺逐项一致。</p>
+<p>工具内部将区间分解为配对、非配对和多分支等子问题，按热力学能量求最小值并回溯，而非单纯最大化配对数。短序列结构可能有等能解。</p>
+<p><strong>验收：</strong> 结构长度应与输入一致，括号平衡；能量对拍固定工具与参数，不用不同求解器间的绝对一致性作为验收。不把结果反馈至序列设计搜索。</p>
+<h3 id="213-束搜索与模板锁定">2.13 束搜索与模板锁定</h3>
+<ul>
+<li><strong>实现方式：</strong> 抽象实现</li>
+<li><strong>输入：</strong> 非生物符号序列的每步可选项、锁定槽、状态打分器、束宽 B。</li>
+<li><strong>输出：</strong> 若干满足约束的高分对象。</li>
+</ul>
+<p>从空状态开始，每步展开当前束内所有可行后继；锁定槽只允许等于固定符号。违反硬约束的状态立即丢弃。</p>
+<p>合并等价状态前确认其未来可行域和增量分数相同；按 <span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord">−</span><span class="mord mathnormal" style="margin-right:0.0278em;">scor</span><span class="mord mathnormal">e</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">s</span><span class="mord mathnormal">t</span><span class="mord mathnormal">ab</span><span class="mord mathnormal" style="margin-right:0.0197em;">l</span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord mathnormal" style="margin-right:0.0359em;">ey</span></span></span></span></span> 排序、保留前 B。若束为空则返回无解；这不等于穷举证明无解。</p>
+<p><strong>验收：</strong> 用穷举对拍小输入。例如选项 <code>[{A,B},{X},{C,D}]</code>，锁定中间为 <code>X</code>，无其他约束时应有 4 个解；小束宽可能丢弃后续最优解。不提供将此搜索连接到密码子、表达、合成冲突的实现。</p>
+<h3 id="214-核酸复杂度退火温度与引物同源臂">2.14 核酸复杂度、退火温度与引物/同源臂</h3>
+<ul>
+<li><strong>实现方式：</strong> 只读 / 抽象实现</li>
+<li><strong>输入：</strong> 既有 QC 指标或抽象符号串。</li>
+<li><strong>输出：</strong> 复杂度与温度报告的统一字段，不输出构建用序列。</li>
+</ul>
+<p>抽象复杂度可实现滑窗计数、最大同符号连续段、子串出现次数和固定窗口熵 -sum(p*log2<span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span></span></span></span></span>)；明确是否计重叠及模糊符号的分母规则。</p>
+<p>最近邻 Tm 作为已有报告字段导入，保留温标、参数集、浓度/盐条件及其单位，不把不同条件下数值直接比较。若原报告未记录参数集，则标为不可对拍。</p>
+<p><strong>验收：</strong> XXYY 的二元符号熵为 1 bit；XXXX 为 0 bit、最长同符号段为 4；XXX 内 XX 按重叠计为 2。不提供引物/同源臂生成、组装位点选择或合成筛查规避。</p>
+<h3 id="215-DeepSCM--DeepSP-与黏度回归">2.15 DeepSCM / DeepSP 与黏度回归</h3>
+<ul>
+<li><strong>实现方式：</strong> 工具封装</li>
+<li><strong>输入：</strong> 既有抗体的公开/许可模型描述符、结构描述符和序列统计。</li>
+<li><strong>输出：</strong> 物性特征、预测黏度及单位。</li>
+</ul>
+<p>先固定描述符 schema：链顺序、IMGT 槽位、gap 索引与 21 通道字典。原文 <code>272×21</code> 是该工件约定，不是任意 IMGT 实现对齐后的天然输出。</p>
+<p>复用经许可的 DeepSCM / DeepSP 推理工件。原文分别为 1 维与 30 维；后者为 3 类性质 × 10 区域，列顺序以工件为准。结构描述符见 2.16。</p>
+<p>按两个随机森林的 manifest 取列、转换并推理。若某路输出的是对数黏度，须先按训练变换逆变换到同一物理单位，再取均值；列映射与聚合口径仍待核实。分位数基于固定训练参考集，不在当前查询批次上重算。</p>
+<p><strong>验收：</strong> 用数值特征夹具检查列错位、缺失及逆变换；同一样本单条与批量推理应一致。没有权重和列映射时只验收适配层，不声明等价复现。</p>
+<h3 id="216-FreeSASA-与-PROPKA">2.16 FreeSASA 与 PROPKA</h3>
+<ul>
+<li><strong>实现方式：</strong> 工具封装</li>
+<li><strong>输入：</strong> 已存在的三维坐标，显式链、模型、构象选择。</li>
+<li><strong>输出：</strong> 原子/残基 SASA 与残基结构 pKa。</li>
+</ul>
+<p>先统一结构解析：选择 model 和 altloc，保留 <span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">c</span><span class="mord mathnormal">hain</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mord mathnormal">es</span><span class="mord mathnormal" style="margin-right:0.0576em;">S</span><span class="mord mathnormal">e</span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">in</span><span class="mord mathnormal" style="margin-right:0.0278em;">ser</span><span class="mord mathnormal">t</span><span class="mord mathnormal">i</span><span class="mord mathnormal">o</span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">c</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord mathnormal">o</span><span class="mord mathnormal">d</span><span class="mord mathnormal">e</span></span></span></span></span>；多模型、缺失原子、非标准残基不要静默混合。</p>
+<p>FreeSASA 固定算法、探针半径和半径分类器，按原子求面积后聚合残基、链，总面积单位 Å²。若需要相对 SASA，再除以定义明确的参考最大面积。</p>
+<p>PROPKA 固定版本及输入结构，解析可电离基团的 pKa 和状态。它是结构环境下的经验估计，不等同于整体 pI。按结构键做左连接，不能按工具输出行号拼接。</p>
+<p><strong>验收：</strong> 检查 SASA 非负、原子总和与残基总和一致；验证重名残基在不同链中互不覆盖。缺失残基不可记为零暴露。</p>
+<h3 id="217-IgFold-与-DeepAb">2.17 IgFold 与 DeepAb</h3>
+<ul>
+<li><strong>实现方式：</strong> 工具封装（既有治疗性抗体评估）</li>
+<li><strong>输入：</strong> 固定的已存在抗体重/轻链参照及模型工件。</li>
+<li><strong>输出：</strong> 结构文件、序列到残基的映射和工具置信信息。</li>
+</ul>
+<p>不从论文网络结构重建模型。IgFold 从表示生成坐标并可精修；DeepAb 用预测几何约束驱动结构求解。两个适配器分别固定模型、工具版本和精修设置。</p>
+<p>输出统一用结构文件加元数据，核对链 ID、顺序、序列覆盖及残基编号。不同工具的原始置信度没有统一物理标尺；不要把任意 PDB B-factor 列解释为同一种置信指标。</p>
+<p><strong>验收：</strong> 用已知非敏感结构夹具验证链对应、缺失残基、编号插入和解析失败。结构只用于已有分子评估，不作为生成或优化生物功能的闭环。</p>
+<h3 id="218-条码拆分最小化子比对与-Medaka-共识">2.18 条码拆分、最小化子比对与 Medaka 共识</h3>
+<ul>
+<li><strong>实现方式：</strong> 工具封装（既有测序质控）</li>
+<li><strong>输入：</strong> 已有安全测序数据、条码清单和参照。</li>
+<li><strong>输出：</strong> 每样本读数、比对指标、覆盖和共识序列。</li>
+</ul>
+<p>用测序平台支持的 demultiplexer 拆分，保留未分类读段；条码模型和 basecaller 版本纳入元数据。</p>
+<p>长读段比对用 minimap2：索引稀疏 minimizer，用匹配种子链接候选区间，再在候选处精修。输出用于共识的排序索引比对文件；主/次/补充比对单独统计。</p>
+<p>将分样读段与参照交给版本适配的 Medaka 模型，按实际工具接口提交已计算比对或由工具完成比对。共识和低覆盖警告一起输出，避免把共识当成样本不存在低频变异的证据。</p>
+<p><strong>验收：</strong> 检查「输入 = 已分类 + 未分类 + 显式丢弃」的计数守恒。空样本、低覆盖和无法匹配的模型必须给出不同状态。</p>
+<h3 id="219-变异分析与单倍型重建">2.19 变异分析与单倍型重建</h3>
+<ul>
+<li><strong>实现方式：</strong> 工具封装 + 可独立统计</li>
+<li><strong>输入：</strong> 已有样本比对、固定参照与事件过滤策略。</li>
+<li><strong>输出：</strong> 深度、支持读数、VAF、局部分相及置信标志。</li>
+</ul>
+<p>对参照位置生成 pileup。按已固定的质量、比对类型和读段去重规则，计算 VAF = 支持该事件的有效读数 / 该事件有效深度；替换、插缺、断点分开建模，事件归一化后再计数。</p>
+<p>简易局部分相：以确实覆盖一组事件的同一读段/分子构建等位向量，将完整向量分组计数。不覆盖的位置标 unknown 而不是参考等位。没有跨位点证据不拼全长。原文确认 sva2.MappingPipeline 接口，不确认重装配内部算法；移植优先封装批准工件，不把简易实现冒充原模块。</p>
+<p>环形坐标数据按参照长度归一化，对首尾重复比对按分子与事件去重；阈值只是报告规则，不是跨平台检测限。</p>
+<p><strong>验收：</strong> 单个位点 3/100 得 0.03。两位点边缘频率相同但共现矩阵不同的两套样本，应得到不同局部分相；无桥接覆盖明确为未分相。</p>
+<h3 id="220-CRISPR-在靶脱靶报告">2.20 CRISPR 在靶/脱靶报告</h3>
+<ul>
+<li><strong>实现方式：</strong> 只读接口</li>
+<li><strong>输入：</strong> 既有审查通过的结果文件。</li>
+<li><strong>输出：</strong> 原始指标、参考基因组版本、工具/评分版本和缺失状态的统一表示。</li>
+</ul>
+<p>只解析、验证已存报告中的在靶分、脱靶分、错配与 bulge 计数字段；不同工具或数据库版本不强行比较。</p>
+<p>区分 0 个报告命中、没有执行扫描、扫描失败三种状态。保留原始排序值及方向，不自行添加工程候选排序规则。</p>
+<p><strong>验收：</strong> 用纯数值夹具验证空值、零值、重复记录和版本不匹配。原文未确认底层模型，不提供向导设计、候选枚举或编辑优化流程。</p>
+<h3 id="221-基因组区间提取与剪接重建">2.21 基因组区间提取与剪接重建</h3>
+<ul>
+<li><strong>实现方式：</strong> 工具封装</li>
+<li><strong>输入：</strong> 同一版本的既有参考 FASTA 与 BED/GFF3。</li>
+<li><strong>输出：</strong> 区间或转录本结果及坐标映射。</li>
+</ul>
+<p>确认 contig 名匹配和区间合法；GFF3 [s,e] 转 BED [s-1,e)。单区间用 bedtools getfasta，带方向时保留 strand。</p>
+<p>转录本交由 gffread 等工具从父子关系提取；手工对拍时按转录方向连接外显子，负链需正确反向互补。外显子结果与 CDS 结果分开；CDS 的 phase 用于读框解释，不能简单地对每个片段都删除 phase 个碱基再拼接。</p>
+<p><strong>验收：</strong> GFF 1..3 转 [0,3) 应提取 3 个字符；用两外显子负链夹具验证拼接顺序，并检查同基因多转录本不会互相覆盖。</p>
+<h3 id="222-分域加权结构相似度">2.22 分域加权结构相似度</h3>
+<ul>
+<li><strong>实现方式：</strong> 直接实现</li>
+<li><strong>输入：</strong> 已有分子分桶特征集合，桶键 fc,h,v,p,u。</li>
+<li><strong>输出：</strong> 逐分子原始分、查询自匹配分及可选归一化分。</li>
+</ul>
+<p>检索端只依赖同版本的二值特征。对每桶令 A=查询特征集合、B=候选集合，得到 n11=|A∩B|、n10=|A-B|、n01=|B-A|。共同缺失权重为零，无需构造全局全集。</p>
+<p>非 u 桶得分 positive[k]<em>n11 - 5</em>(n10+n01)，正权重为 fc=20,h=15,v=10,p=10；u 全部为零。全桶相加后按 (score 降序, molecule_id 升序) 排序。</p>
+<p>自匹配分用 score<span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mord mathnormal">u</span><span class="mord mathnormal" style="margin-right:0.0278em;">er</span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mord mathnormal">u</span><span class="mord mathnormal" style="margin-right:0.0278em;">er</span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span></span></span></span></span> 计算。归一化可取 score/score_same，自匹配分为零时返回空；负分可保留。分数不能证明图同构，特别是桶内二值化已经丢失拓扑和重复次数。</p>
+<p><strong>验收：</strong> 查询 fc={A},v={X}，候选 fc={A},v={Y}，得 20-5-5=10，自匹配是 30。全为 u 时归一化为空。上游 vid 的类型/聚类语义不是这个评分器的职责。</p>
+<h2 id="3-移植交付清单">3. 移植交付清单</h2>
+<p>按「最小核 → 工具 adapter → 有工件才接模型」推进，避免一上来追求全链路复现。</p>
+<ol>
+<li><strong>最小核：</strong> 先实现 2.1、2.9 物理公式、2.10 枚举、2.22 评分；用本手册小样例固定基础行为。</li>
+<li><strong>外部工具：</strong> 每个工具一个 adapter；固定版本、输入规范、输出头、超时与错误分类。先用保存的工具报告验证解析，再跑真实工具。</li>
+<li><strong>模型工件：</strong> 每个模型交付权重 / 校验和、输入 schema 与列序、预处理与目标单位、固定参考输入输出。缺任一项则标为「替代实现」或「未复现」。</li>
+<li><strong>验收记录：</strong> 每条案例保留输入、配置、预期、实际、误差容限与数据来源。研究文档中的「合理推断」「待确认」写入兼容性清单，不写成默认参数。</li>
+</ol>
+<h2 id="4-逐算法伪代码对应-21222">4. 逐算法伪代码（对应 2.1–2.22）</h2>
+<p>约定：<code>CALL</code> 表示调用已有工具或模型，不代表仓库内实现了其内部算法；<code>PARSE</code> 表示按所选版本解析输出。路径以对应项目目录为根。「移植版」片段有意将异常处理、确定性排序等与历史行为分离。涉及生物序列工程与候选设计的条目，只给出只读处理或抽象算法。</p>
+<h3 id="41-成对序列比对">4.1 成对序列比对</h3>
+<p><strong>源码定位：</strong> <code>bioapp-molecule-main/funcs/sequence_section/draw_struct.py</code> 有 pairwise2.align.localxx 调用（匹配 1、错配和缺口 0）；下方是可移植的通用实现，不把该参数推及 SVA。</p>
+<pre><code class="language-text">ALIGN(A, B, mode, scoring):
+    if mode == GLOBAL_LINEAR:
+        初始化 D 首行和首列为累计缺口罚分
+        对每个内部格取 max(左上 + 替换分, 上 - gap, 左 - gap)
+        从 D[末行,末列] 回溯至原点
+    else:
+        全局按 2.1 初始化 M, X, Y 的边界；局部边界分置零
+        初始化回溯表，局部边界标为停止点
+        按行遍历每个内部格:
+            按 2.1 的三态递推求 M, X, Y，记录每态的前驱
+            若是局部比对，将非正分状态置零并标为停止点
+        全局取末格最佳状态；局部取全表最佳状态
+        按前驱回溯：M 消耗双方；X 仅消耗 A；Y 仅消耗 B
+    return 分数、对齐串、A 和 B 的半开区间
+</code></pre>
+<h3 id="42-BLASTP-局部搜索">4.2 BLASTP 局部搜索</h3>
+<p><strong>源码定位：</strong> <code>bioapp-molecule-main/funcs/sequence_section/sequence_section.py::blastp</code> 使用 BLASTP XML；筛选和排序是可配置的移植层。</p>
+<pre><code class="language-text">SEARCH(query, protein_db, policy):
+    report = CALL blastp(query, protein_db, format=XML)
+    hits = []
+    for (subject, hsp) in PARSE(report):
+        if hsp.aligned_length == 0: continue
+        identity = hsp.identities / hsp.aligned_length
+        qrange = convert_closed_to_half_open(hsp.query_start, hsp.query_end)
+        subject_range = convert_closed_to_half_open(hsp.subject_start, hsp.subject_end)
+        if passes(identity, hsp.aligned_length, hsp.evalue, policy):
+            hits.add(subject.id, qrange, subject_range, identity, hsp.bitscore)
+    return stable_top_k(hits, policy)
+</code></pre>
+<h3 id="43-Profile-HMM-与抗体编号">4.3 Profile HMM 与抗体编号</h3>
+<p><strong>源码定位：</strong> <code>bioapp-molecule-main/funcs/sequence_section/sequence_section.py</code> 分别调用 ANARCI、框架区 HMM 库和恒定区 HMM 库。</p>
+<pre><code class="language-text">ANNOTATE(fasta, scheme, fr_db, fc_db):
+    numbering = PARSE(CALL ANARCI(fasta, scheme, germline_if_enabled))
+    fr_hits = PARSE(CALL hmmscan(fasta, fr_db, fr_threshold))
+    fc_hits = PARSE(CALL hmmscan(fasta, fc_db, fc_threshold))
+    for domain in numbering:
+        映射标准编号与插入码到原序列位置；保留 gap，不为 gap 分配原索引
+        按 scheme 的区域定义标注 FR/CDR
+    return numbering, fr_hits, fc_hits
+</code></pre>
+<h3 id="44-OAS-位置频率与-OASis">4.4 OAS 位置频率与 OASis</h3>
+<p><strong>源码定位：</strong> <code>bioapp-sequence-liability/functions/main/humanization.py::PeptideHumanness</code>；计数缺失规则按 2.4 的移植契约处理。</p>
+<pre><code class="language-text">MEASURE(seq, numbered, counts, peptide_index, cutoff):
+    for (position, residue) in numbered:
+        freq[position] = safe_div(counts[position,residue], total_at(position))
+    for start in range(max(0, length(seq)-8)):
+        peptide = seq[start:start+9]
+        prevalence[start] = lookup_subject_prevalence(peptide_index, peptide)
+    known = remove_unknown(prevalence.values)
+    return freq, prevalence, safe_div(count(value &gt;= cutoff in known), size(known))
+</code></pre>
+<h3 id="45-Sapiens-模型分数只读">4.5 Sapiens 模型分数（只读）</h3>
+<p><strong>源码定位：</strong> <code>bioapp-sequence-liability/functions/main/humanization.py</code>；适配保存的报告，不重现迭代替换。</p>
+<pre><code class="language-text">READ_ORIGINAL_SCORES(reference, report):
+    检查模型版本、输出分数类型、token 至原序列位置的映射
+    for row in report:
+        if row 是特殊 token 或 padding: continue
+        position = original_index(row)
+        emit position, score_of(row, reference[position]), report.score_type
+</code></pre>
+<h3 id="46-netMHCIIpan-结果解析只读">4.6 netMHCIIpan 结果解析（只读）</h3>
+<p><strong>源码定位：</strong> <code>bioapp-sequence-liability/functions/main/netMHC.py</code>。</p>
+<pre><code class="language-text">PARSE_MHC_REPORT(report, rank_column, strong, weak):
+    确认 rank_column 是 EL 或 BA 百分位秩列
+    for row in report:
+        x = parse_optional_number(row[rank_column])
+        tier = UNKNOWN if x is missing else STRONG if x &lt;= strong
+               else WEAK if x &lt;= weak else BELOW_REPORTING_THRESHOLD
+        emit row.sequence_id, row.coordinates, row.allele, row.core, x, tier
+</code></pre>
+<h3 id="47-MultiCNN--CapsNet-PTM-预测">4.7 MultiCNN / CapsNet PTM 预测</h3>
+<p><strong>源码定位：</strong> <code>bioapp-sequence-liability/functions/main/ptm/predict_multi_batch.py::batch_predict</code>。</p>
+<pre><code class="language-text">PREDICT_PTM(sequence, manifest):
+    for label in manifest.task_order:
+        sites = 原序列中与该任务支持残基类型匹配的位置
+        windows = fixed_width_windows(sequence, sites, manifest.width, manifest.padding)
+        scores = CALL trained_predictor(label, encode(windows, manifest.vocabulary))
+        按 sites 恢复输出顺序，保留该 label 的分数与阈值
+    return 按原始位置和修饰标签索引的结果
+</code></pre>
+<h3 id="48-SignalP-与-PWM">4.8 SignalP 与 PWM</h3>
+<p><strong>源码定位：</strong> <code>bioapp-molecule-main/funcs/signal_peptide_predict/</code> 有 v4/v5 适配代码。PWM 只给出通用符号窗口打分，不等同于 PrediSi 的训练矩阵。</p>
+<pre><code class="language-text">READ_SIGNAL_ANNOTATION(report, version):
+    result = version_specific_parser(report, version)
+    return result.type, result.score, normalized_boundary_or_null(result)
+
+PWM_SCORE(observed_symbols, log_odds):
+    assert width(observed_symbols) == width(log_odds)
+    return sum(log_odds[i, symbol] for i, symbol in enumerate(observed_symbols))
+</code></pre>
+<h3 id="49-pI质量和消光系数">4.9 pI、质量和消光系数</h3>
+<p><strong>源码定位：</strong> <code>bioapp-molecule-main/funcs/main_pi/pi.py::calc_pi_method</code> 确认了历史特征顺序与四路平均；<code>funcs/by_product/product_info.py</code> 是相关性质计算入口之一。</p>
+<pre><code class="language-text">ESTIMATE_PI(chains, mode, ordered_pka_tables, four_models?):
+    groups = count_ionizable_groups(chains, mode)
+    # 兼容模式复用历史预处理及拼接规则；物理模式按各链自由末端计数
+    features = []
+    for table in ordered_pka_tables:
+        Q = lambda pH: positive_charge(groups, table, pH) - negative_magnitude(groups, table, pH)
+        features.add(bisect_zero_if_bracketed(Q))
+    return features, mean(predict(model, features) for model in four_models)
+                     if 全部特征可用且工件齐全 else null
+
+ESTIMATE_MW_EC(chains, ss_bonds, declared_modifications, residue_mass):
+    mass = sum(chain.copies * (sum(residue_mass[r] for r in chain.seq) + WATER)
+               for chain in chains)
+    mass = mass - ss_bonds * TWO_HYDROGEN_MASS + sum(declared_modifications.mass_delta)
+    ec = 5500 * total_weighted_count(chains, W) + 1490 * total_weighted_count(chains, Y)
+         + 125 * ss_bonds
+    return mass, ec, safe_div(ec, mass)
+</code></pre>
+<p>质量示例使用已脱水的残基质量表；未知二硫键数时不默认全配对。历史性质兼容需另按对应入口的修饰和质量常数对拍。</p>
+<h3 id="410-有界副产物计量枚举">4.10 有界副产物计量枚举</h3>
+<p><strong>源码定位：</strong> <code>bioapp-molecule-main/funcs/by_product/byproduct.py</code> 与 byproduct_v2.py；保留两套普通分支上界。</p>
+<pre><code class="language-text">ENUM_BYPRODUCT(chains, targets, mode, ig_type, budget):
+    if ig_type in {IgA, IgM}:
+        high = 4 if ig_type == IgA else 10
+        caps = [2 if t == high else t for t in targets]
+    else if mode == LEGACY:
+        hc_total, lc_total = total_target_copies_by_HC_and_LC(chains, targets)
+        caps = [hc_total if chain 是 HC else lc_total if chain 是 LC
+                else max(2, t) for chain,t in zip(chains, targets)]
+    else:
+        caps = [max(2, t) for t in targets]
+    outside = any(t &gt; cap for t,cap in zip(targets,caps))
+    require product(cap+1 for cap in caps) - 1 + outside &lt;= budget
+    for counts in cartesian_product_of_ranges(caps):
+        if any(counts): emit counts, counts == targets
+    if outside: emit targets, true
+</code></pre>
+<p>V2 若同时启用结构分支，用计量元组去重后补齐目标，不把两条路径得到的同一组合计作两个产物。</p>
+<h3 id="411-CAI--CPAI--tAI只读聚合">4.11 CAI / CPAI / tAI（只读聚合）</h3>
+<p><strong>源码定位：</strong> <code>bioapp-codon-pipe/funcs/codon_select.py</code> 有 CAI 计算入口。下方仅聚合已给定的权重，不生成候选序列；项目 CPAI 公式仍需核实。</p>
+<pre><code class="language-text">AGGREGATE(weights, policy):
+    values = apply_explicit_missing_and_zero_policy(weights, policy)
+    if values 为空: return null, 0
+    if 允许保留零且存在零: return 0, size(values)
+    require all(value &gt; 0 for value in values)
+    return exp(mean(log(value) for value in values)), size(values)
+</code></pre>
+<h3 id="412-RNA-MFE-折叠只读">4.12 RNA MFE 折叠（只读）</h3>
+<pre><code class="language-text">FOLD_EXISTING_REFERENCE(reference, solver_config):
+    report = CALL pinned_folding_tool(reference, solver_config)
+    structure, energy = PARSE(report)
+    require length(structure) == length(reference)
+    require is_balanced_dot_bracket(structure, solver_config.notation)
+    return structure, energy, &quot;kcal/mol&quot;, solver_config.version
+</code></pre>
+<p>此处为 ViennaRNA/LinearFold 工具接口，不假定两者给出相同能量或结构，也不连接到候选优化。</p>
+<h3 id="413-束搜索与锁定槽非生物符号">4.13 束搜索与锁定槽（非生物符号）</h3>
+<pre><code class="language-text">BEAM(slots, locked, B):
+    states = [empty]
+    for i, choices in enumerate(slots):
+        next_states = []
+        for state in states:
+            for value in choices:
+                if i in locked and value != locked[i]: continue
+                child = append(state, value)
+                if abstract_constraints_pass(child): next_states.add(child)
+        states = first_B(sort(next_states, key=[REDACTED: Secret] stable_key)), B)
+        if states is empty: break
+    return states
+</code></pre>
+<h3 id="414-复杂度--Tm抽象统计与报告导入">4.14 复杂度 / Tm（抽象统计与报告导入）</h3>
+<pre><code class="language-text">SYMBOL_COMPLEXITY(symbols, window_size):
+    for window in complete_windows(symbols, window_size):
+        counts = histogram(window)
+        p = counts.values / length(window)
+        emit window.start, -sum(x * log2(x) for x in p if x &gt; 0), longest_run(window)
+
+IMPORT_TM(report):
+    return parsed_temperature, temperature_unit, parameter_set, condition_metadata
+</code></pre>
+<p>不实现引物、同源臂、合成片段选择或筛查规避。</p>
+<h3 id="415-DeepSCM--DeepSP-与黏度模型">4.15 DeepSCM / DeepSP 与黏度模型</h3>
+<p><strong>源码定位：</strong> <code>bioapp-cldvisdpd/funcs/viscosity_predictor.py::predict_viscosity</code>。这份源码的具体聚合是两路都取指数后平均，不是先平均对数。</p>
+<pre><code class="language-text">VISCOSITY(existing_records):
+    inputs = prepare_existing_sequences_and_structures(existing_records)
+    feature_rows = CALL existing_feature_pipeline(inputs)
+    log_y1 = CALL model_logy(select_columns(feature_rows, MODEL_LOGY_COLUMNS))
+    log_y2 = CALL model_all(select_columns(feature_rows, MODEL_ALL_COLUMNS))
+    y = (exp(log_y1) + exp(log_y2)) / 2
+    return properties_from(feature_rows), round_each(y, 4)
+</code></pre>
+<p>DeepSCM/DeepSP 的槽位、通道和描述符顺序由各自模型工件定义。移植其他版本时不要自动套用两路 exp。</p>
+<h3 id="416-FreeSASA-与-PROPKA">4.16 FreeSASA 与 PROPKA</h3>
+<p><strong>源码定位：</strong> <code>bioapp-cldvisdpd/funcs/PCproperties.py</code> 的相关 FreeSASA 调用显式选用 ShrakeRupley，结构 pKa 通过 propka3。</p>
+<pre><code class="language-text">STRUCTURAL_PROPERTIES(pdb):
+    structure = normalize_model_altloc_and_residue_keys(pdb)
+    atom_area = CALL FreeSASA(structure, algorithm=ShrakeRupley, pinned_parameters)
+    residue_area = sum_by_residue_key(atom_area)
+    structure_pka = PARSE(CALL propka3(structure))
+    return left_join_by_residue_key(residue_area, structure_pka)
+</code></pre>
+<h3 id="417-IgFold--DeepAb既有治疗性抗体评估">4.17 IgFold / DeepAb（既有治疗性抗体评估）</h3>
+<p><strong>源码定位：</strong> <code>kang_chen__AB_fold/funcs/run_abfold.py</code>；以下为工具适配层，不复写模型。</p>
+<pre><code class="language-text">FOLD_EXISTING_ANTIBODY(heavy, light, engine, config):
+    engine_impl = select_configured_adapter(engine)
+    structure, tool_metrics = CALL engine_impl({H:heavy, L:light}, config)
+    residue_mapping = map_output_chains_to_input(structure, heavy, light)
+    return structure, residue_mapping, tool_metrics, engine_impl.version
+</code></pre>
+<h3 id="418-条码拆分比对与-Medaka">4.18 条码拆分、比对与 Medaka</h3>
+<p><strong>源码定位：</strong> <code>kang_chen__Biosuite_Nanopore_analysis/sbc_ngs/pathway.py</code> 含 Medaka 调用；下方为质控工作流，独立 QC 比对不一定作为该 Medaka CLI 的输入。</p>
+<pre><code class="language-text">SEQUENCING_QC(existing_reads, sample_sheet, existing_reference, config):
+    samples, unassigned = CALL demultiplexer(existing_reads, sample_sheet)
+    for sample in samples:
+        if sample.reads is empty: emit NO_READS; continue
+        alignments = CALL configured_long_read_aligner(sample.reads, existing_reference)
+        qc = summarize_coverage_and_alignment_classes(alignments)
+        consensus = CALL pinned_medaka(sample.reads, existing_reference, config.model)
+        emit sample.id, qc, consensus, low_coverage_flags(qc)
+    return results, count(unassigned)
+</code></pre>
+<h3 id="419-SVA-与单倍型质控">4.19 SVA 与单倍型质控</h3>
+<p><strong>源码定位：</strong> <code>kang_chen__Biosuite_sva/funcs/run_sva.py</code> 从 sva2 导入 MappingPipeline。以下是对已有比对数据的简化统计，不是该依赖内部的组装算法。</p>
+<pre><code class="language-text">SUMMARIZE_EXISTING_ALIGNMENTS(alignments, reported_events, reported_event_blocks, policy):
+    molecules = filter_and_deduplicate(alignments, policy)
+    for event in reported_events:
+        covering = molecules_with_informative_coverage(molecules, event)
+        support = count_supporting(covering, event)
+        emit event, support, size(covering), safe_div(support, size(covering))
+    for block in reported_event_blocks:
+        fully_observed = allele_vectors_with_no_unknown(molecules, block)
+        emit block, histogram(fully_observed) if nonempty else UNPHASED
+</code></pre>
+<p>其中 VAF_or_null = safe_div<span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">co</span><span class="mord mathnormal">u</span><span class="mord mathnormal">n</span><span class="mord"><span class="mord mathnormal">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord mathnormal">u</span><span class="mord mathnormal">pp</span><span class="mord mathnormal" style="margin-right:0.0278em;">or</span><span class="mord mathnormal">t</span><span class="mord mathnormal">in</span><span class="mord mathnormal" style="margin-right:0.0359em;">g</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">s</span><span class="mord mathnormal">i</span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mord mathnormal">e</span><span class="mopen">(</span><span class="mord mathnormal">co</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mord mathnormal" style="margin-right:0.0278em;">er</span><span class="mord mathnormal">in</span><span class="mord mathnormal" style="margin-right:0.0359em;">g</span><span class="mclose">)</span></span></span></span></span>，不把未覆盖视为参考等位。</p>
+<h3 id="420-CRISPR-报告规范化只读">4.20 CRISPR 报告规范化（只读）</h3>
+<pre><code class="language-text">NORMALIZE_EXISTING_REPORT(report):
+    verify_schema_and_reference_version(report)
+    for row in report:
+        status = FAILED if row.scan_failed else NOT_RUN if not row.scan_executed else DONE
+        emit row.id, status, original_scores(row), optional_original_counts(row), versions(row)
+</code></pre>
+<p>不提供向导设计、候选枚举或编辑优化；项目底层评分模型也未确认。</p>
+<h3 id="421-区间提取和剪接重建">4.21 区间提取和剪接重建</h3>
+<p><strong>源码定位：</strong> <code>kang_chen__biosuite_geneinfo/funcs/geneinfo.py</code> 调用 gffread 生成转录本、CDS 和蛋白文件。</p>
+<pre><code class="language-text">EXTRACT(reference, annotations, intervals):
+    validate_contigs_and_bounds(reference, annotations, intervals)
+    bed = convert_intervals_to_half_open_if_needed(intervals)
+    segments = CALL bedtools_getfasta(reference, bed, strand_mode)
+    transcripts, cds, proteins = CALL gffread(annotations, reference)
+    return segments, index_by_transcript_id(transcripts, cds, proteins)
+</code></pre>
+<h3 id="422-分域加权结构相似度">4.22 分域加权结构相似度</h3>
+<p><strong>源码定位：</strong> <code>xiao_cong__molecule_search/funcs/molecule_nebula.py::compare_pattern</code> 和 cal_similarity_score。源码在对齐的二值表上统计四格，对每桶缺失或新增特征，移植时应先做 schema 对齐，而不是默默填零。</p>
+<pre><code class="language-text">SCORE(A, B):
+    assert same_bucket_and_feature_schema(A, B)
+    weights = {v:[10,-5,-5,0], fc:[20,-5,-5,0], h:[15,-5,-5,0],
+               p:[10,-5,-5,0], u:[0,0,0,0]}
+    score = 0
+    for bucket in weights:
+        counts = [0,0,0,0]
+        for key in A[bucket]:
+            cell = INDEX_OF((A[bucket][key], B[bucket][key]), [(1,1),(1,0),(0,1),(0,0)])
+            counts[cell] += 1
+        score += dot(weights[bucket], counts)
+    return score
+
+RANK(query, library):
+    rows = [(id, SCORE(query, features)) for id, features in library]
+    return stable_sort_by_score_descending(rows), SCORE(query, query)
+</code></pre>
+<h2 id="5-实现类型速查">5. 实现类型速查</h2>
+<table>
+<thead>
+<tr>
+<th>算法</th>
+<th>实现方式</th>
+<th>要点</th>
+<th>伪代码</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="#21-%E6%88%90%E5%AF%B9%E5%BA%8F%E5%88%97%E6%AF%94%E5%AF%B9NeedlemanWunsch--Gotoh--SmithWaterman">2.1 NW/Gotoh/SW 比对</a></td>
+<td>直接实现</td>
+<td>三态仿射缺口；小样例固定分数</td>
+<td><a href="#41-%E6%88%90%E5%AF%B9%E5%BA%8F%E5%88%97%E6%AF%94%E5%AF%B9">4.1</a></td>
+</tr>
+<tr>
+<td><a href="#22-BLASTP-%E5%B1%80%E9%83%A8%E7%9B%B8%E4%BC%BC%E6%80%A7%E6%90%9C%E7%B4%A2">2.2 BLASTP</a></td>
+<td>工具封装</td>
+<td>固定库/矩阵；解析 HSP；业务 Top K 与工具截断分开</td>
+<td><a href="#42-BLASTP-%E5%B1%80%E9%83%A8%E6%90%9C%E7%B4%A2">4.2</a></td>
+</tr>
+<tr>
+<td><a href="#23-Profile-HMM-%E4%B8%8E%E6%8A%97%E4%BD%93%E7%BC%96%E5%8F%B7">2.3 HMM/ANARCI</a></td>
+<td>工具封装</td>
+<td>编号与插入码单独存；FR/CDR 按 scheme 表</td>
+<td><a href="#43-Profile-HMM-%E4%B8%8E%E6%8A%97%E4%BD%93%E7%BC%96%E5%8F%B7">4.3</a></td>
+</tr>
+<tr>
+<td><a href="#24-OAS-%E4%BD%8D%E7%BD%AE%E9%A2%91%E7%8E%87%E4%B8%8E-OASis-%E4%B9%9D%E8%82%BD">2.4 OAS/OASis</a></td>
+<td>直接实现（只读）</td>
+<td>频率 + 九肽流行度；Identity 分母规则明确</td>
+<td><a href="#44-OAS-%E4%BD%8D%E7%BD%AE%E9%A2%91%E7%8E%87%E4%B8%8E-OASis">4.4</a></td>
+</tr>
+<tr>
+<td><a href="#25-Sapiens--RoBERTa-%E6%8E%A9%E7%A0%81%E8%AF%AD%E8%A8%80%E6%A8%A1%E5%9E%8B">2.5 Sapiens</a></td>
+<td>只读</td>
+<td>只读原残基模型分，不产出替换序列</td>
+<td><a href="#45-Sapiens-%E6%A8%A1%E5%9E%8B%E5%88%86%E6%95%B0%E5%8F%AA%E8%AF%BB">4.5</a></td>
+</tr>
+<tr>
+<td><a href="#26-netMHCIIpan-%E8%82%BDMHC-II-%E9%A2%84%E6%B5%8B%E7%BB%93%E6%9E%9C%E8%A7%A3%E6%9E%90">2.6 netMHCIIpan</a></td>
+<td>只读解析</td>
+<td>EL/BA 分列；%Rank≠免疫概率</td>
+<td><a href="#46-netMHCIIpan-%E7%BB%93%E6%9E%9C%E8%A7%A3%E6%9E%90%E5%8F%AA%E8%AF%BB">4.6</a></td>
+</tr>
+<tr>
+<td><a href="#27-%E7%BF%BB%E8%AF%91%E5%90%8E%E4%BF%AE%E9%A5%B0%E9%A2%84%E6%B5%8BMusiteDeep-%E8%B7%AF%E7%BA%BF">2.7 PTM</a></td>
+<td>工具封装</td>
+<td>33 窗、多标签并存；坐标与 batch 无关</td>
+<td><a href="#47-MultiCNN--CapsNet-PTM-%E9%A2%84%E6%B5%8B">4.7</a></td>
+</tr>
+<tr>
+<td><a href="#28-SignalP-45-%E4%B8%8E-PrediSi-PWM">2.8 SignalP/PWM</a></td>
+<td>只读</td>
+<td>v4/v5 协议不同；PWM 抽象打分 ≠ PrediSi 原矩阵</td>
+<td><a href="#48-SignalP-%E4%B8%8E-PWM">4.8</a></td>
+</tr>
+<tr>
+<td><a href="#29-%E7%90%86%E8%AE%BA-pI%E5%88%86%E5%AD%90%E9%87%8F%E6%B6%88%E5%85%89%E7%B3%BB%E6%95%B0%E4%B8%8E%E5%9B%9E%E5%BD%92%E6%A0%A1%E6%AD%A3">2.9 pI/MW/ε</a></td>
+<td>直接实现+工件</td>
+<td>二分求根；16 表特征；四模型等权；Pace 公式</td>
+<td><a href="#49-pI%E8%B4%A8%E9%87%8F%E5%92%8C%E6%B6%88%E5%85%89%E7%B3%BB%E6%95%B0">4.9</a></td>
+</tr>
+<tr>
+<td><a href="#210-%E6%9C%89%E7%95%8C%E8%AE%A1%E9%87%8F%E7%BB%84%E5%90%88%E6%9E%9A%E4%B8%BE">2.10 副产物枚举</a></td>
+<td>直接实现</td>
+<td>两套上界模式（legacy vs v2）；超预算拒绝</td>
+<td><a href="#410-%E6%9C%89%E7%95%8C%E5%89%AF%E4%BA%A7%E7%89%A9%E8%AE%A1%E9%87%8F%E6%9E%9A%E4%B8%BE">4.10</a></td>
+</tr>
+<tr>
+<td><a href="#211-CAI--CPAI--tAI%E5%B7%B2%E6%9C%89%E7%BB%9F%E8%AE%A1%E8%A1%A8%E7%9A%84%E6%8C%87%E6%A0%87%E8%81%9A%E5%90%88">2.11 CAI/CPAI/tAI</a></td>
+<td>只读/抽象</td>
+<td>对数几何平均；不生成序列</td>
+<td><a href="#411-CAI--CPAI--tAI%E5%8F%AA%E8%AF%BB%E8%81%9A%E5%90%88">4.11</a></td>
+</tr>
+<tr>
+<td><a href="#212-RNA-%E6%9C%80%E5%B0%8F%E8%87%AA%E7%94%B1%E8%83%BD%E6%8A%98%E5%8F%A0">2.12 RNA MFE</a></td>
+<td>只读工具</td>
+<td>锁版本；不反馈设计搜索</td>
+<td><a href="#412-RNA-MFE-%E6%8A%98%E5%8F%A0%E5%8F%AA%E8%AF%BB">4.12</a></td>
+</tr>
+<tr>
+<td><a href="#213-%E6%9D%9F%E6%90%9C%E7%B4%A2%E4%B8%8E%E6%A8%A1%E6%9D%BF%E9%94%81%E5%AE%9A">2.13 束搜索</a></td>
+<td>抽象（非生物）</td>
+<td>锁定槽 + Top-B；不接密码子优化</td>
+<td><a href="#413-%E6%9D%9F%E6%90%9C%E7%B4%A2%E4%B8%8E%E9%94%81%E5%AE%9A%E6%A7%BD%E9%9D%9E%E7%94%9F%E7%89%A9%E7%AC%A6%E5%8F%B7">4.13</a></td>
+</tr>
+<tr>
+<td><a href="#214-%E6%A0%B8%E9%85%B8%E5%A4%8D%E6%9D%82%E5%BA%A6%E9%80%80%E7%81%AB%E6%B8%A9%E5%BA%A6%E4%B8%8E%E5%BC%95%E7%89%A9%E5%90%8C%E6%BA%90%E8%87%82">2.14 复杂度/Tm</a></td>
+<td>只读/抽象</td>
+<td>熵/同聚物；Tm 只导入报告字段</td>
+<td><a href="#414-%E5%A4%8D%E6%9D%82%E5%BA%A6--Tm%E6%8A%BD%E8%B1%A1%E7%BB%9F%E8%AE%A1%E4%B8%8E%E6%8A%A5%E5%91%8A%E5%AF%BC%E5%85%A5">4.14</a></td>
+</tr>
+<tr>
+<td><a href="#215-DeepSCM--DeepSP-%E4%B8%8E%E9%BB%8F%E5%BA%A6%E5%9B%9E%E5%BD%92">2.15 DeepSP/黏度</a></td>
+<td>工具封装</td>
+<td>固定特征字段及列序；源码中两路预测分别取指数后再平均</td>
+<td><a href="#415-DeepSCM--DeepSP-%E4%B8%8E%E9%BB%8F%E5%BA%A6%E6%A8%A1%E5%9E%8B">4.15</a></td>
+</tr>
+<tr>
+<td><a href="#216-FreeSASA-%E4%B8%8E-PROPKA">2.16 FreeSASA/PROPKA</a></td>
+<td>工具封装</td>
+<td>按残基键左连接；缺失≠零暴露</td>
+<td><a href="#416-FreeSASA-%E4%B8%8E-PROPKA">4.16</a></td>
+</tr>
+<tr>
+<td><a href="#217-IgFold-%E4%B8%8E-DeepAb">2.17 IgFold/DeepAb</a></td>
+<td>工具封装</td>
+<td>适配器；只评估已有分子</td>
+<td><a href="#417-IgFold--DeepAb%E6%97%A2%E6%9C%89%E6%B2%BB%E7%96%97%E6%80%A7%E6%8A%97%E4%BD%93%E8%AF%84%E4%BC%B0">4.17</a></td>
+</tr>
+<tr>
+<td><a href="#218-%E6%9D%A1%E7%A0%81%E6%8B%86%E5%88%86%E6%9C%80%E5%B0%8F%E5%8C%96%E5%AD%90%E6%AF%94%E5%AF%B9%E4%B8%8E-Medaka-%E5%85%B1%E8%AF%86">2.18 Nanopore/Medaka</a></td>
+<td>工具封装</td>
+<td>计数守恒；低覆盖单独状态</td>
+<td><a href="#418-%E6%9D%A1%E7%A0%81%E6%8B%86%E5%88%86%E6%AF%94%E5%AF%B9%E4%B8%8E-Medaka">4.18</a></td>
+</tr>
+<tr>
+<td><a href="#219-%E5%8F%98%E5%BC%82%E5%88%86%E6%9E%90%E4%B8%8E%E5%8D%95%E5%80%8D%E5%9E%8B%E9%87%8D%E5%BB%BA">2.19 SVA</a></td>
+<td>封装+独立统计</td>
+<td>VAF；简易分相≠原 sva2 内部算法</td>
+<td><a href="#419-SVA-%E4%B8%8E%E5%8D%95%E5%80%8D%E5%9E%8B%E8%B4%A8%E6%8E%A7">4.19</a></td>
+</tr>
+<tr>
+<td><a href="#220-CRISPR-%E5%9C%A8%E9%9D%B6%E8%84%B1%E9%9D%B6%E6%8A%A5%E5%91%8A">2.20 CRISPR</a></td>
+<td>只读</td>
+<td>区分 0 命中 / 未跑 / 失败</td>
+<td><a href="#420-CRISPR-%E6%8A%A5%E5%91%8A%E8%A7%84%E8%8C%83%E5%8C%96%E5%8F%AA%E8%AF%BB">4.20</a></td>
+</tr>
+<tr>
+<td><a href="#221-%E5%9F%BA%E5%9B%A0%E7%BB%84%E5%8C%BA%E9%97%B4%E6%8F%90%E5%8F%96%E4%B8%8E%E5%89%AA%E6%8E%A5%E9%87%8D%E5%BB%BA">2.21 geneinfo</a></td>
+<td>工具封装</td>
+<td>GFF↔BED；gffread 重建转录本</td>
+<td><a href="#421-%E5%8C%BA%E9%97%B4%E6%8F%90%E5%8F%96%E5%92%8C%E5%89%AA%E6%8E%A5%E9%87%8D%E5%BB%BA">4.21</a></td>
+</tr>
+<tr>
+<td><a href="#222-%E5%88%86%E5%9F%9F%E5%8A%A0%E6%9D%83%E7%BB%93%E6%9E%84%E7%9B%B8%E4%BC%BC%E5%BA%A6">2.22 分子图相似度</a></td>
+<td>直接实现</td>
+<td>fc/h/v/p 加权；u=0；稳定排序</td>
+<td><a href="#422-%E5%88%86%E5%9F%9F%E5%8A%A0%E6%9D%83%E7%BB%93%E6%9E%84%E7%9B%B8%E4%BC%BC%E5%BA%A6">4.22</a></td>
+</tr>
+</tbody></table>
+<h2 id="6-后续方向">6. 后续方向</h2>
+<table>
+<thead>
+<tr>
+<th>方向</th>
+<th>对实现侧的含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>配对链 + 结构感知多模态</td>
+<td>人源化 / 结构评估接口需预留「重轻链联合输入」与复合物结构字段，避免继续写成单链独立评分</td>
+</tr>
+<tr>
+<td>多目标帕累托联合优化</td>
+<td>各风险预测器应能被同一调度层调用，并返回可比较的目标向量，而不是只出独立 PDF 报表</td>
+</tr>
+<tr>
+<td>制剂条件感知黏度</td>
+<td>黏度模型输入需显式携带缓冲液 pH、离子强度与辅料条件；缺条件时不得静默套用训练缓冲液</td>
+</tr>
+<tr>
+<td>LinearDesign / 翻译动力学</td>
+<td>密码子模块在保留 CAI/MFE 约束的同时，应能切换到可审计的联合优化或滴度监督模型</td>
+</tr>
+<tr>
+<td>碱基编辑 / 先导编辑</td>
+<td>CRISPR 报告规范化需扩展编辑器类型、旁观者突变与 pegRNA 字段，而不是只服务经典 Cas 切割</td>
+</tr>
+<tr>
+<td>测序与工艺检索智能化</td>
+<td>放行链路可接入更高精度化学与甲基化信号；分子检索可叠加拓扑同构、结构嵌入与历史工艺成功率</td>
+</tr>
+</tbody></table>
+<p>更完整的「现状 / 趋势」对照见研究文档 <a href="/blog/product/helixiq/insilico/#8-technology-trends">§8 Technology Trends</a>。</p>
+</div> <footer class="post-end" data-astro-cid-7jjqptxk> <p data-astro-cid-7jjqptxk> <strong data-page-zh="读到这里了？" data-page-en="Made it this far?" data-astro-cid-7jjqptxk>读到这里了？</strong> <span data-page-zh="如果这篇文章对你有帮助，欢迎分享或交流。" data-page-en="If this article helped, feel free to share it or get in touch." data-astro-cid-7jjqptxk>如果这篇文章对你有帮助，欢迎分享或交流。</span> </p> <div class="post-end-links" data-astro-cid-7jjqptxk> <a href="/blog/" data-page-zh="返回博客" data-page-en="Back to blog" data-astro-cid-7jjqptxk>返回博客</a> <a href="/about/#contact" data-page-zh="与我交流 ↗" data-page-en="Get in touch ↗" data-astro-cid-7jjqptxk>与我交流 ↗</a> </div> </footer> </div> </div> </article> <script type="module" src="/_astro/MermaidInit.astro_astro_type_script_index_0_lang.C6nPK8iy.js"></script> </main> <footer class="site-footer wrap"> <span>© 2026 Boyang Wang</span> <span>用好奇心构建，用工程落地。</span> <a class="footer-wechat-link" href="/about/#wechat">微信公众号 ↗</a> <a href="#top">回到顶部 ↑</a> </footer> <script>
+  const zhToEn = {
+    '首页':'Home','关于我':'About','技术博客':'Blog','笔记':'Notes','项目作品':'Projects','知识库':'Knowledge Base','Skill':'Skill','联系我':'Contact','了解我':'About me','阅读博客':'Read blog','阅读最新文章':'Read latest article','持续探索':'Exploring','连接模型能力、数据基础设施与真实业务问题。':'Connecting model capabilities, data infrastructure, and real business problems.','探索项目':'Explore projects','查看项目集':'View projects','全部文章':'All articles','认识我':'About me','技术兴趣与研究方向':'Areas of interest','项目作品集':'Selected projects','技术知识库':'Knowledge base','项目说明':'Project notes','查看项目':'View projects','与我交流':'Let’s connect','回到顶部 ↑':'Back to top ↑','持续迭代':'Iterating','研究中':'Researching','实践项目':'In practice','实践研究':'Applied research','架构探索':'Architecture study','工程实践':'Engineering practice','持续学习':'Always learning','公开内容':'Public notes','持续生长中':'Growing continuously','全部':'All','数据工程':'Data engineering','机器学习':'Machine learning','知识管理':'Knowledge management','系统架构':'System architecture','开发工具':'Developer tools','平台架构':'Platform architecture','你好，我是':'Hi, I’m','具备 AI Agent & Harness Engineering、Data Platform、云原生 DevOps 及 Machine Learning / Deep Learning 的综合技术能力，聚焦 CMC 生物制药领域的数字化与智能化建设。':'Integrated expertise in AI Agent & Harness Engineering, data platforms, cloud-native DevOps, and machine learning / deep learning—focused on digital and intelligent transformation in CMC biopharmaceuticals.','从想法到可用的系统':'From ideas to useful systems','最近在思考什么':'What I’m thinking about','我如何看待技术':'How I approach technology','有相似的问题或想法？':'Have a similar problem or idea?','联系我 ↗':'Get in touch ↗','了解我的方法 ↗':'Learn my approach ↗','用好奇心构建，用工程落地。':'Built with curiosity, grounded in engineering.','一名关注 AI 工程、数据系统与机器学习落地的技术实践者。':'An engineer focused on applying AI, data systems, and machine learning.','没有找到匹配的文章，试试其他关键词。':'No matching articles found. Try another keyword.','查找知识主题…':'Search knowledge topics…','搜索文章…':'Search articles…','知识目录':'Knowledge directory','按主题探索':'Explore by topic','个人技术门户，记录 AI Agent、数据工程、机器学习与平台架构实践。':'A personal technology hub about AI agents, data engineering, machine learning, and platform architecture.','关注从模型能力到工程系统的落地路径，记录真实问题、架构选择与实践复盘，也持续探索 AI 如何改变知识工作。':'I explore how model capabilities become reliable engineering systems, documenting real problems, architecture choices, and lessons learned.','连接 AI 能力、数据基础设施与真实业务问题。':'Connecting AI capabilities, data infrastructure, and real business problems.','不只关注技术是什么，更关注它如何真正发挥作用。':'I care less about what technology is, and more about how it creates real value.','我相信好的技术成果来自清晰的问题定义、可靠的工程实现，以及持续复盘和分享。':'Good technical work comes from clear problem definition, reliable engineering, and continuous reflection and sharing.','记录我正在构建、研究和持续迭代的项目。这里不仅展示结果，也希望说明问题背景、设计思路与工程取舍。':'A collection of projects I am building, researching, and iterating on—with the context, design thinking, and trade-offs behind them.','记录技术学习、工程实践与思考复盘。比起追逐每一个新概念，我更想弄清楚它解决什么问题，以及如何把它做得可靠。':'Notes on learning, engineering practice, and reflection. I care more about the problems a concept solves and how to make it reliable than chasing every new trend.','把零散的阅读、实践与思考组织成可以持续迭代的知识体系。':'A continuously evolving system for organizing reading, practice, and reflection.','从真实问题出发':'Start with real problems','先理解业务约束、数据质量与使用者目标，再选择合适的技术方案。':'Understand constraints, data quality, and user goals before choosing technology.','让 AI 进入工程系统':'Bring AI into engineering systems','关注 Agent 的工具使用、上下文管理、工作流、评估与可靠性，而不止是模型调用。':'Focus on tools, context, workflows, evaluation, and reliability—not just model calls.','把经验沉淀成资产':'Turn experience into assets','通过文档、可复用组件、自动化流程和开源项目，让一次实践产生长期价值。':'Create lasting value through documentation, reusable components, automation, and open source.','关注的技术交叉点':'Technical intersection','以工程实践为导向':'Engineering-led','持续学习与复盘':'Continuous learning and reflection','公开沉淀技术经验':'Share engineering lessons','技术的价值不只在于新颖，':'Technology matters not because it is new,','更在于能否可靠地解决问题。':'but because it reliably solves problems.','技术能力与研究方向':'Skills and research','我的实践路径':'My path in practice','以下为可编辑的经历结构，请替换为真实履历。':'This is an editable structure—replace it with your real experience.','一起交流想法，探索新的可能。':'Let’s exchange ideas and explore what’s next.','阅读技术文章 ↗':'Read technical notes ↗','项目作品':'Projects','技术文章':'Technical notes','知识库':'Knowledge base','上线前请将以上占位链接替换成你的真实账号。':'Replace these placeholder links with your real accounts before launch.','阅读约 6 分钟 ↗':'6 min read ↗','查看项目集 ↗':'View project collection ↗','了解项目 →':'View project →','项目说明':'Project notes','欢迎交流技术方案、开源项目和工程实践。':'Open to discussing technical solutions, open source, and engineering practice.','大语言模型、提示词、推理与应用实践。':'LLMs, prompting, reasoning, and application practice.','Agent 系统':'Agent systems','Agent 架构、工具调用、工作流与评估。':'Agent architecture, tool use, workflows, and evaluation.','数据平台、语义层、数据治理与工程实践。':'Data platforms, semantic layers, governance, and engineering practice.','建模方法、验证策略、指标与可解释性。':'Modeling methods, validation, metrics, and interpretability.','系统设计、API、分布式系统与可靠性。':'System design, APIs, distributed systems, and reliability.','开发环境、自动化、Git 与效率工具。':'Development environments, automation, Git, and productivity tools.','边学习，边整理，边分享。':'Learn, organize, and share.','从一个主题开始，逐步建立完整的知识图谱。':'Start with one topic and build a complete knowledge map.','从知识库到个人 Wiki':'From knowledge base to personal Wiki','建议使用私有 Git 仓库存放原始笔记和工作材料，审核后的内容再发布到这个公开门户。':'Keep raw notes and work materials in a private Git repository, then publish reviewed content here.','打造个人 LLM Wiki：从 0 到 1 的实践':'Building a Personal LLM Wiki: From Zero to One','面向 AI 的数据平台架构思考':'Thinking about Data Platforms for AI','配对数据建模：如何避免验证集泄漏':'Paired-data modeling: avoiding validation leakage','Agent 评估不止看最终答案':'Agent evaluation is more than the final answer','从 ReAct 到 Agentic Workflow：智能体的演进与实践':'From ReAct to Agentic Workflows','从推理循环到工作流编排，梳理 Agent 系统设计中的关键选择。':'From reasoning loops to workflow orchestration, key choices in Agent system design.','把 Markdown、知识组织与 AI 辅助研究组合成可持续的个人知识系统。':'Combining Markdown, knowledge organization, and AI-assisted research into a sustainable personal knowledge system.','从数据管道、语义层到 Agent 工具接口，探索可落地的企业架构。':'From pipelines and semantic layers to Agent tools, exploring practical enterprise architecture.'
+  };
+  Object.assign(zhToEn, {
+    '原始学习记录':'Raw learning notes',
+    '审核后的专题知识':'Reviewed topic knowledge',
+    '实践、思考与取舍':'Practice, reflection, and trade-offs',
+    '可复用的 Agent 工作流':'Reusable Agent workflows',
+    '工程实践':'Engineering practice',
+    '持续研究':'Ongoing research',
+    '开放分享':'Open sharing',
+    '全部文章 ↗':'All articles ↗',
+    '返回首页':'Back to home',
+    '主导航':'Main navigation',
+    '切换语言':'Switch language',
+    '切换到中文':'Switch to Chinese',
+    '切换深色模式':'Toggle dark mode',
+    '切换主题':'Toggle theme',
+    '打开导航':'Open navigation',
+    'AI / 数据':'AI / Data',
+    '基于 Markdown、Git 与 Agent Skills 的个人知识系统。':'A personal knowledge system built with Markdown, Git, and Agent Skills.',
+    '研究自然语言到 SQL、语义层与企业数据问答的工程实践。':'Researching practical natural-language-to-SQL, semantic layers, and enterprise data Q&A.',
+    '围绕生物工艺数据，探索配对数据建模与可靠验证流程。':'Exploring paired-data modeling and reliable validation workflows for bioprocess data.',
+    '不只关注技术是什么，':'I care not only about what technology is,',
+    '更关注它如何真正发挥作用。':'but how it creates real value.',
+    '与我交流 ↗':'Let’s connect ↗',
+    '微信公众号':'WeChat Official Account',
+    '微信公众号 ↗':'WeChat Official Account ↗',
+    '微信搜一搜或扫码关注，阅读技术文章与工程实践':'Follow via WeChat Search or scan for articles and engineering notes',
+    '也可通过微信公众号获取更新；扫码或微信搜一搜即可关注。':'Follow on WeChat for updates—search or scan to subscribe.',
+    '探索 AI Agent 与企业级智能应用':'Exploring AI Agents and enterprise intelligence',
+    '构建数据平台与工程基础设施':'Building data platforms and engineering foundations',
+    '把数据建模应用到实际问题':'Applying data modeling to real problems',
+    '把过程公开，':'Share the process,',
+    '让影响力持续积累。':'and let impact compound.',
+    '我会持续分享项目拆解、技术方案、踩坑记录与学习笔记。希望这些内容不仅是答案，也能帮助其他人更快建立自己的判断框架。':'I share project breakdowns, technical approaches, lessons learned, and study notes to help others build their own judgment frameworks faster.',
+    '系统化记录学习与工程实践':'Structured notes on learning and engineering practice',
+    '展示思路、架构与实现过程':'Ideas, architecture, and implementation',
+    '把零散笔记组织成知识体系':'Turn scattered notes into a knowledge system',
+    '将 Markdown、PARA、Git 与 Agent Skills 结合，构建长期可维护、可检索、可持续发布的个人知识系统。':'Combining Markdown, PARA, Git, and Agent Skills into a maintainable, searchable, and publishable personal knowledge system.',
+    '围绕自然语言数据问答，研究 SQL 生成、语义层、工具调用、权限控制与可观测性。':'Researching SQL generation, semantic layers, tool use, access controls, and observability for natural-language data Q&A.',
+    '探索配对小罐—大罐数据的建模流程，强调分组验证、OOF、独立测试集与结果可解释性。':'Exploring paired small- and large-scale bioprocess modeling with grouped validation, OOF, independent test sets, and interpretability.',
+    '研究多 Agent 协作、工具注册、工作流编排、权限体系与人机协同的工程架构。':'Researching engineering architecture for multi-Agent collaboration, tool registration, workflows, access control, and human-AI collaboration.',
+    '围绕数据集成、元数据、API 治理与自动化运维，沉淀平台工程实践与标准化方法。':'Building reusable platform-engineering practices around data integration, metadata, API governance, and automated operations.',
+    '构建可复用的表格数据回归建模流程，涵盖数据检查、基线模型、调参、评估和模型报告。':'Building a reusable tabular regression workflow covering data checks, baselines, tuning, evaluation, and reporting.',
+    '搜索文章':'Search articles',
+    '从推理循环到可控工作流，理解 Agent 系统设计中的关键选择。':'From reasoning loops to controlled workflows: the key choices in Agent system design.',
+    '将 Markdown、Git、PARA 与 Agent Skills 组合成可持续迭代的个人知识系统。':'Combining Markdown, Git, PARA, and Agent Skills into a continuously evolving personal knowledge system.',
+    '从数据管道、语义层到 Agent 工具接口，梳理企业数据平台的演进方向。':'From data pipelines and semantic layers to Agent tools: the evolution of enterprise data platforms.',
+    '当样本存在实体关联时，如何设计分组交叉验证、OOF 与独立测试集。':'How to design grouped cross-validation, OOF, and independent test sets when samples are related.',
+    '从工具调用、任务完成率、轨迹质量和可观测性建立评估框架。':'Building an evaluation framework from tool use, task completion, trajectory quality, and observability.',
+    '把零散的阅读、实践与思考组织成可以持续迭代的知识体系。当前为公开知识入口，后续可扩展成独立的 Starlight 文档站。':'Organize scattered reading, practice, and reflection into an evolving knowledge system. This public entry point can later grow into a standalone Starlight documentation site.',
+    '⌂　总览':'⌂ Overview',
+    '◈　Agent 系统':'◈ Agent systems',
+    '⌁　数据工程':'⌁ Data engineering',
+    '◉　机器学习':'◉ Machine learning',
+    '▦　系统架构':'▦ System architecture',
+    '✳　开发工具':'✳ Developer tools',
+    '← 返回技术博客':'← Back to blog',
+    '本文目录':'On this page',
+    '本文围绕一个核心问题展开：如何把技术概念转化为可验证、可维护，并能在真实场景中持续运行的工程实践。':'This article explores one core question: how to turn technical concepts into engineering practices that are verifiable, maintainable, and durable in real-world use.',
+    '实践提醒':'Practice note',
+    '本文为可编辑的示例文章。发布前请结合自己的项目经历补充真实案例、架构图、实验结果和参考链接。':'This is an editable sample article. Before publishing, add real cases, architecture diagrams, experiment results, and references from your own work.',
+    '如果这篇文章对你有帮助，欢迎分享或交流。':'If this article was helpful, feel free to share it or get in touch.',
+    '从推理循环到工作流编排，理解 Agent 系统设计中的关键选择。':'From reasoning loops to workflow orchestration: understanding key choices in Agent system design.',
+    '1. 为什么需要工作流':'1. Why workflows matter',
+    '2. 设计时关注什么':'2. What to focus on in design',
+    '3. 从 Demo 走向生产':'3. Moving from demo to production',
+    '单一 Agent 循环适合开放式探索，但在复杂业务中，任务边界、权限、重试、超时和审计都需要明确约束。工作流可以把模型判断与确定性逻辑组合起来，让系统更容易调试、评估和维护。':'A single Agent loop suits open-ended exploration, but complex business use needs explicit task boundaries, permissions, retries, timeouts, and audit trails. Workflows combine model judgment with deterministic logic, making systems easier to debug, evaluate, and maintain.',
+    '先定义任务输入和完成条件，再划分步骤、工具权限和异常分支。对每个节点记录输入输出、耗时、模型版本与工具结果，能显著降低问题定位成本。':'Define task inputs and completion criteria first, then separate steps, tool permissions, and exception branches. Recording inputs, outputs, latency, model versions, and tool results for each node substantially lowers debugging cost.',
+    '为关键节点建立评估集，分别评估最终任务成功率、工具调用准确率、成本和延迟。对高风险操作保留人工确认，并为失败路径设计可恢复机制。':'Build evaluation sets for critical nodes and separately measure task success, tool-call accuracy, cost, and latency. Keep human approval for high-risk actions and design recoverable failure paths.',
+    '把 Markdown、Git、PARA 与 Agent Skills 组合成可持续迭代的个人知识系统。':'Combining Markdown, Git, PARA, and Agent Skills into a personal knowledge system that can evolve continuously.',
+    '1. 让知识保持可迁移':'1. Keep knowledge portable',
+    '2. 用 PARA 组织行动':'2. Organize action with PARA',
+    '3. 让 AI 帮助整理，而不是代替判断':'3. Let AI organize, not replace judgment',
+    '优先用 Markdown 保存原始笔记、项目复盘和研究摘要。纯文本文件容易搜索、版本管理，也不被单一知识管理工具锁定。':'Use Markdown first for raw notes, project retrospectives, and research summaries. Plain-text files are easy to search and version, and do not lock you into one knowledge tool.',
+    'Projects 管理有明确目标和期限的事项；Areas 管理长期责任；Resources 收集主题资料；Archives 保存已完成或暂时搁置的内容。目录结构服务于检索，不需要一开始就设计得过于复杂。':'Projects manage time-bound goals; Areas cover ongoing responsibilities; Resources collect topical material; Archives hold completed or paused content. Folder structures should serve retrieval, not become overdesigned from day one.',
+    '可以用 Skills 统一摘要、归档、引用和复核流程。重要结论保留来源与日期，生成内容先审核再进入长期知识库；公开发布前再从私有笔记中挑选并编辑。':'Use Skills to standardize summarizing, archiving, citation, and review. Keep sources and dates for important conclusions, review generated content before it enters the long-term base, then select and edit private notes before public release.',
+    '1. 数据底座仍然重要':'1. Data foundations still matter',
+    '2. 语义层连接业务问题与数据模型':'2. Semantic layers connect business questions and data models',
+    '3. 为 Agent 设计受控工具':'3. Design controlled tools for Agents',
+    '数据质量、权限、血缘、元数据和新鲜度决定了 AI 应用可以回答什么。没有可靠的数据治理，模型只能更快地放大已有问题。':'Data quality, access, lineage, metadata, and freshness determine what AI applications can answer. Without reliable governance, models only amplify existing problems faster.',
+    '业务术语、指标定义、维度关系和数据口径应成为可维护的资产。自然语言问答可以复用语义层，而不是每次都从原始表结构猜测业务含义。':'Business terms, metric definitions, dimensional relationships, and data conventions should be maintained as assets. Natural-language Q&A can reuse a semantic layer rather than guessing business meaning from raw tables every time.',
+    '工具接口需要清晰的 schema、权限范围、超时和审计记录。查询执行应优先采用只读、限额和可解释的策略，并为敏感数据设置明确边界。':'Tool interfaces need clear schemas, permission scopes, timeouts, and audit records. Query execution should prefer read-only, limited, explainable strategies with explicit boundaries for sensitive data.',
+    '我喜欢把复杂的问题拆解成清晰的系统：从数据如何流动、模型如何验证，到 Agent 如何可靠地调用工具并融入真实工作流。我也在持续记录实践、分享思考，并把知识转化为可复用的工具。':'I enjoy breaking complex problems into clear systems—from data flow and model validation to reliable Agent tool use in real workflows. I document experiments, share ideas, and turn knowledge into reusable tools.',
+    '研究 Agent 架构、工具编排、数据问答和可观测性，尝试将 AI 能力转化为可维护的工程系统。':'Researching Agent architecture, tool orchestration, data Q&A, and observability to turn AI capabilities into maintainable systems.',
+    '围绕数据集成、平台标准化、API 治理与自动化运维，关注系统稳定性和团队协作效率。':'Working on data integration, platform standards, API governance, and automation with a focus on stability and collaboration.',
+    '关注数据泄漏防控、交叉验证、独立测试集与模型可解释性，让模型评估更接近真实应用场景。':'Focusing on leakage prevention, cross-validation, independent test sets, and interpretability for realistic model evaluation.',
+    '把过程公开，让影响力持续积累。':'Share the process and let impact compound.',
+    '如果你对 AI Agent、数据平台、机器学习工程或知识管理感兴趣，欢迎联系交流。':'If you are interested in AI agents, data platforms, ML engineering, or knowledge management, let’s connect.',
+    '项目展示前请补充可公开的真实结果与脱敏案例。':'Add publishable results and anonymized examples before showcasing this project.',
+    '目标是建立可扩展、可审计的企业级 Agent 基础能力。':'The goal is an extensible and auditable enterprise Agent foundation.',
+    '适合加入架构图、关键决策与工程复盘。':'Add architecture diagrams, key decisions, and engineering retrospectives.',
+    '适合展示可复现代码、实验记录和指标对比。':'Showcase reproducible code, experiment logs, and metric comparisons.',
+    '⌘　LLM & AI':'⌘ LLM & AI',
+    '关注知识结构、自动整理与公开发布工作流。':'Focused on knowledge structure, automated organization, and a publish workflow.',
+    '对比开源项目与可落地的企业架构方案。':'Comparing open-source projects with practical enterprise architecture options.',
+    '了解 Boyang Wang 的技术方向、工程理念、项目实践与联系方式。':'Learn about Boyang Wang’s technical focus, engineering principles, projects, and contact information.',
+    '王渤洋（Boyang Wang）— 算法与数据平台实践者，关注 Agent Harness、CMC 数据工程与企业级智能应用落地。':'Boyang Wang (王渤洋) — data scientist and engineer focused on Agent Harness, CMC data platforms, and enterprise AI delivery.',
+    '兼具算法研发、AI 工程化与产品交付能力的复合型数据科学家，具备从算法设计与优化、系统架构设计到独立软件产品研发及落地交付的端到端能力。':'A hybrid data scientist combining algorithm R&D, AI engineering, and product delivery—with end-to-end capability from algorithm design and optimization and system architecture to independent software R&D and production rollout.',
+    '具备从 0 到 1 构建算法平台、数据平台与 DevOps 平台的实践经验，打通算法研发、数据治理、知识工程、Agent Engineering 到云原生部署的完整技术链路。在 AI Agent 领域，专注于 Agent Architecture、Harness Engineering、Agent Runtime、Multi-Agent Orchestration、MCP 与 Skills 等核心技术，致力于构建具备任务规划、工具编排、上下文管理、执行控制与可追溯能力的企业级 Agent 系统。':'Hands-on experience building algorithm, data, and DevOps platforms from zero to one—connecting algorithm R&D, data governance, knowledge engineering, Agent Engineering, and cloud-native deployment. In AI Agents, I focus on Agent Architecture, Harness Engineering, Agent Runtime, Multi-Agent Orchestration, MCP, and Skills—building enterprise-grade Agent systems with task planning, tool orchestration, context management, execution control, and traceability.',
+    '深耕生物制药 CMC 领域，擅长将复杂的工艺与质量业务转化为结构化、可计算、可推理的领域知识，融合 Machine Learning、Deep Learning、Knowledge Graph 与 Agent 技术，推动 AI 从算法模型走向工程化平台与业务产品落地。':'Deep experience in biopharmaceutical CMC—turning complex process and quality operations into structured, computable, reasoning-ready domain knowledge; combining machine learning, deep learning, knowledge graphs, and Agents to move AI from models to engineered platforms and business products.',
+    '核心技术方向':'Core technical focus',
+    '核心能力领域':'Core capabilities',
+    '从领域知识到产品交付的方法':'From domain knowledge to product delivery',
+    '把实践沉淀为知识，':'Turn practice into knowledge,',
+    '把技术连接到真实问题。':'and connect technology to real problems.',
+    '持续分享 Agent、数据平台、机器学习与 CMC 数字化实践，也欢迎交流企业级 Agent 与数据智能系统的工程落地。':'I share practical work on Agents, data platforms, machine learning, and CMC digitalization—and welcome conversations about delivering enterprise Agent and data intelligence systems.',
+    '内容与联系':'Content and contact',
+    '实践、架构与复盘':'Practice, architecture, and reflection',
+    '结构化领域知识':'Structured domain knowledge',
+    '代码与公开项目':'Code and public projects',
+    '使用文档':'User guide',
+    'SparkOps Agent 产品手册':'SparkOps Agent product handbook',
+    'CMC 数字化':'CMC digitalization',
+    'MLOps':'MLOps',
+    'Deep Learning':'Deep Learning',
+    'DevOps':'DevOps',
+    'Full Stack':'Full Stack',
+    'Boyang Wang — 复合型数据科学家，专注 AI 工程化、Agent Engineering、数据平台与生物制药 CMC 领域落地。':'Boyang Wang — hybrid data scientist focused on AI engineering, Agent Engineering, data platforms, and biopharmaceutical CMC delivery.',
+    'Boyang Wang — 兼具算法研发、工程实践与产品交付的数据科学家，专注 Agent Harness、数据平台与 CMC 领域 AI 工程化落地。':'Boyang Wang — data scientist spanning algorithm R&D, engineering, and product delivery; focused on Agent Harness, data platforms, and engineered AI in CMC.',
+    '端到端':'End-to-end',
+    '算法设计、架构到产品交付':'Algorithm design, architecture, and product delivery',
+    '算法 / 数据 / DevOps 平台':'Algorithm, data, and DevOps platforms',
+    'CMC × Agent':'CMC × Agent',
+    '可计算领域知识与工具调用':'Computable domain knowledge and tool use',
+    '工程化':'Engineering at scale',
+    '云原生部署与 MLOps 治理':'Cloud-native deployment and MLOps governance',
+    '0 → 1':'0 → 1',
+    '我如何将技术转化为价值':'How I turn technology into value',
+    '从业务问题出发，以算法与工程为核心，让技术从模型研发走向产品交付，形成可验证、可复用、可持续演进的闭环。':'Starting from business problems, with algorithms and engineering at the core—moving from model R&D to product delivery in a verifiable, reusable, evolving loop.',
+    'AI Agent 与智能系统':'AI Agents & Intelligent Systems',
+    '从架构、运行时到可信执行':'From architecture and runtime to reliable execution',
+    '数据平台与知识工程':'Data Platforms & Knowledge Engineering',
+    '从数据治理到知识服务':'From data governance to knowledge services',
+    '算法研发与工程交付':'Algorithm R&D & Engineering Delivery',
+    '从模型验证到生产落地':'From model validation to production',
+    '设计可规划、可调用工具、可追踪并可评估的企业级智能体系统。':'Designing enterprise Agent systems that can plan, use tools, remain traceable, and be evaluated.',
+    '构建连接数据治理、知识组织与智能分析的数据基础设施。':'Building data infrastructure that connects governance, knowledge organization, and intelligent analytics.',
+    '覆盖经典建模、深度学习、自然语言处理与模型生命周期。':'Covering classical modeling, deep learning, NLP, and the model lifecycle.',
+    '以全栈、云原生与工程治理能力支撑可靠的软件产品交付。':'Delivering reliable software through full-stack, cloud-native, and engineering governance capabilities.',
+    '专业能力矩阵':'Professional capability matrix',
+    '从智能体系统、数据基础设施到模型工程与生产交付，呈现完整技术纵深。':'A complete technical spectrum spanning Agent systems, data infrastructure, model engineering, and production delivery.',
+    '问题定义':'Problem definition',
+    '识别业务目标、约束与可验证的成功标准。':'Identify business goals, constraints, and verifiable success criteria.',
+    '架构设计':'Architecture',
+    '建立领域模型、系统边界与可演进的技术路径。':'Define domain models, system boundaries, and an evolvable technical path.',
+    '工程实现':'Engineering',
+    '打通数据、算法、工具与产品交付链路。':'Connect data, algorithms, tools, and product delivery.',
+    '验证交付':'Validation & delivery',
+    '以评估、可观测性和反馈闭环保证长期价值。':'Use evaluation, observability, and feedback loops to sustain long-term value.',
+    '01｜':'01｜',
+    '02｜':'02｜',
+    '03｜':'03｜',
+    '业务知识的可计算化':'Computable domain knowledge',
+    '将复杂业务转化为机器可理解的领域模型。':'Turn complex business into machine-understandable domain models.',
+    '从业务流程、领域术语与数据关系出发，构建统一的领域知识与数据模型，让业务经验转化为可计算、可推理、可复用的数字资产。':'From processes, terminology, and data relationships—unified domain knowledge and data models that turn experience into computable, reasoning-ready digital assets.',
+    '构建可信赖的 Agent 系统':'Trustworthy Agent systems',
+    '让 AI 不止于生成答案，更能执行任务、调用工具并交付结果。':'AI that does more than answer—it executes tasks, uses tools, and delivers outcomes.',
+    '通过任务规划与分解、SQL / 知识图谱 / 业务规则等工具协同，实现过程可追踪、结论有依据、结果可验证的人机协同系统。':'Planning, decomposition, and tools (SQL, knowledge graphs, business rules)—human–AI systems with traceable processes, grounded conclusions, and verifiable results.',
+    '从算法研发到产品交付':'From algorithm R&D to product delivery',
+    '打通算法、数据、工程与云原生部署的完整链路。':'A full chain linking algorithms, data, engineering, and cloud-native deployment.',
+    '通过算法平台、数据平台与 DevOps 工程体系，结合 Skill / MCP 扩展机制，将模型与智能体能力沉淀为可复用、可部署、可持续迭代的软件产品。':'Algorithm and data platforms plus DevOps, with Skills/MCP—turning models and agents into reusable, deployable, iteratively improving software products.',
+    '机器学习与深度学习':'Machine learning and deep learning',
+    '兼具算法研发、AI 工程化与产品交付能力的复合型数据科学家。':'A hybrid data scientist combining algorithm R&D, AI engineering, and product delivery.',
+    '兼具算法研发、工程实践与产品交付能力的数据科学家。':'A data scientist combining algorithm R&D, engineering practice, and product delivery.',
+    '从 0 到 1 构建算法、数据与 DevOps 平台，在 CMC 领域落地可工具调用、结论可追溯的 Agent 系统；推动 AI 从研发走向工程化交付。':'Building algorithm, data, and DevOps platforms from zero to one; shipping traceable, tool-using Agents in CMC—from research to engineered delivery.',
+    'Agent Harness':'Agent Harness',
+    '01 /':'01 /',
+    '02 /':'02 /',
+    '03 /':'03 /',
+    '04 /':'04 /',
+    '05 /':'05 /',
+    'Agent Engineering & Harness':'Agent Engineering & Harness',
+    'Agent Engineering & Harness & Open-Source Ecosystem':'Agent Engineering & Harness & Open-Source Ecosystem',
+    '面向生产环境的智能体架构、运行时编排、上下文工程，以及开源 Agent 生态的持续研究与工程化实践。':'Production agent architecture, runtime orchestration, context engineering, and ongoing open-source Agent ecosystem research and engineering.',
+    '面向生产环境的 Agent 架构、运行时、上下文管理与系统集成。':'Production-oriented Agent architecture, runtime, context management, and system integration.',
+    '01. Architecture & Reasoning · 架构设计与推理范式':'01. Architecture & Reasoning',
+    '02. Agent Runtime & Harness · 运行时与执行控制':'02. Agent Runtime & Harness',
+    '03. Context & Knowledge Engineering · 上下文与知识工程':'03. Context & Knowledge Engineering',
+    '04. Integration & Orchestration · 系统集成与任务编排':'04. Integration & Orchestration',
+    'Open-Source Ecosystem · 开源项目生态':'Open-Source Ecosystem',
+    '按产品定位和工程职责分类，而非按技术名称分类。':'Organized by product role and engineering responsibility, not by technology names.',
+    'Agent Frameworks':'Agent Frameworks',
+    'General-purpose Agents':'General-purpose Agents',
+    'Personal Agents':'Personal Agents',
+    'Coding Agents':'Coding Agents',
+    'Multi-Agent Systems':'Multi-Agent Systems',
+    'Data Agents':'Data Agents',
+    'Workflow & Agent Platforms':'Workflow & Agent Platforms',
+    'Wren AI':'Wren AI',
+    'ORCA':'ORCA',
+    '架构设计与推理范式 · Architecture & Reasoning':'Architecture & Reasoning',
+    'LangChain · LangGraph · Vercel AI SDK · Multi-Agent Architecture · ReAct · Plan-and-Solve':'LangChain · LangGraph · Vercel AI SDK · Multi-Agent Architecture · ReAct · Plan-and-Solve',
+    '运行时与工具编排 · Runtime & Orchestration':'Runtime & Orchestration',
+    'Agent Harness · MCP · Agent Skills · Tool Calling · Workflow Orchestration · State Management · Execution Control':'Agent Harness · MCP · Agent Skills · Tool Calling · Workflow Orchestration · State Management · Execution Control',
+    '检索与上下文工程 · Retrieval & Context Engineering':'Retrieval & Context Engineering',
+    'RAG · GraphRAG · Memory Management · Context Engineering · Retrieval & Reranking':'RAG · GraphRAG · Memory Management · Context Engineering · Retrieval & Reranking',
+    '开源 Agent 项目研究 · Open-Source Agent Projects':'Open-Source Agent Projects',
+    'Personal Agent':'Personal Agent',
+    'OpenClaw · Hermes Agent':'OpenClaw · Hermes Agent',
+    'General-Purpose Agent':'General-Purpose Agent',
+    'DeerFlow':'DeerFlow',
+    'Code Agent':'Code Agent',
+    'Pi · Codex · Claude Code · Cursor':'Pi · Codex · Claude Code · Cursor',
+    'Multi-Agent Collaboration':'Multi-Agent Collaboration',
+    'Multica · Orca':'Multica · Orca',
+    'Data Agent':'Data Agent',
+    'DB-GPT · Wren':'DB-GPT · Wren',
+    'Agent Development Framework':'Agent Development Framework',
+    'Vercel AI SDK · LangGraph':'Vercel AI SDK · LangGraph',
+    'Workflow Orchestration':'Workflow Orchestration',
+    'Dify · n8n':'Dify · n8n',
+    'Data Engineering & AI for BI':'Data Engineering & AI for BI',
+    '企业级数据平台实践：统一接入、Lakehouse、DataOps 治理，并为 Data Agent / BI 提供可服务化的数据底座。':'Enterprise data platform practice: unified ingestion, Lakehouse, DataOps governance, and a serviceable data foundation for Data Agents and BI.',
+    '01. Data Integration · 数据集成':'01. Data Integration',
+    '02. Lakehouse & Compute · 湖仓与计算':'02. Lakehouse & Compute',
+    '03. DataOps & Governance · 开发与治理':'03. DataOps & Governance',
+    '04. Data Serving & AI Ready · 数据服务与智能分析':'04. Data Serving & AI Ready',
+    'Cloud Data Platform · 云数据中台':'Cloud Data Platform',
+    '基于阿里云数据中台能力实践，覆盖计算、实时服务与开发治理。':'Based on Alibaba Cloud data middle-platform practice—covering compute, real-time serving, and development governance.',
+    'Warehouse & Serving':'Warehouse & Serving',
+    'Dev & Governance':'Dev & Governance',
+    'Stream & Storage':'Stream & Storage',
+    'Landing Zone':'Landing Zone',
+    'Machine Learning & Deep Learning':'Machine Learning & Deep Learning',
+    'Math':'Math',
+    '概率基础、信息论、随机过程与采样方法。':'Probability, information theory, stochastic processes, and sampling.',
+    '概率与采样':'Probability & sampling',
+    '信息论':'Information theory',
+    'Entropy · Conditional Entropy · Mutual Information · Cross-Entropy':'Entropy · Conditional Entropy · Mutual Information · Cross-Entropy',
+    'Monte Carlo Method':'Monte Carlo Method',
+    'Markov Chain':'Markov Chain',
+    'MCMC · Metropolis-Hastings':'MCMC · Metropolis-Hastings',
+    'Gibbs Sampling':'Gibbs Sampling',
+    'Full-Stack Engineering':'Full-Stack Engineering',
+    'Full-Stack Engineering & Product Delivery':'Full-Stack Engineering & Product Delivery',
+    '覆盖前端应用、后端服务、数据架构、安全治理与系统集成，具备从架构设计、技术选型、工程实现到独立产品交付的端到端能力，专注构建可扩展、可维护、可观测、可持续演进的企业级软件系统。':'Covers frontend applications, backend services, data architecture, security governance, and system integration—with end-to-end capability from architecture design and technology selection through engineering implementation to independent product delivery, focused on building scalable, maintainable, observable, and continuously evolving enterprise software systems.',
+    '01. Frontend Engineering · 前端工程':'01. Frontend Engineering',
+    '前端架构、应用开发与交互体验':'Frontend architecture, application development, and interaction experience',
+    '02. Backend & API Engineering · 后端与接口工程':'02. Backend & API Engineering',
+    '服务架构、API 设计与业务逻辑实现':'Service architecture, API design, and business logic implementation',
+    '03. Data Access & Persistence · 数据访问与持久化':'03. Data Access & Persistence',
+    '数据建模、存储抽象与持久化架构':'Data modeling, storage abstraction, and persistence architecture',
+    '04. Security & Engineering Governance · 安全与工程治理':'04. Security & Engineering Governance',
+    '身份认证、权限控制、接口规范与质量保障':'Authentication, authorization, API standards, and quality assurance',
+    'Engineering Practices · 工程方法与交付能力':'Engineering Practices',
+    '01. Architecture & Design · 架构设计':'01. Architecture & Design',
+    '02. Engineering & Integration · 工程实现与系统集成':'02. Engineering & Integration',
+    '03. Production & Delivery · 生产级交付':'03. Production & Delivery',
+    '面向独立产品交付的全栈工程：前端、Go / Python 服务、数据访问，以及认证、API 与工程化质量闭环。':'Full-stack engineering for independent product delivery: frontend, Go/Python services, data access, plus authentication, APIs, and an engineering quality loop.',
+    '02. Backend Services · 后端服务':'02. Backend Services',
+    '04. Auth, API & Quality · 认证、接口与质量':'04. Auth, API & Quality',
+    'Project Practice · 工程实践':'Project Practice',
+    '按产品形态归类，覆盖管理后台、服务骨架、图谱 ORM、认证服务与平台控制面。':'Grouped by product form—covering admin scaffolds, service toolkits, graph ORM, auth services, and platform control planes.',
+    'Admin Scaffold':'Admin Scaffold',
+    'Service Toolkit':'Service Toolkit',
+    'Graph ORM':'Graph ORM',
+    'Auth Service':'Auth Service',
+    'Platform Control Plane':'Platform Control Plane',
+    'Kubernetes Client':'Kubernetes Client',
+    'Platform Engineering & Cloud Native':'Platform Engineering & Cloud Native',
+    'CAPABILITIES':'CAPABILITIES',
+    '覆盖 Harness Engineering、数据平台、建模算法、全栈工程与云原生交付，具备从技术架构设计到生产级落地的端到端能力，注重系统的可扩展性、可审计性与可运维性。':'Covers Harness Engineering, data platforms, modeling algorithms, full-stack engineering, and cloud-native delivery—with end-to-end capability from technical architecture to production rollout, emphasizing scalability, auditability, and operability.',
+    '面向生产环境的智能体架构设计、运行时编排与知识增强能力。':'Production-oriented agent architecture, runtime orchestration, and knowledge augmentation.',
+    '架构与推理范式':'Architecture & reasoning patterns',
+    'LangGraph · Multi-Agent · ReAct · Plan-and-Solve':'LangGraph · Multi-Agent · ReAct · Plan-and-Solve',
+    '运行时与工具编排':'Runtime & tool orchestration',
+    'Agent Harness · MCP · Skills · Workflow Orchestration':'Agent Harness · MCP · Skills · Workflow Orchestration',
+    '检索与上下文工程':'Retrieval & context engineering',
+    'RAG · GraphRAG · Memory · Tool Use · Context Management':'RAG · GraphRAG · Memory · Tool Use · Context Management',
+    '数据接入、平台治理与面向分析场景的智能问数能力。':'Data ingestion, platform governance, and analytics-oriented intelligent Q&A.',
+    '数据计算与接入':'Data compute & ingestion',
+    'NumPy · Pandas · PySpark · Hive · Flink · CDC':'NumPy · Pandas · PySpark · Hive · Flink · CDC',
+    '平台与数据治理':'Platform & data governance',
+    '智能分析与问数':'Intelligent analytics & Q&A',
+    'Data Agent · Text-to-SQL · 自然语言数据分析':'Data Agent · Text-to-SQL · natural-language analytics',
+    '经典机器学习':'Classical machine learning',
+    '分类':'Classification',
+    '回归':'Regression',
+    '聚类':'Clustering',
+    '聚类 · 主题 · 关联':'Clustering · Topic · Association',
+    '序列 · 集成':'Sequence · Ensemble',
+    '降维':'Dimensionality reduction',
+    'PCA · SVD':'PCA · SVD',
+    'Naive Bayes · Logistic Regression · SVM · Decision Tree · KNN · MaxEnt':'Naive Bayes · Logistic Regression · SVM · Decision Tree · KNN · MaxEnt',
+    'Linear Regression · Ridge · Lasso · Tree Regression':'Linear Regression · Ridge · Lasso · Tree Regression',
+    'K-Means · Hierarchical Clustering · LDA · pLSA · EM · Apriori · FP-Growth':'K-Means · Hierarchical Clustering · LDA · pLSA · EM · Apriori · FP-Growth',
+    'HMM · MEMM · CRF · AdaBoost · GBDT · XGBoost · LightGBM':'HMM · MEMM · CRF · AdaBoost · GBDT · XGBoost · LightGBM',
+    '典型学习任务：回归（连续值预测）、分类（标签判别）、聚类（无监督分群）':'Typical tasks: regression (continuous prediction), classification (label discrimination), clustering (unsupervised grouping)',
+    '深度学习与 NLP':'Deep learning & NLP',
+    '深度学习 · NLP':'Deep learning · NLP',
+    '深度学习 · Vision & Gen':'Deep learning · Vision & Gen',
+    '深度学习 · Graph':'Deep learning · Graph',
+    'Analytics':'Analytics',
+    'PageRank · HITS':'PageRank · HITS',
+    'Embedding':'Embedding',
+    'DeepWalk · LINE · node2vec · SDNE · struc2vec · EGES':'DeepWalk · LINE · node2vec · SDNE · struc2vec · EGES',
+    'Message Passing':'Message passing',
+    'GCN · GAT · GraphSAGE':'GCN · GAT · GraphSAGE',
+    'Signed · Directed':'Signed · Directed',
+    'SGCN · SiGAT · SDGNN':'SGCN · SiGAT · SDGNN',
+    'Heterogeneous':'Heterogeneous',
+    'HAN · GTN · metapath2vec · GATNE · BiNE':'HAN · GTN · metapath2vec · GATNE · BiNE',
+    'Dynamic':'Dynamic',
+    'DySAT · EvolveGCN · TGAT · DGNN':'DySAT · EvolveGCN · TGAT · DGNN',
+    '深度学习 · RL':'Deep learning · RL',
+    'Foundations':'Foundations',
+    'MDP · MRP · POMDP · Bellman':'MDP · MRP · POMDP · Bellman',
+    'Bootstrapping':'Bootstrapping',
+    'MC · TD · DP · n-step TD · TD(λ)':'MC · TD · DP · n-step TD · TD(λ)',
+    'Tabular':'Tabular',
+    'Q-Learning · SARSA':'Q-Learning · SARSA',
+    'Deep Value':'Deep value',
+    'DQN · Double DQN · Prioritized ER':'DQN · Double DQN · Prioritized ER',
+    'Policy · Actor-Critic':'Policy · Actor-Critic',
+    'Policy Gradient · Actor-Critic · PPO · DDPG':'Policy Gradient · Actor-Critic · PPO · DDPG',
+    'Word Repr.':'Word representation',
+    'Autoencoder LM':'Autoencoder LM',
+    'Autoregressive LM':'Autoregressive LM',
+    'Sequence':'Sequence',
+    'Vision':'Vision',
+    'Backbone':'Backbone',
+    'LeNet · AlexNet · ResNet · ViT · Swin · MobileViT · CapsNet':'LeNet · AlexNet · ResNet · ViT · Swin · MobileViT · CapsNet',
+    'Detection':'Detection',
+    'Faster R-CNN · YOLO':'Faster R-CNN · YOLO',
+    'Classical CV':'Classical CV',
+    'Morphology · Binary Ops · Hough · Augmentation':'Morphology · Binary Ops · Hough · Augmentation',
+    'OpenCV':'OpenCV',
+    'OpenCV · cv2 Pipeline':'OpenCV · cv2 Pipeline',
+    'Generative':'Generative',
+    'One-Hot · GloVe · Word2Vec · FastText · TextCNN · ELMo':'One-Hot · GloVe · Word2Vec · FastText · TextCNN · ELMo',
+    'Transformer · Transformer-XL':'Transformer · Transformer-XL',
+    'BERT · ALBERT · RoBERTa · ERNIE · XLNet · BART · T5':'BERT · ALBERT · RoBERTa · ERNIE · XLNet · BART · T5',
+    'GPT-1 · GPT-2 · GPT-3 · InstructGPT':'GPT-1 · GPT-2 · GPT-3 · InstructGPT',
+    'RNN · LSTM · Attention':'RNN · LSTM · Attention',
+    'GAN · U-Net · VAE · Flow':'GAN · U-Net · VAE · Flow',
+    'Protein':'Protein',
+    'ESM · AlphaFold2':'ESM · AlphaFold2',
+    '覆盖经典建模、深度网络、训练框架与模型全生命周期工程。':'Classical modeling, deep networks, training frameworks, and full model lifecycle engineering.',
+    '训练与推理框架':'Training & inference frameworks',
+    'PyTorch · TensorFlow · Scikit-learn':'PyTorch · TensorFlow · Scikit-learn',
+    'MLOps 与模型工程':'MLOps & model engineering',
+    'Feature Engineering · Model Evaluation · Cross-Validation · Ensembling · Explainability · Deployment':'Feature Engineering · Model Evaluation · Cross-Validation · Ensembling · Explainability · Deployment',
+    '支撑独立产品交付的前后端开发、数据访问与工程化质量保障。':'Full-stack development, data access, and engineering quality for independent product delivery.',
+    '前端工程':'Frontend engineering',
+    'React · Vue · TypeScript · HTML · CSS':'React · Vue · TypeScript · HTML · CSS',
+    '后端与服务架构':'Backend & service architecture',
+    'Go · Python · Java · Microservices · Serverless':'Go · Python · Java · Microservices · Serverless',
+    '持久化与缓存':'Persistence & caching',
+    'SQL · PostgreSQL · MySQL · Redis · Kafka · RabbitMQ':'SQL · PostgreSQL · MySQL · Redis · Kafka · RabbitMQ',
+    '集成与交付质量':'Integration & delivery quality',
+    'API Integration · AuthN/AuthZ · Automated Testing · 全栈协同交付':'API Integration · AuthN/AuthZ · Automated Testing · full-stack collaborative delivery',
+    '企业级平台架构、云原生运维与多云环境落地经验。':'Enterprise platform architecture, cloud-native operations, and multi-cloud delivery.',
+    '平台与 API 治理':'Platform & API governance',
+    'Microservices · API Design & Governance · Enterprise Platform':'Microservices · API Design & Governance · Enterprise Platform',
+    'Kubernetes · Docker · CI/CD · Automated Release':'Kubernetes · Docker · CI/CD · Automated Release',
+    '多云基础设施':'Multi-cloud infrastructure',
+    'Microsoft Azure · Alibaba Cloud · Tencent Cloud':'Microsoft Azure · Alibaba Cloud · Tencent Cloud',
+    '经历与教育':'Experience and education',
+    '生物制药领域 · Manager Data Scientist':'Biopharmaceuticals · Manager Data Scientist',
+    'CMC 数据、算法与智能化能力':'CMC data, algorithms, and intelligent systems',
+    '专业能力：具备生物药 CMC 场景的算法研发、数据架构与 AI Agent 应用设计能力，能够将业务需求转化为可交付的技术方案\n技术架构：熟悉数据建模、批流处理、知识图谱、RAG、工作流编排与云原生交付，具备企业级平台架构经验\n工程交付：覆盖需求分析、方案设计、研发实施、测试发布与运维治理，能够推动算法、数据与 Agent 能力产品化落地':'Expertise: Algorithm R&D, data architecture, and AI Agent application design for biologics CMC, translating business needs into deliverable technical solutions\nArchitecture: Data modeling, batch and stream processing, knowledge graphs, RAG, workflow orchestration, cloud-native delivery, and enterprise platform architecture\nDelivery: End-to-end ownership across requirements, solution design, implementation, testing, release, and operations, turning algorithms, data, and Agent capabilities into production-ready products',
+    '科技企业 · 算法实习生':'Technology company · Algorithm intern',
+    '文档智能与信息抽取':'Document intelligence and information extraction',
+    '参与 OCR、文档解析与命名实体识别方案研究，积累非结构化信息处理及团队工程协作经验。':'Researched OCR, document parsing, and named entity recognition, building experience in unstructured information processing and engineering collaboration.',
+    '互联网企业 · 算法实习生':'Internet company · Algorithm intern',
+    '大规模实体关系识别':'Large-scale entity relationship identification',
+    '参与名称结构化、候选召回与语义匹配算法研发，形成大规模数据场景下的建模与评估经验。':'Developed name structuring, candidate retrieval, and semantic matching methods for modeling and evaluation at scale.',
+    '计算机相关专业 · 硕士':'Computer Science · M.Sc.',
+    '计算机科学与技术（NLP 方向）':'Computer Science (NLP focus)',
+    '研究方向：自然语言处理、命名实体识别、预训练语言模型\n获奖荣誉：第十七届中国研究生数学建模竞赛全国一等奖、居家科研二等奖、学业奖学金二等奖\n主修课程：算法与复杂性、自然语言处理技术、矩阵分析与应用、数理统计与随机过程、机器学习、深度学习':'Research: Natural Language Processing, Named Entity Recognition, Pre-trained Language Models\nHonors: National First Prize (17th China Graduate Mathematical Contest in Modeling), Second Prize (Home Research Competition), Second-Class Academic Scholarship\nCore courses: Algorithms & Complexity, Natural Language Processing, Matrix Analysis & Applications, Mathematical Statistics & Stochastic Processes, Machine Learning, Deep Learning',
+    '信息系统相关专业 · 学士':'Information Systems · B.Sc.',
+    '信息管理与信息系统':'Information Management and Information Systems',
+    '获奖荣誉：第三届吉林省互联网+大学生创新创业省铜奖、第三届图灵杯 ACM 程序设计比赛（团队赛）全国赛三等奖、专业一、二等奖学金多次\n主修课程：C++、Java、数据结构、数据库系统概论、计算机网络、计算机组成原理、操作系统、Linux 系统':'Honors: Bronze Award (3rd Jilin Province Internet+ Innovation & Entrepreneurship Competition), National Third Prize (3rd Turing Cup ACM Team Contest), multiple first- and second-class academic scholarships\nCore courses: C++, Java, Data Structures, Database Systems, Computer Networks, Computer Organization, Operating Systems, Linux',
+    '我会持续分享项目拆解、架构选择、踩坑记录与学习笔记——涵盖 Agent、数据平台、机器学习与 CMC 数字化等方向，希望帮助读者更快建立自己的判断框架。':'I share breakdowns, architecture choices, lessons learned, and notes on Agents, data platforms, ML, and CMC digitalization.',
+    '如果你对 Agent Harness、企业数据平台、CMC 数字化、机器学习工程或知识管理感兴趣，欢迎通过 GitHub 联系交流。':'Interested in Agent Harness, enterprise data platforms, CMC digitalization, ML engineering, or knowledge management? Reach out on GitHub.',
+    '⌂ 个人站点':'⌂ Personal site',
+    '算法、数据平台与 Agent Harness 的工程实践者。':'An engineer focused on algorithms, data platforms, and Agent Harness.',
+    '从 0 到 1 搭建数据底座与 DevOps 平台，在 CMC 场景交付可工具接地、结论可追溯的智能体系统；并持续记录架构选择与实践复盘。':'Building data foundations and DevOps from zero to one; delivering traceable, tool-grounded Agents in CMC—and documenting architecture choices along the way.',
+    'AI Agent、数据工程、机器学习与平台架构实践。':'AI agents, data engineering, machine learning, and platform architecture.',
+    'Agent、数据平台、DevOps、机器学习、深度学习与 CMC 生物制药实践。':'Agents, data platforms, DevOps, machine learning, deep learning, and CMC biopharmaceutical practice.',
+    '个人技术门户，记录 Agent、数据平台、DevOps、机器学习、深度学习与 CMC 生物制药实践。':'A personal tech hub for agents, data platforms, DevOps, machine learning, deep learning, and CMC biopharmaceutical practice.',
+    '学习笔记 · Boyang Wang':'Study notes · Boyang Wang',
+    'Markdown 结构化学习笔记，来自 personal-knowledge-wiki 的 wiki 目录。':'Structured Markdown study notes from the wiki folder in personal-knowledge-wiki.',
+    '学习笔记':'Study notes',
+    '展示 wiki 子模块中的 Markdown 笔记（提炼自 raw 资料）。经审核对外发布的副本仍见':'Markdown notes from the wiki submodule (distilled from raw materials). Reviewed public copies are in the',
+    '知识库 ↗':'Knowledge base ↗',
+    '笔记目录':'Notes directory',
+    '全部笔记':'All notes',
+    '渲染 Markdown 正文；含 draft 状态条目，便于持续迭代。':'Renders Markdown bodies, including draft entries for ongoing iteration.',
+    '暂无 wiki 笔记。在':'No wiki notes yet. Add Markdown under',
+    '添加 Markdown 并 push 后重新部署门户即可。':'then redeploy the portal.',
+    '与知识库的区别':'Notes vs knowledge base',
+    '读取':'reads',
+    '（迭代中）；':' (work in progress);',
+    '（审核后公开）。':' (reviewed public).',
+    '← 返回笔记':'← Back to notes',
+    'Wiki 笔记':'Wiki note',
+    '若该主题已有审核版，可在':'If a reviewed version exists, see the',
+    '查看 publish 副本（路径相同时）。':' entry in the knowledge base (when paths match).',
+    '篇 wiki 笔记':' wiki notes',
+    '已关联 wiki':'Wiki linked',
+    '切换到英文':'Switch to English',
+    '1. 为什么随机拆分可能不够':'1. Why random splits may fail',
+    '如果同一实验、批次或小罐—大罐配对的样本同时出现在训练集和验证集，模型可能间接记住相近样本，得到偏乐观的指标。':'If samples from the same experiment, batch, or small-to-large paired runs appear in both train and validation sets, the model may memorize similar examples and report overly optimistic metrics.',
+    '2. 按业务实体分组':'2. Group by business entities',
+    '先确定真正独立的分组单位，再执行 GroupKFold 或等价的分组策略。预处理、特征选择和调参都应限制在每个训练折内部，避免验证信息进入训练流程。':'Identify truly independent grouping units first, then use GroupKFold or an equivalent strategy. Preprocessing, feature selection, and tuning must stay inside each training fold so validation information never leaks into training.',
+    '3. OOF 与独立测试集的职责':'3. Roles of OOF and a holdout test set',
+    'OOF 预测可用于比较候选方案和观察整体误差；独立测试集应尽量锁定，直到模型和参数选择完成后再进行最终评估。指标之外，也要检查残差、分组表现和适用范围。':'OOF predictions help compare candidates and inspect overall error; lock a holdout test set until modeling and tuning are done, then run a final evaluation. Beyond metrics, review residuals, group-level performance, and applicability.',
+    '1. 分层评估':'1. Layered evaluation',
+    '最终答案质量只是一个维度。还应评估任务是否完成、工具选择是否正确、参数是否符合 schema、是否遵守权限边界，以及执行成本和响应延迟。':'Final answer quality is only one dimension. Also measure task completion, correct tool choice, schema-valid parameters, permission boundaries, cost, and latency.',
+    '2. 用可复现的评估集':'2. Use reproducible evaluation sets',
+    '建立覆盖常见、边界和失败场景的测试集，记录输入、期望行为和评分标准。模型、提示词、工具或工作流改动后，运行回归评估。':'Build test sets for common, edge, and failure cases with inputs, expected behavior, and rubrics. Run regression evaluation after changing models, prompts, tools, or workflows.',
+    '3. 评估轨迹与失败原因':'3. Evaluate trajectories and failure modes',
+    '保留关键步骤的结构化日志，区分检索失败、规划失败、工具失败和最终生成失败。失败分类能帮助团队优先修复系统短板，而不是只修改提示词。':'Keep structured logs for critical steps and separate retrieval, planning, tool, and generation failures. Failure taxonomy helps teams fix systemic gaps instead of only tweaking prompts.',
+    'Skill':'Skill',
+    'Agent Skill · Boyang Wang':'Agent Skills · Boyang Wang',
+    '收藏 Cursor Agent Skill，来源 personal-knowledge-wiki/raw/4-Skill。':'A collection of Cursor Agent Skills from personal-knowledge-wiki/raw/4-Skill.',
+    '可复用的 Agent 工作流与规范 · 每个目录一份':'Reusable Agent workflows and conventions · one',
+    '个 Skill':' skills',
+    '未找到目录':'Directory not found',
+    '目录':'Sections',
+    '总览':'Overview',
+    '遵循 Cursor Skill 格式：':'Follow the Cursor Skill format:',
+    '写在 YAML 头；正文为 Agent 执行说明。':' in YAML frontmatter; body text for Agent instructions.',
+    'Wiki 仓库 ↗':'Wiki repo ↗',
+    '暂无 Skill。在 wiki 仓库':'No skills yet. In the wiki repo, add',
+    '下添加文件，保存后重新构建站点即可出现在此。':' then rebuild the site to list them here.',
+    '文件约定':'File conventions',
+    '遵循 Cursor Skill 格式：frontmatter 含':'Follow the Cursor Skill format: frontmatter with',
+    '；正文为 Agent 执行说明。可选子目录':'; body text for Agent instructions. Optional subfolders like',
+    '等不会被当作独立 Skill。':' are not treated as separate skills.',
+    '← 返回 Skill':'← Back to skills',
+    '未找到 Skill 目录':'Skill directory not found',
+  });
+  const enToZh = Object.fromEntries(Object.entries(zhToEn).map(([zh,en]) => [en,zh]));
+  const dictKeysByLength = Object.keys(zhToEn).sort((a, b) => b.length - a.length);
+  const enPatterns = [
+    [/阅读约\s*(\d+)\s*分钟/g, '~$1 min read'],
+    [/阅读\s*(\d+)\s*分钟/g, '$1 min read'],
+    [/(\d+)\s*篇笔记/g, '$1 notes'],
+    [/(\d+)\s*个 Skill/g, '$1 skills'],
+  ];
+  const zhPatterns = [
+    [/~\s*(\d+)\s*min read/g, '阅读约 $1 分钟'],
+    [/(\d+)\s*min read/g, '阅读 $1 分钟'],
+    [/(\d+)\s*notes/g, '$1 篇笔记'],
+    [/(\d+)\s*skills/g, '$1 个 Skill'],
+  ];
+  const transformText = (core, lang, dict) => {
+    if (!core) return core;
+    let translated = core;
+    const keys = lang === 'en' ? dictKeysByLength : Object.keys(dict).sort((a, b) => b.length - a.length);
+    for (const key of keys) {
+      if (!translated.includes(key)) continue;
+      translated = translated.split(key).join(dict[key]);
+    }
+    const patterns = lang === 'en' ? enPatterns : zhPatterns;
+    for (const [pattern, replacement] of patterns) translated = translated.replace(pattern, replacement);
+    return translated;
+  };
+  const translate = (lang) => {
+    const dict = lang === 'en' ? zhToEn : enToZh;
+    const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    while (textWalker.nextNode()) textNodes.push(textWalker.currentNode);
+    textNodes.forEach((node) => {
+      const value = node.nodeValue ?? '';
+      const match = value.match(/^(\s*)([\s\S]*?)(\s*)$/);
+      if (!match || !match[2]) return;
+      const translated = transformText(match[2], lang, dict);
+      if (translated !== match[2]) node.nodeValue = `${match[1]}${translated}${match[3]}`;
+    });
+    document.querySelectorAll('[placeholder],[aria-label],[title]').forEach((el) => {
+      for (const attr of ['placeholder','aria-label','title']) {
+        const value = el.getAttribute(attr);
+        if (!value) continue;
+        const next = transformText(value, lang, dict);
+        if (next !== value) el.setAttribute(attr, next);
+      }
+    });
+    const metaDescription = document.querySelector('meta[name="description"]');
+    if (metaDescription) {
+      const content = metaDescription.getAttribute('content');
+      if (content) {
+        const next = transformText(content, lang, dict);
+        if (next !== content) metaDescription.setAttribute('content', next);
+      }
+    }
+    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+    localStorage.setItem('language', lang);
+    const titleMap = {'关于我 · Boyang Wang':'About · Boyang Wang','技术博客 · Boyang Wang':'Technical blog · Boyang Wang','学习笔记 · Boyang Wang':'Study notes · Boyang Wang','技术知识库 · Boyang Wang':'Knowledge base · Boyang Wang','Agent Skill · Boyang Wang':'Agent Skills · Boyang Wang','Boyang Wang · AI & Data Engineering':'Boyang Wang · AI & Data Engineering'};
+    const reverseTitleMap = Object.fromEntries(Object.entries(titleMap).map(([zh,en]) => [en,zh]));
+    const titleSuffix = ' · Boyang Wang';
+    if (document.title.endsWith(titleSuffix)) {
+      const titleCore = document.title.slice(0, -titleSuffix.length);
+      const nextCore = transformText(titleCore, lang, dict);
+      if (nextCore !== titleCore) document.title = `${nextCore}${titleSuffix}`;
+    }
+    if (lang === 'en' && titleMap[document.title]) document.title = titleMap[document.title];
+    if (lang !== 'en' && reverseTitleMap[document.title]) document.title = reverseTitleMap[document.title];
+    const languageButton = document.querySelector('#language-toggle');
+    if (languageButton) {
+      const english = lang === 'en';
+      languageButton.textContent = english ? 'ZH' : 'EN';
+      languageButton.setAttribute('aria-label', english ? 'Switch to Chinese' : '切换到英文');
+      languageButton.setAttribute('title', english ? 'Switch to Chinese' : '切换到英文');
+    }
+  };
+  if (localStorage.getItem('language') === 'en') translate('en');
+  window.addEventListener('language-change', (event) => translate(event.detail));
+</script> </body></html> <script type="module">const g=[...document.querySelectorAll("[data-page-zh][data-page-en]")],i=c=>{g.forEach(a=>{a.textContent=c==="en"?a.dataset.pageEn??"":a.dataset.pageZh??""})};i(document.documentElement.lang);window.addEventListener("language-change",c=>{i(c.detail)});const s=[...document.querySelectorAll(".post-toc-link")];if(s.length>0){const c=new Map(s.map(e=>[decodeURIComponent(e.hash.slice(1)),e])),a=window.expandTocBranchForLink,r=e=>{s.forEach(n=>{const t=decodeURIComponent(n.hash.slice(1))===e;n.classList.toggle("is-active",t),t?(n.setAttribute("aria-current","location"),a?.(n)):n.removeAttribute("aria-current")})},o=[...document.querySelectorAll(".prose h2[id], .prose h3[id], .prose h4[id], .prose h5[id]")].filter(e=>c.has(e.id));if(o.length>0){r(o[0].id);const e=()=>{const l=window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-2?o[o.length-1]:o.reduce((h,d)=>d.getBoundingClientRect().top<=112?d:h,o[0]);r(l.id)},n=new IntersectionObserver(e,{rootMargin:"-96px 0px -65% 0px",threshold:[0,1]});o.forEach(t=>n.observe(t)),window.addEventListener("scroll",e,{passive:!0}),s.forEach(t=>t.addEventListener("click",()=>r(decodeURIComponent(t.hash.slice(1)))))}}</script> 
