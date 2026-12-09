@@ -2,11 +2,38 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import WechatOfficialPromo from '../components/WechatOfficialPromo.astro';
 
-const highlights = [
-  { n: '01', title: 'Agent Engineering', desc: 'Architecture · Harness · Runtime · Orchestration' },
-  { n: '02', title: 'Data Platform', desc: 'Governance · Knowledge Engineering · AI for BI' },
-  { n: '03', title: 'ML / DL', desc: 'Modeling · Validation · Production Lifecycle' },
-  { n: '04', title: 'CMC Digitalization', desc: 'Domain Knowledge · Process Intelligence · Delivery' },
+const capabilityPillars = [
+  {
+    n: '01',
+    title: 'Agent Engineering',
+    summary: '设计可规划、可调用工具、可追踪并可评估的企业级智能体系统。',
+    topics: ['Agent Architecture', 'Harness & Runtime', 'MCP / Skills', 'RAG & Context', 'Evaluation'],
+  },
+  {
+    n: '02',
+    title: 'Data & Knowledge Systems',
+    summary: '构建连接数据治理、知识组织与智能分析的数据基础设施。',
+    topics: ['Data Modeling', 'Batch & Stream', 'Lakehouse', 'Knowledge Graph', 'Governance'],
+  },
+  {
+    n: '03',
+    title: 'Machine Learning',
+    summary: '覆盖经典建模、深度学习、自然语言处理与模型生命周期。',
+    topics: ['Classical ML', 'Deep Learning', 'NLP', 'Model Evaluation', 'MLOps'],
+  },
+  {
+    n: '04',
+    title: 'Platform Engineering',
+    summary: '以全栈、云原生与工程治理能力支撑可靠的软件产品交付。',
+    topics: ['Full-Stack', 'API Design', 'Cloud Native', 'DevOps', 'Security'],
+  },
+];
+
+const deliveryFlow = [
+  { n: '01', title: '问题定义', desc: '识别业务目标、约束与可验证的成功标准。' },
+  { n: '02', title: '架构设计', desc: '建立领域模型、系统边界与可演进的技术路径。' },
+  { n: '03', title: '工程实现', desc: '打通数据、算法、工具与产品交付链路。' },
+  { n: '04', title: '验证交付', desc: '以评估、可观测性和反馈闭环保证长期价值。' },
 ];
 
 const principles = [
@@ -336,31 +363,31 @@ const skillAreas = [
 const timeline = [
   {
     date: '2022 – 至今',
-    tag: '** 生物 · Manager Data Scientist',
+    tag: '生物制药领域 · Manager Data Scientist',
     title: 'CMC 数据、算法与智能化能力',
     desc: '专业能力：具备生物药 CMC 场景的算法研发、数据架构与 AI Agent 应用设计能力，能够将业务需求转化为可交付的技术方案\n技术架构：熟悉数据建模、批流处理、知识图谱、RAG、工作流编排与云原生交付，具备企业级平台架构经验\n工程交付：覆盖需求分析、方案设计、研发实施、测试发布与运维治理，能够推动算法、数据与 Agent 能力产品化落地',
   },
   {
     date: '2021.11 – 2022.01',
-    tag: '运去哪 · 算法实习生',
-    title: '单证 OCR 与文档理解',
-    desc: '单证 OCR / PDF 解析与规则抽取；调研 LayoutLMv2、BiLSTM+CRF 等 NER 方案；使用 Git / Docker 参与团队协作。',
+    tag: '科技企业 · 算法实习生',
+    title: '文档智能与信息抽取',
+    desc: '参与 OCR、文档解析与命名实体识别方案研究，积累非结构化信息处理及团队工程协作经验。',
   },
   {
     date: '2021.06 – 2021.09',
-    tag: '货拉拉 · 算法实习生',
-    title: '亿级 POI 父子关系识别',
-    desc: '面向约 1.5 亿级 POI 的父子关系任务：CRF++ 名称结构化 + 周边召回与语义匹配，准确率 97.97%、召回率 95.35%。',
+    tag: '互联网企业 · 算法实习生',
+    title: '大规模实体关系识别',
+    desc: '参与名称结构化、候选召回与语义匹配算法研发，形成大规模数据场景下的建模与评估经验。',
   },
   {
     date: '2019 – 2022',
-    tag: '*** 大学 · 硕士',
+    tag: '计算机相关专业 · 硕士',
     title: '计算机科学与技术（NLP 方向）',
     desc: '研究方向：自然语言处理、命名实体识别、预训练语言模型\n获奖荣誉：第十七届中国研究生数学建模竞赛全国一等奖、居家科研二等奖、学业奖学金二等奖\n主修课程：算法与复杂性、自然语言处理技术、矩阵分析与应用、数理统计与随机过程、机器学习、深度学习',
   },
   {
     date: '2015 – 2019',
-    tag: '*** 大学 · 学士',
+    tag: '信息系统相关专业 · 学士',
     title: '信息管理与信息系统',
     desc: '获奖荣誉：第三届吉林省互联网+大学生创新创业省铜奖、第三届图灵杯 ACM 程序设计比赛（团队赛）全国赛三等奖、专业一、二等奖学金多次\n主修课程：C++、Java、数据结构、数据库系统概论、计算机网络、计算机组成原理、操作系统、Linux 系统',
   },
@@ -417,16 +444,6 @@ const splitSkillItems = (items: string) =>
     </div>
   </section>
 
-  <section class="wrap focus-strip" aria-label="核心能力领域">
-    {highlights.map((item) => (
-      <article class="focus-item">
-        <span class="focus-index">{item.n}</span>
-        <strong>{item.title}</strong>
-        <small>{item.desc}</small>
-      </article>
-    ))}
-  </section>
-
   <section class="wrap section capabilities-section">
     <div class="capabilities-header">
       <div class="eyebrow">CAPABILITIES</div>
@@ -434,6 +451,20 @@ const splitSkillItems = (items: string) =>
       <p class="muted capabilities-intro">
         覆盖 Harness Engineering、数据平台、建模算法、全栈工程与云原生交付，具备从技术架构设计到生产级落地的端到端能力，注重系统的可扩展性、可审计性与可运维性。
       </p>
+    </div>
+    <div class="capability-grid">
+      {capabilityPillars.map((area) => (
+        <article class="capability-pillar">
+          <div class="capability-pillar-head">
+            <span>{area.n}</span>
+            <h3>{area.title}</h3>
+          </div>
+          <p>{area.summary}</p>
+          <ul aria-label={`${area.title} 核心主题`}>
+            {area.topics.map((topic) => <li>{topic}</li>)}
+          </ul>
+        </article>
+      ))}
     </div>
     <div class="capability-stack">
       {skillAreas.map((area, index) => (
@@ -448,7 +479,7 @@ const splitSkillItems = (items: string) =>
         >
           <header class="skill-area-head">
             <div class="skill-area-head-inner">
-              <span class="skill-area-badge" aria-hidden="true">{area.badge ?? area.n}</span>
+              <span class="skill-area-badge" aria-hidden="true">{area.n}</span>
               <div>
                 <h3 class="skill-area-title">{area.title}</h3>
                 <p
@@ -525,14 +556,12 @@ const splitSkillItems = (items: string) =>
         从业务问题出发，以算法与工程为核心，让技术从模型研发走向产品交付，形成可验证、可复用、可持续演进的闭环。
       </p>
     </div>
-    <div class="principles-flow" aria-label="从领域知识到产品交付的方法">
-      {principles.map((item, index) => (
+    <div class="principles-flow" aria-label="从问题定义到产品交付的方法">
+      {deliveryFlow.map((item) => (
         <article class="principle-step">
           <span class="principle-index">{item.n}</span>
           <h3>{item.title}</h3>
-          <p class="principle-lead">{item.lead}</p>
           <p class="muted">{item.desc}</p>
-          {index < principles.length - 1 && <span class="principle-connector" aria-hidden="true">→</span>}
         </article>
       ))}
     </div>
@@ -746,46 +775,6 @@ const splitSkillItems = (items: string) =>
     border-top-color: rgba(255, 255, 255, 0.1);
     color: #c5d0ea;
   }
-  .focus-strip {
-    --about-border: color-mix(in srgb, var(--line) 88%, transparent);
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    background: var(--surface);
-    border: 1px solid var(--about-border);
-    border-radius: var(--radius-lg);
-    padding: 8px;
-    box-shadow: var(--shadow-sm);
-  }
-  .focus-item {
-    min-width: 0;
-    padding: 18px 20px;
-    border-right: 1px solid var(--about-border);
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 4px 10px;
-    align-items: baseline;
-  }
-  .focus-item:last-child {
-    border: 0;
-  }
-  .focus-index {
-    color: var(--blue);
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-  }
-  .focus-item strong {
-    min-width: 0;
-    font-size: 15px;
-    letter-spacing: -0.03em;
-  }
-  .focus-item small {
-    grid-column: 2;
-    min-width: 0;
-    font-size: 9.5px;
-    line-height: 1.5;
-    color: var(--muted);
-  }
   .section-note {
     font-size: 12px;
   }
@@ -859,6 +848,7 @@ const splitSkillItems = (items: string) =>
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
     align-items: stretch;
+    margin-top: 28px;
   }
   .capability-card {
     min-width: 0;
@@ -1345,15 +1335,6 @@ const splitSkillItems = (items: string) =>
     .about-portrait {
       min-height: 340px;
     }
-    .focus-strip {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .focus-item:nth-child(2) {
-      border-right: 0;
-    }
-    .focus-item:nth-child(-n + 2) {
-      border-bottom: 1px solid var(--about-border);
-    }
   }
   @media (max-width: 1100px) {
     .capabilities-intro {
@@ -1366,24 +1347,16 @@ const splitSkillItems = (items: string) =>
       padding-top: 32px;
     }
     .about-intro h1 {
-      font-size: clamp(40px, 13vw, 58px);
+      font-size: clamp(32px, 9vw, 40px);
     }
     .about-portrait {
       min-height: 300px;
       grid-row: 1;
       padding: 28px 20px;
     }
-    .focus-strip,
     .capability-stack,
     .principles-flow {
       grid-template-columns: 1fr;
-    }
-    .focus-item {
-      border-right: 0;
-      border-bottom: 1px solid var(--about-border);
-    }
-    .focus-item:nth-child(3) {
-      border-bottom: 1px solid var(--about-border);
     }
     .section-head {
       align-items: flex-start;
@@ -1415,6 +1388,528 @@ const splitSkillItems = (items: string) =>
     .about-cta-links i {
       grid-column: 2;
       grid-row: 1 / span 2;
+    }
+  }
+
+  /* Professional editorial redesign */
+  :global(body:has(.about-hero)) {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, #f3efe6 46%, var(--bg)) 0, var(--bg) 34rem);
+  }
+  .about-hero {
+    grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.72fr);
+    align-items: center;
+    gap: clamp(32px, 4vw, 56px);
+    padding: 28px 0 24px;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+  }
+  .about-intro h1 {
+    max-width: 680px;
+    margin: 12px 0 16px;
+    font-size: clamp(34px, 3.4vw, 46px);
+    font-weight: 650;
+    line-height: 1.18;
+    letter-spacing: -0.035em;
+  }
+  .about-intro h1 span {
+    color: inherit;
+    font-weight: 650;
+  }
+  .about-lead {
+    max-width: 640px;
+    margin-bottom: 16px;
+    color: color-mix(in srgb, var(--text) 78%, var(--muted));
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.7;
+    letter-spacing: 0;
+  }
+  .about-intro .muted {
+    max-width: 640px;
+    font-size: 13px;
+    line-height: 1.8;
+  }
+  .about-portrait {
+    min-height: 320px;
+    box-shadow: none;
+  }
+  .portrait-title {
+    font-size: 18px;
+    font-weight: 650;
+  }
+  .portrait-badge,
+  .portrait-motto {
+    font-weight: 600;
+  }
+  .about-intro .tag-row {
+    margin: 28px 0;
+  }
+  .about-intro .tag {
+    padding: 5px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .about-intro .tag + .tag::before {
+    content: "·";
+    margin-right: 7px;
+    color: var(--muted);
+  }
+  .hero-actions {
+    margin-top: 30px;
+  }
+  .expertise-panel {
+    align-self: stretch;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 24px 0 0;
+    border-top: 2px solid color-mix(in srgb, var(--blue) 72%, var(--text));
+    border-bottom: 1px solid var(--line);
+  }
+  .expertise-panel-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+  }
+  .expertise-panel ol {
+    margin: 34px 0;
+    padding: 0;
+    list-style: none;
+  }
+  .expertise-panel li {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 14px;
+    padding: 19px 0;
+    border-top: 1px solid var(--line);
+  }
+  .expertise-panel li > span {
+    padding-top: 3px;
+    color: var(--blue);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+  .expertise-panel li div {
+    display: grid;
+    gap: 5px;
+  }
+  .expertise-panel strong {
+    font-size: 14px;
+    letter-spacing: -0.02em;
+  }
+  .expertise-panel li small {
+    color: var(--muted);
+    font-size: 10px;
+  }
+  .expertise-signature {
+    margin: 0;
+    padding: 18px 0;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
+  .section {
+    margin-top: 40px;
+    padding-top: 0;
+  }
+  .capabilities-section {
+    margin-top: 24px;
+    padding-top: 0;
+  }
+  .capabilities-header {
+    display: block;
+    max-width: 760px;
+    margin-bottom: 14px;
+  }
+  .capabilities-header h2 {
+    margin: 6px 0 8px;
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+  }
+  .capabilities-intro {
+    max-width: 760px;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  .capability-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--line);
+  }
+  .capability-pillar {
+    min-width: 0;
+    padding: 20px 28px;
+    border-bottom: 1px solid var(--line);
+  }
+  .capability-pillar:nth-child(odd) {
+    padding-left: 0;
+    border-right: 1px solid var(--line);
+  }
+  .capability-pillar:nth-child(even) {
+    padding-right: 0;
+  }
+  .capability-pillar-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .capability-pillar-head span {
+    color: var(--blue);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+  }
+  .capability-pillar h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  .capability-pillar > p {
+    margin: 8px 0 12px 26px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  .capability-pillar ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 0 0 0 26px;
+    padding: 0;
+    list-style: none;
+  }
+  .capability-pillar li {
+    position: relative;
+    color: var(--text);
+    font-size: 10px;
+    font-weight: 650;
+  }
+  .capability-pillar li:not(:last-child)::after {
+    content: "/";
+    position: absolute;
+    right: -12px;
+    color: color-mix(in srgb, var(--muted) 55%, transparent);
+  }
+  .capability-detail {
+    margin-top: 28px;
+  }
+  .capability-detail-head {
+    display: grid;
+    grid-template-columns: minmax(160px, 0.3fr) minmax(0, 1fr);
+    gap: clamp(28px, 6vw, 80px);
+    align-items: start;
+    padding-bottom: 30px;
+    border-bottom: 2px solid color-mix(in srgb, var(--text) 82%, var(--line));
+  }
+  .capability-detail-head > span {
+    padding-top: 6px;
+    color: var(--blue);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+  }
+  .capability-detail-head h3 {
+    margin: 0 0 8px;
+    font-size: clamp(22px, 2.5vw, 32px);
+    letter-spacing: -0.04em;
+  }
+  .capability-detail-head p {
+    max-width: 700px;
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.75;
+  }
+  .capability-domain {
+    display: grid;
+    grid-template-columns: minmax(230px, 0.34fr) minmax(0, 1fr);
+    gap: clamp(32px, 6vw, 84px);
+    padding: clamp(38px, 5vw, 62px) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .capability-domain > header {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 12px;
+    align-content: start;
+  }
+  .capability-domain > header > span {
+    padding-top: 4px;
+    color: var(--blue);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+  .capability-domain h4 {
+    margin: 0 0 10px;
+    font-size: clamp(16px, 1.65vw, 21px);
+    line-height: 1.3;
+    letter-spacing: -0.03em;
+  }
+  .capability-domain > header p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 10.5px;
+    line-height: 1.65;
+  }
+  .capability-domain-groups {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 30px clamp(28px, 4vw, 56px);
+  }
+  .capability-domain-group {
+    min-width: 0;
+  }
+  .capability-domain-group h5 {
+    margin: 0 0 10px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--line);
+    color: var(--text);
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.45;
+    letter-spacing: 0.015em;
+  }
+  .capability-domain-note,
+  .capability-domain-items {
+    margin: 0;
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.75;
+  }
+  .capability-domain-note {
+    margin-bottom: 12px;
+    font-style: italic;
+  }
+  .capability-domain-group dl {
+    display: grid;
+    gap: 9px;
+    margin: 0;
+  }
+  .capability-domain-group dl > div {
+    display: grid;
+    grid-template-columns: minmax(88px, 0.34fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .capability-domain-group dt {
+    color: var(--text);
+    font-size: 9px;
+    font-weight: 750;
+    line-height: 1.55;
+  }
+  .capability-domain-group dd {
+    margin: 0;
+    color: var(--muted);
+    font-size: 9.5px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  .section-head {
+    margin-bottom: 0;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .section-head h2 {
+    margin: 6px 0 0;
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+  }
+  .principles-flow {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .principle-step {
+    min-height: 0;
+    padding: 20px 22px;
+    border: 0;
+    border-right: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+  }
+  .principle-step:first-child {
+    padding-left: 0;
+  }
+  .principle-step:last-child {
+    padding-right: 0;
+    border-right: 0;
+  }
+  .principle-index {
+    margin-bottom: 10px;
+    font-size: 10px;
+  }
+  .principle-step h3 {
+    margin: 0 0 6px;
+    font-size: 15px;
+    font-weight: 650;
+  }
+  .principle-step p.muted {
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  .experience-list {
+    position: relative;
+    border-top: 0;
+  }
+  .experience-list::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 7px;
+    width: 1px;
+    background: var(--line);
+  }
+  .experience-item {
+    position: relative;
+    grid-template-columns: minmax(170px, 0.28fr) minmax(0, 1fr);
+    gap: clamp(20px, 3vw, 48px);
+    padding: 20px 0 20px 32px;
+  }
+  .experience-item::before {
+    content: "";
+    position: absolute;
+    top: 25px;
+    left: 3px;
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--bg);
+    border-radius: 50%;
+    background: var(--blue);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--blue) 55%, var(--line));
+  }
+  .experience-meta time {
+    font-size: 11px;
+  }
+  .experience-content h3 {
+    margin: 0 0 6px;
+    font-size: 15.5px;
+    font-weight: 650;
+  }
+  .experience-content p {
+    max-width: 900px;
+    font-size: 12px;
+    line-height: 1.75;
+  }
+  .about-cta {
+    margin-top: 44px;
+    padding: 28px 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .about-cta h2 {
+    margin: 8px 0 10px;
+    font-size: clamp(22px, 2.2vw, 28px);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+  }
+  .about-cta-links a {
+    padding-right: 0;
+    padding-left: 0;
+  }
+  .about-cta-links a:hover {
+    padding-left: 6px;
+  }
+  .about-cta-links a:focus-visible,
+  .hero-actions a:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 4px;
+  }
+  :global(.dark body:has(.about-hero)) {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, #172033 55%, var(--bg)) 0, var(--bg) 34rem);
+  }
+  @media (max-width: 960px) {
+    .about-hero {
+      grid-template-columns: 1fr;
+    }
+    .expertise-panel {
+      min-height: 0;
+    }
+    .capabilities-header,
+    .capabilities-intro {
+      max-width: none;
+    }
+    .capability-domain {
+      grid-template-columns: 1fr;
+      gap: 30px;
+    }
+  }
+  @media (max-width: 760px) {
+    .about-hero {
+      padding-top: 52px;
+    }
+    .expertise-panel {
+      grid-row: auto;
+      padding: 20px 0 0;
+    }
+    .capability-grid,
+    .principles-flow {
+      grid-template-columns: 1fr;
+    }
+    .capability-pillar,
+    .capability-pillar:nth-child(odd),
+    .capability-pillar:nth-child(even) {
+      padding: 28px 0;
+      border-right: 0;
+    }
+    .capability-pillar > p {
+      min-height: 0;
+    }
+    .capability-detail-head {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    .capability-domain-groups {
+      grid-template-columns: 1fr;
+    }
+    .capability-domain-group dl > div {
+      grid-template-columns: 1fr;
+      gap: 3px;
+    }
+    .principle-step,
+    .principle-step:first-child,
+    .principle-step:last-child {
+      min-height: 0;
+      padding: 26px 0;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .principle-index {
+      margin-bottom: 16px;
+    }
+    .experience-item {
+      grid-template-columns: 1fr;
+      gap: 14px;
+      padding: 28px 0 28px 34px;
+    }
+    .experience-item::before {
+      top: 33px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .about-hero *,
+    .about-cta-links a {
+      scroll-behavior: auto;
+      transition: none;
     }
   }
 </style>
