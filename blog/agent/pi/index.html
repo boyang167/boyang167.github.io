@@ -1,0 +1,1206 @@
+<!DOCTYPE html><html lang="zh-CN"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="从一次只读代码审查出发，沿 Pi 源码追踪模型请求、工具执行、事件流与会话恢复，再用一次提交超时解释 Agent Runtime 和工作流引擎的职责边界。"><meta id="theme-color" name="theme-color" content="#f5f7fb"><script>
+      {
+        const LIGHT_THEME_COLOR = '#f5f7fb';
+        const DARK_THEME_COLOR = '#0d1422';
+        const syncThemeColor = (theme) => {
+          const themeColor = document.querySelector('#theme-color');
+          themeColor?.setAttribute('content', theme === 'dark' ? DARK_THEME_COLOR : LIGHT_THEME_COLOR);
+        };
+        const initialTheme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
+        document.documentElement.classList.toggle('dark', initialTheme === 'dark');
+        syncThemeColor(initialTheme);
+        window.addEventListener('theme-change', (event) => syncThemeColor(event.detail));
+      }
+    </script><title>深入理解 Pi：一个 Coding Agent 是如何运行的？ · Boyang Wang</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/_astro/about.t04Za6ld.css">
+<link rel="stylesheet" href="/_astro/_slug_.BBHBVTRi.css">
+<link rel="stylesheet" href="/_astro/_slug_.B3BXc7_W.css"></head> <body> <header class="site-header wrap" data-astro-cid-3ef6ksr2> <a class="brand" href="/" aria-label="返回首页" data-astro-cid-3ef6ksr2><span class="brand-mark" data-astro-cid-3ef6ksr2>B</span><span data-astro-cid-3ef6ksr2>Boyang Wang<span class="brand-sub" data-astro-cid-3ef6ksr2>PERSONAL TECH HUB</span></span></a> <nav id="primary-navigation" aria-label="主导航" data-astro-cid-3ef6ksr2> <a class="nav-link" href="/" data-astro-cid-3ef6ksr2>首页</a><a class="nav-link" href="/about/" data-astro-cid-3ef6ksr2>关于我</a><a class="nav-link active" href="/blog/" aria-current="page" data-astro-cid-3ef6ksr2>技术博客</a><a class="nav-link" href="/notes/" data-astro-cid-3ef6ksr2>笔记</a><a class="nav-link" href="/knowledge/" data-astro-cid-3ef6ksr2>知识库</a><a class="nav-link" href="/skills/" data-astro-cid-3ef6ksr2>Skill</a> </nav> <div class="header-actions" data-astro-cid-3ef6ksr2> <button class="language-button" id="language-toggle" aria-label="切换语言" title="切换语言" data-astro-cid-3ef6ksr2>EN</button> <button class="icon-button" id="theme-toggle" type="button" aria-label="切换深色模式" title="切换深色模式" aria-pressed="false" data-astro-cid-3ef6ksr2>◐</button> <a class="icon-button github-link" href="https://github.com/boyang167" target="_blank" rel="noopener noreferrer" aria-label="GitHub：boyang167" title="GitHub · boyang167" data-astro-cid-3ef6ksr2> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-astro-cid-3ef6ksr2> <path fill="currentColor" d="M12 0C5.37 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.565 22.092 24 17.592 24 12c0-6.627-5.373-12-12-12z" data-astro-cid-3ef6ksr2></path> </svg> </a> <div class="header-cta" aria-label="联系与社交" data-astro-cid-3ef6ksr2> <a class="contact-pill" href="/about/#contact" data-astro-cid-3ef6ksr2>联系我 <span aria-hidden="true" data-astro-cid-3ef6ksr2>↗</span></a> </div> <button class="menu-toggle" id="menu-toggle" aria-label="打开导航" aria-controls="primary-navigation" aria-expanded="false" data-astro-cid-3ef6ksr2>☰</button> </div> </header> <script type="module">const t=document.querySelector("#language-toggle"),a=document.querySelector("#theme-toggle"),s=document.querySelector("#menu-toggle"),i=(e=document.documentElement.lang)=>{const n=document.documentElement.classList.contains("dark"),l=e==="en"?n?"Switch to light mode":"Switch to dark mode":n?"切换浅色模式":"切换深色模式";a?.setAttribute("aria-pressed",String(n)),a?.setAttribute("aria-label",l),a?.setAttribute("title",l)};a?.addEventListener("click",()=>{const e=document.documentElement.classList.toggle("dark");localStorage.setItem("theme",e?"dark":"light"),i(),window.dispatchEvent(new CustomEvent("theme-change",{detail:e?"dark":"light"}))});i();const d=()=>{const e=document.documentElement.lang==="en";t&&(t.textContent=e?"ZH":"EN"),t&&t.setAttribute("aria-label",e?"Switch to Chinese":"切换到英文"),t&&t.setAttribute("title",e?"Switch to Chinese":"切换到英文")};t?.addEventListener("click",()=>{const e=document.documentElement.lang==="en"?"zh":"en";window.dispatchEvent(new CustomEvent("language-change",{detail:e})),d(),c(o?.classList.contains("menu-open")??!1)});window.addEventListener("language-change",e=>i(e.detail));d();const o=document.querySelector(".site-header"),c=e=>{o?.classList.toggle("menu-open",e),s?.setAttribute("aria-expanded",String(e));const n=document.documentElement.lang==="en";s?.setAttribute("aria-label",n?e?"Close navigation":"Open navigation":e?"关闭导航":"打开导航")},u=()=>c(!1);c(!1);s?.addEventListener("click",()=>{c(!o?.classList.contains("menu-open"))});o?.querySelectorAll("nav a").forEach(e=>e.addEventListener("click",u));document.addEventListener("keydown",e=>{e.key==="Escape"&&u()});</script>  <main> <article class="wrap post-page" data-astro-cid-7jjqptxk> <header class="post-top" data-astro-cid-7jjqptxk> <a class="text-link post-back" href="/blog/" data-astro-cid-7jjqptxk>← 返回技术博客</a> <div class="post-banner" data-astro-cid-7jjqptxk> <span class="post-banner-icon" aria-hidden="true" data-astro-cid-7jjqptxk>◎</span> </div> <div class="post-head" data-astro-cid-7jjqptxk> <div class="eyebrow" data-astro-cid-7jjqptxk>AI Agent</div> <h1 data-astro-cid-7jjqptxk>深入理解 Pi：一个 Coding Agent 是如何运行的？</h1> <p class="post-lead" data-astro-cid-7jjqptxk>从一次只读代码审查出发，沿 Pi 源码追踪模型请求、工具执行、事件流与会话恢复，再用一次提交超时解释 Agent Runtime 和工作流引擎的职责边界。</p> <p class="post-meta muted" data-astro-cid-7jjqptxk> <span data-astro-cid-7jjqptxk>Boyang Wang</span> <span class="post-meta-sep" data-astro-cid-7jjqptxk>·</span> <span data-astro-cid-7jjqptxk>2026-12-21</span> <span class="post-meta-sep" data-astro-cid-7jjqptxk>·</span> <span data-astro-cid-7jjqptxk>阅读 90 分钟</span> </p> </div> </header> <div class="post-layout" data-astro-cid-7jjqptxk> <aside class="post-toc article-toc-panel" aria-label="本文目录"> <div class="toc-panel-head"> <p class="post-toc-title">本文目录</p> <button type="button" class="toc-panel-hide" aria-expanded="true" aria-controls="article-toc-nav" data-i18n-label-zh="隐藏目录" data-i18n-label-en="Hide table of contents"> <span class="toc-panel-hide-icon" aria-hidden="true"></span> </button> </div> <nav id="article-toc-nav" class="post-toc-nav"> <div class="toc-branch toc-branch--parent"><script type="module">const n=t=>{document.querySelectorAll(".toc-branch-toggle").forEach(e=>{const c=e.getAttribute("aria-expanded")==="true",a=c?e.dataset.i18nAriaZh:e.dataset.i18nExpandZh,o=c?e.dataset.i18nAriaEn:e.dataset.i18nExpandEn;e.setAttribute("aria-label",t==="en"?o??"":a??"")})},r=()=>{document.querySelectorAll(".toc-branch-toggle").forEach(t=>{t.dataset.tocCollapseBound!=="1"&&(t.dataset.tocCollapseBound="1",t.addEventListener("click",()=>{const c=t.closest(".toc-branch")?.querySelector(":scope > .toc-branch-children"),a=t.getAttribute("aria-expanded")==="true";t.setAttribute("aria-expanded",String(!a)),c?.classList.toggle("is-collapsed",a),n(document.documentElement.lang)}))}),n(document.documentElement.lang)};r();window.addEventListener("language-change",t=>{n(t.detail)});window.expandTocBranchForLink=t=>{let e=t.closest(".toc-branch");for(;e;){const c=e.querySelector(":scope > .toc-branch-children"),a=e.querySelector(":scope > .toc-branch-head .toc-branch-toggle");c?.classList.remove("is-collapsed"),a?.setAttribute("aria-expanded","true"),e=e.parentElement?.closest(".toc-branch")??null}n(document.documentElement.lang)};</script><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#一为什么读-Pi把下一步做什么拆成两个问题" class="post-toc-link depth-2">一、为什么读 Pi：把“下一步做什么”拆成两个问题</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#一个可以反复使用的判断标准" class="post-toc-link depth-3 toc-branch-leaf">一个可以反复使用的判断标准</a></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#二整体架构一次请求穿过哪些边界" class="post-toc-link depth-2">二、整体架构：一次请求穿过哪些边界</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#模型层统一的是交互方式" class="post-toc-link depth-3 toc-branch-leaf">模型层：统一的是交互方式</a></div><div class="toc-branch"><a href="#运行时层让一次响应有后续" class="post-toc-link depth-3 toc-branch-leaf">运行时层：让一次响应有后续</a></div><div class="toc-branch"><a href="#应用层让一次运行属于某个项目" class="post-toc-link depth-3 toc-branch-leaf">应用层：让一次运行属于某个项目</a></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#三Agent-Loop读完文件以后谁决定再问一次模型" class="post-toc-link depth-2">三、Agent Loop：读完文件以后，谁决定再问一次模型？</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#一次提问两轮模型响应和一条执行轨迹" class="post-toc-link depth-3 toc-branch-leaf">一次提问、两轮模型响应和一条执行轨迹</a></div><div class="toc-branch"><a href="#消息有三种观察口径" class="post-toc-link depth-3 toc-branch-leaf">消息有三种观察口径</a></div><div class="toc-branch"><a href="#两层循环分别在等什么" class="post-toc-link depth-3 toc-branch-leaf">两层循环分别在等什么</a></div><div class="toc-branch"><a href="#为什么单看-stopReason-会误判" class="post-toc-link depth-3 toc-branch-leaf">为什么单看 stopReason 会误判</a></div><div class="toc-branch"><a href="#两条消息同时排队时模型先看到哪条" class="post-toc-link depth-3 toc-branch-leaf">两条消息同时排队时，模型先看到哪条</a></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#四工具执行从一条读取请求到一份可用的证据" class="post-toc-link depth-2">四、工具执行：从一条读取请求到一份可用的证据</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#开始事件为什么不能证明文件已经被打开" class="post-toc-link depth-3 toc-branch-leaf">开始事件为什么不能证明文件已经被打开</a></div><div class="toc-branch"><a href="#并行指的是哪一段并行" class="post-toc-link depth-3 toc-branch-leaf">并行指的是哪一段并行</a></div><div class="toc-branch"><a href="#先完成的结果为什么后写入历史" class="post-toc-link depth-3 toc-branch-leaf">先完成的结果，为什么后写入历史</a></div><div class="toc-branch"><a href="#有进度执行完毕和结果可用是三件事" class="post-toc-link depth-3 toc-branch-leaf">有进度、执行完毕和结果可用是三件事</a></div><div class="toc-branch"><a href="#取消以后尚未执行的调用也需要交代" class="post-toc-link depth-3 toc-branch-leaf">取消以后，尚未执行的调用也需要交代</a></div><div class="toc-branch"><a href="#从批次结果回到最初的问题" class="post-toc-link depth-3 toc-branch-leaf">从批次结果回到最初的问题</a></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#五事件流屏幕上出现了-read文件就已经读到了吗" class="post-toc-link depth-2">五、事件流：屏幕上出现了 read，文件就已经读到了吗？</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#模型输出的是内容块一次更新不等于一个词元" class="post-toc-link depth-3 toc-branch-leaf">模型输出的是内容块，一次更新不等于一个词元</a></div><div class="toc-branch"><a href="#从模型事件到-Agent-事件消息的边界变了" class="post-toc-link depth-3 toc-branch-leaf">从模型事件到 Agent 事件，消息的边界变了</a></div><div class="toc-branch"><a href="#一个调用编号串起预览执行和结果" class="post-toc-link depth-3 toc-branch-leaf">一个调用编号，串起预览、执行和结果</a></div><div class="toc-branch"><a href="#订阅者在哪里等待决定了哪一步会变慢" class="post-toc-link depth-3 toc-branch-leaf">订阅者在哪里等待，决定了哪一步会变慢</a></div><div class="toc-branch"><a href="#为什么消息已经显示会话文件里却找不到" class="post-toc-link depth-3 toc-branch-leaf">为什么消息已经显示，会话文件里却找不到</a></div><div class="toc-branch"><a href="#诊断案例重开会话后如何复核那句是" class="post-toc-link depth-3 toc-branch-leaf">诊断案例：重开会话后，如何复核那句“是”</a></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#六会话与状态退出-Pi-以后哪一部分还能恢复" class="post-toc-link depth-2">六、会话与状态：退出 Pi 以后，哪一部分还能恢复？</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#一次读取四种不同的记录" class="post-toc-link depth-3 toc-branch-leaf">一次读取，四种不同的记录</a></div><div class="toc-branch"><a href="#看懂一行-JSONL先认清两组标识" class="post-toc-link depth-3 toc-branch-leaf">看懂一行 JSONL，先认清两组标识</a></div><div class="toc-branch"><a href="#消息结束首次落盘和意外退出" class="post-toc-link depth-3 toc-branch-leaf">消息结束、首次落盘和意外退出</a></div><div class="toc-branch"><a href="#文件按时间追加问题沿父节点展开" class="post-toc-link depth-3 toc-branch-leaf">文件按时间追加，问题沿父节点展开</a></div><div class="toc-branch"><a href="#带走旧分支的发现还是另开一份会话" class="post-toc-link depth-3 toc-branch-leaf">带走旧分支的发现，还是另开一份会话</a></div><div class="toc-branch"><a href="#重开会话时哪些东西会重新计算" class="post-toc-link depth-3 toc-branch-leaf">重开会话时，哪些东西会重新计算</a></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#七上下文工程从一棵会话树算出下一次模型请求" class="post-toc-link depth-2">七、上下文工程：从一棵会话树算出下一次模型请求</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#从历史条目选出有效消息" class="post-toc-link depth-3 toc-branch-leaf">从历史条目选出有效消息</a></div><div class="toc-branch"><a href="#确定本次输入和可用工具" class="post-toc-link depth-3 toc-branch-leaf">确定本次输入和可用工具</a></div><div class="toc-branch"><a href="#系统提示为什么也会出现在历史里" class="post-toc-link depth-3 toc-branch-leaf">系统提示为什么也会出现在历史里</a></div><div class="toc-branch"><a href="#在每次推理前组装请求" class="post-toc-link depth-3 toc-branch-leaf">在每次推理前组装请求</a></div><div class="toc-branch"><a href="#什么时候需要压缩先算触发线" class="post-toc-link depth-3 toc-branch-leaf">什么时候需要压缩：先算触发线</a></div><div class="toc-branch"><a href="#同样是压缩为什么有时会重试" class="post-toc-link depth-3 toc-branch-leaf">同样是压缩，为什么有时会重试</a></div><div class="toc-branch"><a href="#从尾部倒算为什么不能随便切在工具结果上" class="post-toc-link depth-3 toc-branch-leaf">从尾部倒算，为什么不能随便切在工具结果上</a></div><div class="toc-branch"><a href="#摘要写在末尾恢复时却排在前面" class="post-toc-link depth-3 toc-branch-leaf">摘要写在末尾，恢复时却排在前面</a></div><div class="toc-branch"><a href="#如何检查摘要有没有改写事实" class="post-toc-link depth-3 toc-branch-leaf">如何检查摘要有没有改写事实</a></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#八Agent-Harness怎样把只读分析落实到工具和环境" class="post-toc-link depth-2">八、Agent Harness：怎样把“只读分析”落实到工具和环境</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#项目规则从哪里来先看启动目录" class="post-toc-link depth-3 toc-branch-leaf">项目规则从哪里来，先看启动目录</a></div><div class="toc-branch"><a href="#Skill-把一次审查经验写成可复用的取证步骤" class="post-toc-link depth-3 toc-branch-leaf">Skill 把一次审查经验写成可复用的取证步骤</a></div><div class="toc-branch"><a href="#Extension-能在执行前拒绝调用" class="post-toc-link depth-3 toc-branch-leaf">Extension 能在执行前拒绝调用</a></div><div class="toc-branch"><a href="#MCP-接入外部证据先确认是否有必要连接" class="post-toc-link depth-3 toc-branch-leaf">MCP 接入外部证据，先确认是否有必要连接</a></div><div class="toc-branch"><a href="#执行环境决定了-read-真正能读到什么" class="post-toc-link depth-3 toc-branch-leaf">执行环境决定了 read 真正能读到什么</a></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#九端到端走读用一次只读审查验证整条链路" class="post-toc-link depth-2">九、端到端走读：用一次只读审查验证整条链路</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#第一站到底提交了什么" class="post-toc-link depth-3 toc-branch-leaf">第一站：到底提交了什么</a></div><div class="toc-branch"><a href="#第二站从两份请求中找出决定答案的差量" class="post-toc-link depth-3 toc-branch-leaf">第二站：从两份请求中找出决定答案的差量</a></div><div class="toc-branch"><a href="#第三站交付一份能被反驳的答案" class="post-toc-link depth-3 toc-branch-leaf">第三站：交付一份能被反驳的答案</a></div><div class="toc-branch"><a href="#第四站拿掉一条证据看系统怎样失败" class="post-toc-link depth-3 toc-branch-leaf">第四站：拿掉一条证据，看系统怎样失败</a></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#十从-Pi-到企业级运行时训练平台已经接单Agent-却说失败了" class="post-toc-link depth-2">十、从 Pi 到企业级运行时：训练平台已经接单，Agent 却说失败了</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#同一个-modelpy两种完全不同的承诺" class="post-toc-link depth-3 toc-branch-leaf">同一个 model.py，两种完全不同的承诺</a></div><div class="toc-branch"><a href="#从源码找三个恢复边界" class="post-toc-link depth-3 toc-branch-leaf">从源码找三个恢复边界</a></div><div class="toc-branch"><a href="#把再试一次定义成可验证的业务操作" class="post-toc-link depth-3 toc-branch-leaf">把“再试一次”定义成可验证的业务操作</a></div><div class="toc-branch"><a href="#审批到底批准了什么" class="post-toc-link depth-3 toc-branch-leaf">审批到底批准了什么</a></div><div class="toc-branch"><a href="#编排从哪一步开始多个-Agent-才值得引入" class="post-toc-link depth-3 toc-branch-leaf">编排从哪一步开始，多个 Agent 才值得引入</a></div><div class="toc-branch"><a href="#如何证明这次改造真的有效" class="post-toc-link depth-3 toc-branch-leaf">如何证明这次改造真的有效</a></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#十一面试专题顺着一次工具调用把-Pi-的设计讲清楚" class="post-toc-link depth-2">十一、面试专题：顺着一次工具调用，把 Pi 的设计讲清楚</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#面试官只给三分钟介绍-Pi你会从哪里讲起" class="post-toc-link depth-3 toc-branch-leaf">面试官只给三分钟介绍 Pi，你会从哪里讲起？</a></div><div class="toc-branch"><a href="#只有一个模型供应商为什么不直接调用-OpenAI-API" class="post-toc-link depth-3 toc-branch-leaf">只有一个模型供应商，为什么不直接调用 OpenAI API？</a></div><div class="toc-branch"><a href="#为什么会话用-JSONL换成-PostgreSQL-后怎么保留分支" class="post-toc-link depth-3 toc-branch-leaf">为什么会话用 JSONL？换成 PostgreSQL 后怎么保留分支？</a></div><div class="toc-branch"><a href="#用户说上次明明告诉过你你会检查-SessionContext-还是-Memory" class="post-toc-link depth-3 toc-branch-leaf">用户说“上次明明告诉过你”，你会检查 Session、Context 还是 Memory？</a></div><div class="toc-branch"><a href="#直接序列化-Agent-State能不能做断点续跑" class="post-toc-link depth-3 toc-branch-leaf">直接序列化 Agent State，能不能做断点续跑？</a></div><div class="toc-branch"><a href="#设计一个读文件工具面试官为什么还要问-MCP-和-Skill" class="post-toc-link depth-3 toc-branch-leaf">设计一个读文件工具，面试官为什么还要问 MCP 和 Skill？</a></div><div class="toc-branch"><a href="#用户插话和窗口溢出同时发生怎么判断下一轮会做什么" class="post-toc-link depth-3 toc-branch-leaf">用户插话和窗口溢出同时发生，怎么判断下一轮会做什么？</a></div><div class="toc-branch"><a href="#选-PiLangGraph-还是-CrewAI如果还要做企业平台呢" class="post-toc-link depth-3 toc-branch-leaf">选 Pi、LangGraph 还是 CrewAI？如果还要做企业平台呢？</a></div></div></div><div class="toc-branch"><a href="#结语模型换了以后哪些判断仍然成立" class="post-toc-link depth-2 toc-branch-leaf">结语：模型换了以后，哪些判断仍然成立</a></div><div class="toc-branch"><a href="#源码索引与延伸阅读" class="post-toc-link depth-2 toc-branch-leaf">源码索引与延伸阅读</a></div> </nav> </aside> <script type="module">const u="portal-article-toc-hidden",y=()=>document.documentElement.lang,i=()=>{const t=y()!=="en";document.querySelectorAll(".toc-panel-hide").forEach(o=>{o.setAttribute("aria-label",t?o.dataset.i18nLabelZh??"":o.dataset.i18nLabelEn??"")}),document.querySelectorAll(".toc-panel-restore").forEach(o=>{o.textContent=t?o.dataset.i18nTextZh??"":o.dataset.i18nTextEn??"",o.setAttribute("aria-label",t?o.dataset.i18nAriaZh??"":o.dataset.i18nAriaEn??"")})},p=e=>e.closest(".detail-layout, .post-layout");let l=null;const d=e=>{l=e;let t=document.body.querySelector(".toc-panel-restore");return t||(t=document.createElement("button"),t.type="button",t.className="toc-panel-restore",t.hidden=!0,t.dataset.i18nTextZh="目录",t.dataset.i18nTextEn="TOC",t.dataset.i18nAriaZh="显示目录",t.dataset.i18nAriaEn="Show table of contents",t.textContent="目录",document.body.appendChild(t),t.addEventListener("click",()=>{l&&r(l,!1)})),t},r=(e,t)=>{const n=e.querySelector(".article-toc-panel")?.querySelector(".toc-panel-hide"),a=d(e);e.classList.toggle("layout--toc-hidden",t),e.classList.toggle("post-layout--solo",t&&e.classList.contains("post-layout")),e.classList.toggle("detail-layout--no-toc",t&&e.classList.contains("detail-layout")),n?.setAttribute("aria-expanded",String(!t)),a&&(a.hidden=!t);try{localStorage.setItem(u,t?"1":"0")}catch{}i()},g=()=>{document.querySelectorAll(".article-toc-panel").forEach(e=>{const t=p(e);if(!t||e.dataset.tocPanelBound==="1")return;e.dataset.tocPanelBound="1";const o=e.querySelector(".toc-panel-hide");d(t),o?.addEventListener("click",()=>r(t,!0));let n=!1;try{n=localStorage.getItem(u)==="1"}catch{n=!1}r(t,n)}),i()},s=()=>{const t=document.querySelector(".detail-layout:not(.layout--toc-hidden), .post-layout:not(.layout--toc-hidden)")?.querySelector(".article-toc-panel"),o=t?.querySelector(".toc-link.is-active, .post-toc-link.is-active");if(!t||!o||t.scrollHeight<=t.clientHeight+1)return;const n=t.getBoundingClientRect(),a=o.getBoundingClientRect(),c=12;a.top<n.top+c?t.scrollTop-=n.top+c-a.top:a.bottom>n.bottom-c&&(t.scrollTop+=a.bottom-n.bottom+c)},h=()=>{const t=document.querySelector(".detail-layout, .post-layout")?.querySelector(".toc-nav, .post-toc-nav");if(!t||t.dataset.tocAutoscrollBound==="1")return;t.dataset.tocAutoscrollBound="1",t.addEventListener("click",()=>requestAnimationFrame(s)),new MutationObserver(()=>s()).observe(t,{subtree:!0,attributes:!0,attributeFilter:["class"]});let n=0;window.addEventListener("scroll",()=>{n||(n=requestAnimationFrame(()=>{n=0,s()}))},{passive:!0})};g();h();window.addEventListener("language-change",()=>i());</script>  <div class="post-main" data-astro-cid-7jjqptxk> <div class="post-prose prose" data-astro-cid-7jjqptxk><blockquote>
+<p>只读分析 <code>model.py</code>。它用的是 XGBoost 吗？如果是，为什么选它？</p>
+</blockquote>
+<p>这个问题很适合拿来测试编程助手。给它一份只有 <code>from xgboost import XGBClassifier</code> 的文件，看看它会不会开始解释树模型为什么适合表格数据。再加上一行 <code>model.fit(X, y)</code>，但让 <code>model</code> 的类型由配置决定。它会改口吗？</p>
+<p>对写代码的人来说，这是一个证据问题：导入了一个类、实现了一条训练路径、某次任务实际走过这条路径、团队当初选择它的理由，分别需要不同的材料。对做 Agent 的人来说，还有一个更早的问题：<strong>助手说出结论之前，到底看到了什么？</strong></p>
+<p>终端里出现过的文字、会话文件里保存的内容、下一次发给模型的消息，可能是三份不同的记录。沿着它们之间的差异往下追，就能看清 Pi 为什么要把模型调用、运行循环和会话管理分开。</p>
+<p>本文以 <a href="https://github.com/earendil-works/pi/tree/1e2d3e84d26d32693ba2a5d098a5e701ec8b8246">Pi 源码快照 <code>1e2d3e8</code></a> 为准，路径均相对该仓库。文中的 <code>model.py</code> 是教学样例：先用直接调用说明循环，再逐步引入条件分支、配置和别名。不同版本用于对照，不是同一份文件在一次执行中发生了变化。</p>
+<p>如果你正在实现自己的 Agent，建议顺读第三至五章，跟踪一次调用如何变成下一轮输入。排查“昨天说过、今天忘了”，可以直接读第六、七章。第八、九章把各层放回一场代码审查；第十章把只读任务改成有副作用的操作；最后一章用八组面试追问检验这些设计能否经得起反例。</p>
+<h2 id="一为什么读-Pi把下一步做什么拆成两个问题">一、为什么读 Pi：把“下一步做什么”拆成两个问题</h2>
+<p>拿到上面的问题，你可以写出三种都能工作的程序。</p>
+<p><strong>直接调用模型。</strong> 应用先把 <code>model.py</code> 全文读出来，连同问题一起交给模型。如果文件短、范围明确，这往往就是最合适的方案。模型无需知道文件系统的存在。代价是应用必须预先知道该带哪些材料，遗漏的上下文只能由调用方再补。</p>
+<p><strong>写成工作流。</strong> 先解析导入语句，再查构造器和调用点，最后把发现交给模型解释。每一步都可以单测；给一千个仓库生成格式一致的报告时，这种可预测性很有价值。麻烦出在变体上：工厂函数返回的实例、动态配置选择的实现、重命名后的导入，都要求流程作者提前考虑。工作流也能分支和循环，关键在于谁定义分支条件。</p>
+<p><strong>让模型选择下一次观察。</strong> 给它读取文件的能力。看到导入后，它可以继续找实例化位置；看到工厂函数后，它可以回头读调用者；发现选择条件来自授权范围外的配置时，它应该停下来，说明还差什么。这里，下一步要读哪段代码取决于上一步的发现。</p>
+<p>第三种做法仍然需要程序作决定。例如，模型要求读另一个目录时，宿主是否允许？读取失败算不算一轮结束？用户中途说“先别继续”，这句话何时进入消息序列？这些问题需要由运行时和应用策略回答，不能靠模型每次临场发挥。</p>
+<p>Pi 值得读的地方，在于可以分别找到这两类决定的落点：一类是模型在回复中提出的行动，另一类是宿主对行动的解释和处置。沿着一次工具调用向前看，能找到提示、消息与工具声明；向后看，能找到参数校验、执行、结果和下一轮输入。把这条链路弄清楚，再去理解扩展、分支、压缩，很多抽象就有了具体用途。</p>
+<h3 id="一个可以反复使用的判断标准">一个可以反复使用的判断标准</h3>
+<p>假设产品突然要求：“今后所有代码审查都要标出证据行号。”你会改哪里？</p>
+<p>如果只想改报告风格，可以先调整提示或技能。如果读取结果根本不含位置，先解决工具输出和位置映射。如果评审结果要成为合并门槛，就需要程序校验行号是否属于指定版本、引用片段是否匹配，必要时拒绝提交报告。三种改法看起来都能让用户看到一个数字，但只有最后一种能对数字的有效性作出系统保证。</p>
+<p>读源码时也可以这样问：<strong>这个约束由谁表达，由谁执行，又由谁验证？</strong> 下面先画出这三个角色可能出现的位置。</p>
+<h2 id="二整体架构一次请求穿过哪些边界">二、整体架构：一次请求穿过哪些边界</h2>
+<p>Pi 的仓库里有多个包。理解命令行编程助手时，先抓住 <code>packages/ai</code>、<code>packages/agent</code> 和 <code>packages/coding-agent</code>。它们分别处理模型协议、持续执行和编程会话。下面的箭头表示主要的数据流，省略了初始化、取消和重试分支。</p>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart TD
+    UI[&quot;交互终端 / RPC 客户端 / SDK 调用方&quot;] --&gt; S[&quot;AgentSession：准备一次运行&quot;]
+    S --&gt; A[&quot;Agent：持有状态，驱动循环&quot;]
+    A --&gt; M[&quot;pi-ai：适配模型请求和响应&quot;]
+    M --&gt; P[&quot;模型服务&quot;]
+    P --&gt;|流式响应| M
+    M --&gt;|助手消息| A
+    A --&gt;|工具调用| T[&quot;宿主提供的工具&quot;]
+    T --&gt; E[&quot;文件系统 / 进程 / 外部服务&quot;]
+    T --&gt;|工具结果| A
+    A --&gt;|运行事件| S
+    S --&gt; H[&quot;SessionManager：管理会话树&quot;]
+    S --&gt;|显示更新| UI</pre></div>
+<p>图里有一条刻意没画的箭头：模型服务没有直接连到本机文件系统。在本文讨论的本地 <code>read</code> 路径中，模型收到的是工具的名称、说明和参数约束。它返回一个请求，真正打开文件的代码运行在宿主提供的执行环境里。换一个工具实现，模型看到的接口可以基本不变，文件所在的位置和访问权限却可能完全不同。</p>
+<h3 id="模型层统一的是交互方式">模型层：统一的是交互方式</h3>
+<p>从 <code>packages/ai/src/types.ts</code> 的 <code>Context</code> 开始读。调用方要表达三件事：系统提示是什么，已经有哪些消息，这一次有哪些工具可以描述给模型。模型标识和调用选项另行传入。下面是<strong>字段投影</strong>，只保留便于观察数据流的部分，不能当作可直接发送的请求体：</p>
+<pre><code class="language-json">{
+  &quot;systemPrompt&quot;: &quot;只依据可核验的源码回答。&quot;,
+  &quot;messages&quot;: [
+    { &quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;检查 model.py 是否使用 XGBoost。&quot; }
+  ],
+  &quot;tools&quot;: [
+    { &quot;name&quot;: &quot;read&quot;, &quot;description&quot;: &quot;读取指定文件的内容&quot; }
+  ]
+}
+</code></pre>
+<p>值得留意的是 <code>tools</code> 和 <code>messages</code> 分开了。历史消息可以记载“昨天读过这个文件”，但今天的请求未必还提供 <code>read</code>。反过来，本次提供了工具，也不代表模型已经看过文件。诊断工具相关问题时，先区分“能不能提出调用”“调用有没有被执行”“结果有没有回到模型”。</p>
+<p>响应一侧也有类似的分工。<code>AssistantMessage.content</code> 可以同时容纳文本、思考内容块和工具调用。一个 <code>ToolCall</code> 带有调用标识、名称和参数；后面的 <code>ToolResultMessage</code> 用 <code>toolCallId</code> 指回它。即使两次调用读取同一个文件，也不能单靠文件名配对。第一次可能取文件头，第二次取训练函数，两个结果对问题的解释力完全不同。</p>
+<p>模型适配层还需要处理不同服务的流式格式、使用量和结束状态。统一接口减少了上层程序对厂商协议的依赖，但不会抹平模型能力差异。切换模型后若出现“昨天能回答，今天读不到”，应先检查请求里保留了哪些消息、工具和内容类型，再评价新模型的推理质量。</p>
+<h3 id="运行时层让一次响应有后续">运行时层：让一次响应有后续</h3>
+<p><code>packages/agent/src/agent.ts</code> 里的 <code>Agent</code> 持有运行状态，对外提供提交消息、订阅事件及控制运行的入口。<code>agent-loop.ts</code> 则适合回答更具体的问题：助手消息完成以后，哪些内容会触发工具执行？什么时候继续请求模型？哪个时刻可以接受用户追加的方向？</p>
+<p>可以用一个小实验理解这个边界：把真实模型换成一个按次序返回预设消息的测试替身。第一次返回读取请求，第二次检查输入里是否有与调用标识匹配的结果，再返回答案。文件内容也可以由内存里的假工具提供。这样不接任何模型服务，也能验证循环是否正确传递了证据。至于答案写得好不好，属于另一组测试。</p>
+<h3 id="应用层让一次运行属于某个项目">应用层：让一次运行属于某个项目</h3>
+<p>如果只保留上面的循环，程序已经能发请求和调工具，但还不知道用户从哪里启动、应加载什么项目约定、重开终端后沿哪条分支继续。<code>packages/coding-agent/src/core/agent-session.ts</code> 中的 <code>AgentSession</code> 把这些编程场景的需求接到通用运行时上。<code>SessionManager</code> 则处理会话条目、父子关系及历史重建。</p>
+<p>这也是理解 Pi 中“编排”的捷径。若问“谁安排下一次模型调用”，从循环入手；若问“谁为这次运行选择资源、处理扩展、压缩历史”，从 <code>AgentSession</code> 入手；若问“退出后如何选回昨天那条思路”，从会话树入手。把这三个问题都归给一个笼统的 Orchestrator，很容易在源码里找错位置。</p>
+<p>下面先把终端和磁盘放到一边，只追踪最小的一次往返。</p>
+<h2 id="三Agent-Loop读完文件以后谁决定再问一次模型">三、Agent Loop：读完文件以后，谁决定再问一次模型？</h2>
+<p>假设我们给 Pi 的要求只有一句话：</p>
+<blockquote>
+<p>只读分析 <code>model.py</code>，判断它是否使用了 XGBoost。不要改文件，也不要运行代码。</p>
+</blockquote>
+<p>模型第一次回答：“我先看看文件。”紧接着，界面上出现一张读取文件的工具卡片。几秒钟后，卡片显示读取成功。到这一步，有谁知道答案了？</p>
+<p>读取工具拿到了文件内容，前端可能已经把它展示出来，但刚才那次模型请求已经结束了。即使模型准确地说出了文件名，它生成这次调用时也没看到这次读取的结果。要让模型根据文件内容回答问题，运行时还得把结果放进上下文，再发起一次请求。理解这两次请求之间发生了什么，就抓住了 Agent Loop 的主线。</p>
+<p>下面的文件内容、调用标识和对话都是推演用的例子，不代表已经在某个项目里读到了这些代码。先看 <code>packages/agent/src/agent.ts</code> 的 <code>prompt</code>，再沿着 <code>runPromptMessages</code> 跳到 <code>packages/agent/src/agent-loop.ts</code> 的 <code>runAgentLoop</code> 和 <code>runLoop</code>。</p>
+<h3 id="一次提问两轮模型响应和一条执行轨迹">一次提问、两轮模型响应和一条执行轨迹</h3>
+<p>先设想最短的成功路径。模型请求读取整个文件，工具返回的正文里包含下面这段代码：</p>
+<pre><code class="language-python"># 示例片段，非实际仓库取证
+from xgboost import XGBClassifier
+
+def train(X, y):
+    model = XGBClassifier(max_depth=4)
+    return model.fit(X, y)
+</code></pre>
+<p>第一轮，模型生成一条助手消息，内容里有一个 <code>toolCall</code> 块，调用标识为 <code>r1</code>。运行时执行读取，把正文包装成一条 <code>role: &quot;toolResult&quot;</code> 的消息，里面的 <code>toolCallId</code> 也是 <code>r1</code>。此时才发出第一轮的 <code>turn_end</code>。它携带刚才的助手消息和本轮工具结果数组。工具执行占了三秒，仍然算在这一轮里。</p>
+<p>第二轮，模型能在请求中读到前面的调用及其结果。它可以回答：“示例中的 <code>train</code> 函数创建了 XGBoost 分类器，并调用了它的 <code>fit</code> 方法。仅凭这段源码，无法确认线上训练任务是否走到了这个函数。”这次助手消息里没有工具调用。假设也没有其他继续执行的理由，运行时发出第二个 <code>turn_end</code>，随后发出 <code>agent_end</code>。</p>
+<p>这里把从 <code>agent_start</code> 到 <code>agent_end</code> 的整段事件序列称为一条 <strong>Trace（执行轨迹）</strong>，便于读日志。这个叫法描述的是观察范围，不意味着 <code>packages/agent</code> 为每次运行创建了一个名为 <code>Trace</code> 的持久化对象。一次会话可以先后发生多次运行；一次运行又可以包含多轮。定位“怎么又调了一次模型”时，先数这段轨迹里的 <code>turn_start</code>，不要数用户发了几句话，也不要数屏幕上有几张工具卡片。</p>
+<p>在这里，一轮 <strong>Turn</strong> 围绕一次助手响应展开。模型在同一条消息中要求读取两段源码，两个调用都属于这一轮。反过来，如果它先读到了一个别名，看到结果后才知道要查哪个函数，那次新决定就得等到下一轮。判断轮次最有用的问题是：<strong>作出这个决定时，模型已经见过哪几条结果？</strong></p>
+<h3 id="消息有三种观察口径">消息有三种观察口径</h3>
+<p>在 <code>runAgentLoop</code> 里，先别急着往下找 <code>while</code>。入口处有两个数组，内容有重叠，用途却不同。<code>currentContext.messages</code> 从原有历史和本次输入开始，供接下来的请求使用；<code>newMessages</code> 从本次输入开始，累计这次运行产生的消息。正常结束时，<code>agent_end.messages</code> 交付后者。假设昨天已经讨论过项目的训练入口，那段历史可以影响今天的回答，却不会因此再出现在今天这次运行的新增消息里。</p>
+<p>输入也不一定只有用户那句话。<code>declareToolChanges</code> 会比较消息历史里已经声明的工具和当前能执行的工具。譬如上次允许编辑，这次只提供读取，差异可以通过系统消息声明。已有待处理的系统消息时，函数会调整相应字段；需要声明变化又没有合适的消息时，它会插入一条系统消息。调试时如果发现用户问题前多了一条正文为空的系统消息，可以先检查它的 <code>toolsAdded</code> 和 <code>toolsRemoved</code>。</p>
+<p>第三种口径是模型本次真正收到的输入。<code>streamAssistantResponse</code> 先按配置调用 <code>transformContext</code>，接着用 <code>convertToLlm</code> 把应用内消息转换成模型接口接受的消息，再交给 <code>normalizeContext</code> 整理。历史里保存过一条很长的工具结果，并不能保证这一轮请求还包含它的全文。假如模型声称没看到 <code>fit</code>，排查时要分别确认读取范围、结果消息正文，以及转换后发给模型的内容。这三个位置都可能解释同一个现象。</p>
+<p>流式响应还有一个容易混淆的地方。收到 <code>start</code> 时，循环在当前上下文末尾放入一条未完成的助手消息；后续文本、思考片段和调用参数的增量更新这个位置，结束时再换成最终消息。<code>Agent.processEvents</code> 则用 <code>streamingMessage</code> 维护界面可见的临时状态，到 <code>message_end</code> 才把完成的消息追加到自己的历史。屏幕上逐字出现的文件路径不会变成几十条历史记录，工具调度也不会因为看到了半个路径就开始读文件。</p>
+<h3 id="两层循环分别在等什么">两层循环分别在等什么</h3>
+<p>把 <code>runLoop</code> 中有关配置、事件和消息格式的细节暂时移开，会看到两个不同的问题。内层问：“当前这件事还有结果要交给模型，或者有新的干预要它考虑吗？”外层问：“如果现在本来可以停下，还有没有排队等着做的事？”两层循环共享正在使用的上下文，不会每取出一条后续消息就重新启动一个 Agent。</p>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart TD
+    A[准备本轮输入] --&gt; B[取得完整助手消息]
+    B --&gt; C{错误或中止？}
+    C --&gt;|是| Z[收尾并结束运行]
+    C --&gt;|否| D[处理本批调用并追加结果]
+    D --&gt; E{finishTurn 要求结束？}
+    E --&gt;|是| Z
+    E --&gt;|否| F{工具需要续轮或有干预？}
+    F --&gt;|是| A
+    F --&gt;|否| G{有后续消息？}
+    G --&gt;|是| A
+    G --&gt;|否| H{显式要求继续？}
+    H --&gt;|是| A
+    H --&gt;|否| Z</pre></div>
+<p>对应的控制流可以压缩成下面这段<strong>伪代码</strong>。其中 <code>处理本批</code> 包含截断分支，<code>准备输入</code> 合并了几个不同的准备时点，函数名并非可直接调用的接口。</p>
+<pre><code class="language-text">待处理 = 取干预消息()
+一直循环:
+    需要续轮 = 真
+    当 需要续轮 或 待处理非空:
+        准备输入并注入(待处理)
+        响应 = 等待完整助手消息()
+        如果 响应是 error 或 aborted:
+            用空工具结果调用 finishTurn，发出 turn_end 和 agent_end，返回
+        结果, 需要续轮 = 处理本批(响应)  # 无调用时为 [] 和假
+        追加结果到当前上下文和新增消息
+        决策 = finishTurn(本轮快照)
+        发出 turn_end
+        如果 决策是 end: 发出 agent_end，返回
+        待处理 = 取干预消息()
+        显式续轮 = 决策是 continue 且 不需要续轮 且 待处理为空
+    待处理 = 取后续消息()
+    如果 待处理非空: 进入下一次外层循环
+    如果 显式续轮: 进入下一次外层循环
+    跳出外层循环
+发出 agent_end
+</code></pre>
+<p>源码里有个稍显别扭的变量名：每次进入外层循环，<code>hasMoreToolCalls</code> 都先设为 <code>true</code>。这时连新响应都还没有，当然谈不上发现了新调用。这个初值的作用是让内层至少跑一次。处理完响应以后，它才表示工具批次是否需要带来下一轮。于是同一段代码既能发出最初的请求，也能在后续消息到达时重新进入推理。</p>
+<p>再看一个边界：本轮读完文件，工具已经要求续轮，宿主的 <code>finishTurn</code> 又返回了 <code>{ action: &quot;continue&quot; }</code>。这会多付两次模型请求的钱吗？不会。源码在已有工具续轮或干预消息时清掉 <code>explicitContinuation</code>，取到后续消息也会清掉它。只有其他途径都没选中下一次请求时，这个决定才单独换来一轮，不需要人为编造一句用户输入。不过，如果宿主每轮都无条件要求继续，循环仍然可能一直运行。</p>
+<h3 id="为什么单看-stopReason-会误判">为什么单看 stopReason 会误判</h3>
+<p><code>stopReason</code> 说明助手这一次生成为什么结束，<code>runLoop</code> 还要查看消息正文、工具结果和宿主决策，才能确定整次运行是否结束。可以拿同一个问题做几组对照。</p>
+<p><strong>助手响应为 <code>error</code> 或 <code>aborted</code>。</strong> 这是提前返回的分支。循环用空工具结果调用 <code>finishTurn</code>，发出 <code>turn_end</code> 和 <code>agent_end</code> 后返回，不再分派正文中的调用，也不按钩子的返回值安排续轮。此时即使已有后续问题排队，这条路径也不会去取它。排队和处理是两件事。</p>
+<p><strong>助手响应为 <code>length</code>。</strong> 如果只有半截文字，没有调用块，循环没有为文字截断专设一次自动续写。如果响应中带有调用块，处理方式却正好相反：所有调用都不执行，每个调用都得到一条说明参数可能不完整的错误结果，批次返回 <code>terminate: false</code>。在宿主没有要求结束时，模型下一轮有机会重新发出完整调用。这里续的是一次决策机会，并不保证重新生成的参数一定正确。</p>
+<p><strong>其余正常响应。</strong> 循环用 <code>message.content.filter</code> 找出类型为 <code>toolCall</code> 的内容块，没有写成 <code>stopReason === &quot;toolUse&quot;</code> 才进入工具分支。即使响应开头是一段像结论的自然语言，后面只要还有调用，就要处理。反过来，只看见一段文字写着“正在读取”，却没有结构化调用块，运行时不会替模型猜测要执行哪一个工具。</p>
+<p>普通路径上，<code>finishTurn</code> 在工具结果追加之后、<code>turn_end</code> 之前拿到本轮信息。它返回 <code>{ action: &quot;end&quot; }</code> 可以让运行发完本轮结束事件就退出，优先于两个队列。这与工具返回的 <code>terminate</code> 强度不同：后者只影响工具批次本身是否要求继续。需要限制总轮数或累计成本时，宿主可以在这个位置据已完成的用量作决定；它无法追回本轮已经花掉的费用，也代替不了执行前的权限检查。</p>
+<h3 id="两条消息同时排队时模型先看到哪条">两条消息同时排队时，模型先看到哪条</h3>
+<p>回到读取文件的时刻。用户又发来两句话：</p>
+<blockquote>
+<p>先区分“导入了库”和“训练时真的调用了库”。</p>
+<p>回答完以后，请列出仅靠静态阅读还不能确认的事项。</p>
+</blockquote>
+<p>如果应用把第一句交给 <code>agent.steer()</code>，第二句交给 <code>agent.followUp()</code>，前一句能参与下一轮对源码的解释，后一句则等当前工作本来可以停下时再进入。选择哪条队列由调用方决定，底层不会分析“先”和“以后”这两个词来自动分类。运行期间再次直接调用 <code>prompt()</code> 会被拒绝，这也是交互界面需要显式区分发送方式的原因。</p>
+<p>干预消息的读取有几个具体时点。进入 <code>runLoop</code> 时先取一次；普通轮次结束后，在 <code>turn_end</code> 之后再取一次。下一轮正式开始前，<code>prepareNextTurn</code> 可能花时间重建上下文。如果手上没有已选中的待处理消息，循环还会补取一次干预，让等待期间发来的补充赶上这次请求。若已经取到一句，就不再多取，避免按条投递时把两句挤在同一轮。</p>
+<p>这里还有一条时间界线。准备阶段新增的消息排在已选中的队列消息前面，随后才调用 <code>prepareRequest</code>。等这个请求级钩子返回，循环直接进入助手响应阶段，没有再读一次干预队列。用户恰好在这段时间发来的限定条件，可能赶不上眼前这次请求。在 <code>packages/agent/test/agent-loop.test.ts</code> 搜索 <code>prepareNextTurn</code> 和 <code>does not poll steering after prepareRequest</code>，可以对照这两个相邻时点的测试。</p>
+<p><code>agent.ts</code> 里的 <code>PendingMessageQueue</code> 实现很短：按顺序追加，读取时按模式取第一条或取全部，再从队首移走对应数量。两个队列分别配置，默认都是 <code>one-at-a-time</code>。把某条队列改成 <code>all</code> 只是把当时积压的消息一起放进下一轮，并不意味着每条消息都会得到一条独立回答。若用户连续纠正了两次文件名，应用需要考虑是让模型逐次处理，还是一次看到完整更正。</p>
+<p>最后，干预不能当作紧急制动。假设读取已经开始，用户才补充“不要再读第二段”，循环不会在批次里的两次调用之间专门检查这句话。要请求取消当前运行，<code>Agent</code> 提供的是 <code>abort()</code>，它触发当前运行的 <code>AbortController</code>。要从一开始保证只读，应该限制可执行工具和访问范围。等模型下一次读到提醒时，已经完成的动作不会倒退。</p>
+<h2 id="四工具执行从一条读取请求到一份可用的证据">四、工具执行：从一条读取请求到一份可用的证据</h2>
+<p>前面假定读取工具直接交回了整个 <code>model.py</code>。现在换一个更接近排查现场的情形：文件很长，第一次读取只覆盖开头，里面有 <code>import xgboost as xgb</code>。如果此时就回答“训练使用了 XGBoost”，证据缺了一环。导入可能是旧实现留下的，也可能只有一个可选分支还在使用这个库。</p>
+<p>假设宿主提供了一个支持按行读取的只读工具，模型根据已经可见的源码目录决定在同一条助手消息里再读两处：调用 <code>a</code> 读模型工厂，调用 <code>b</code> 读训练入口。下面用这两个调用跟踪 <code>packages/agent/src/agent-loop.ts</code> 中的 <code>executeToolCalls</code>。行号参数和文件片段仅用于说明调用关系，具体工具支持哪些参数要看它自己的声明。</p>
+<h3 id="开始事件为什么不能证明文件已经被打开">开始事件为什么不能证明文件已经被打开</h3>
+<p>不论串行还是并行，调度器都会先发出 <code>tool_execution_start</code>，然后才进入 <code>prepareToolCall</code>。开始事件里有调用标识、工具名和模型提交的原始参数。此时工具可能根本不存在，参数可能不符合约束，用户也可能已经点了取消。把“开始事件数”统计成“成功访问文件数”，会把这些情况全部算进去。</p>
+<p>准备阶段第一步检查取消信号，再按工具名从可执行集合里查找实现。找不到就立即构造错误结果。模型即使在上一轮见过某个工具的说明，也不能靠写出那个名字让当前上下文凭空多出一个实现。接下来才轮到工具可选的 <code>prepareArguments</code> 和来自 <code>pi-ai</code> 的 <code>validateToolArguments</code>。前者给工具机会整理输入，后者依据声明检查整理后的参数。</p>
+<p>这几步的顺序决定了权限检查应该看哪份数据。比如宿主的读取工具允许把简写文件名展开为工作区内路径，原始调用记录的是用户容易理解的简写，工具执行时拿到的却可能是展开后的值。<code>beforeToolCall</code> 同时收到原始 <code>toolCall</code> 和校验后的 <code>args</code>，还有发起调用的助手消息与当前上下文。审计时可以保留原始意图，决定是否放行时则必须关注实际执行参数。</p>
+<p>参数符合格式，只能说明它通过了声明规定的检查。一个路径字段即使是合法字符串，也未必指向获准读取的文件。针对本例，宿主可以只注册读取能力，在前置钩子里拒绝超出任务范围的访问，并让实际打开文件的实现落实目录与文件边界。只在提示词里写“只读”，或者只检查工具名叫不叫 <code>read</code>，都不足以证明底层实现没有副作用。</p>
+<p>前置钩子若返回 <code>{ block: true, reason: &quot;仅允许读取 model.py&quot; }</code>，调用会得到一条可解释的失败结果。校验失败、准备函数抛错、前置钩子抛错也会转入立即返回路径。它们有个共同点：没有调用工具的 <code>execute</code>，也不会经过执行后的 <code>afterToolCall</code>。如果审计系统只监听后置钩子，最值得检查的拒绝记录反而会漏掉。</p>
+<h3 id="并行指的是哪一段并行">并行指的是哪一段并行</h3>
+<p><code>Agent</code> 默认把 <code>toolExecution</code> 设为 <code>&quot;parallel&quot;</code>，但调度粒度是整条助手消息里的这一批调用。全局设为 <code>&quot;sequential&quot;</code>，或者批次中任意一个匹配到的工具声明 <code>executionMode: &quot;sequential&quot;</code>，整批都会走串行路径。这里没有先把工具分成两个组、让一组并行而另一组排队的调度步骤。</p>
+<p>串行路径可以顺着 <code>executeToolCallsSequential</code> 从头读到底。对调用 <code>a</code> 发出开始事件，完成准备、执行和结果处理，发出结束事件，再发出对应结果消息的开始与结束事件；之后才轮到 <code>b</code>。即便 <code>a</code> 被拒绝，调度器也会为它生成结果，再处理下一项。某一项的 <code>terminate</code> 并不是跳出这个遍历的 <code>break</code>。</p>
+<p>并行路径值得单独展开。下面是 <code>executeToolCallsParallel</code> 的<strong>伪代码</strong>，省略了事件字段和结果类型，只保留等待位置：</p>
+<pre><code class="language-text">条目 = []
+依次遍历助手消息里的调用:
+    发出开始事件
+    准备结果 = 等待参数校验和前置钩子
+    如果已经有立即结果:
+        发出结束事件
+        条目追加该结果
+    否则:
+        条目追加一个尚未启动的任务:
+            再检查取消信号
+            若已取消则生成错误，否则执行工具并经过后置钩子
+            发出结束事件并返回最终结果
+
+按原位置收集结果 = 等待 Promise.all(启动任务并保留立即结果)
+按原位置逐条发出工具结果消息
+计算整批是否要求停止自动续轮
+</code></pre>
+<p>这里最重要的是“尚未启动”。准备 <code>a</code> 得到许可之后，调度器先保存一个异步函数，等 <code>b</code> 的准备也结束，才统一启动可以执行的任务。假如第二个前置钩子需要人工确认，第一个读取也会等。与此同时，若 <code>b</code> 在准备阶段就被拒绝，它的结束事件甚至可能早于 <code>a</code> 真正开始读取。界面上两张卡片都显示“已开始”，不代表两个文件读取已经同时在进行。</p>
+<p>并行适合事先就能独立确定参数的调用。假如我们还不知道模型工厂在哪一行，必须先从入口读出函数名，再根据函数名定位定义，把这两步设置为串行也不够。模型在同一条助手消息里已经写好了两个调用的参数，调度器不会用第一个结果替它重写第二个参数。需要模型根据新证据决定下一步，就得把第一份结果交回去，跨到下一轮。</p>
+<h3 id="先完成的结果为什么后写入历史">先完成的结果，为什么后写入历史</h3>
+<p>设想 <code>a</code> 要读两百行，<code>b</code> 只读十行，后者先返回。下面是这一次可能出现的事件顺序，省略进度事件和每条消息的开始事件：</p>
+<pre><code class="language-text">tool_execution_start   a
+tool_execution_start   b
+tool_execution_end     b
+tool_execution_end     a
+message_end            toolResult(a)
+message_end            toolResult(b)
+turn_end               toolResults=[a, b]
+</code></pre>
+<p>在并行任务内部，哪一项先完成后处理，哪一项就可以先发出 <code>tool_execution_end</code>。但 <code>Promise.all</code> 交回的数组按输入位置排列；调度器等整批收齐后，再按数组顺序构造结果消息。因此前端可以先把 <code>b</code> 标为完成，模型下一轮看到的结果仍然按 <code>a</code>、<code>b</code> 排列。要把进度和结果贴回正确的卡片，应该使用 <code>toolCallId</code>。这两次调用的工具名相同，按名字匹配会直接混淆两段源码。</p>
+<p>还要区分结果事件和循环内部的上下文。<code>Agent.processEvents</code> 会在收到结果的 <code>message_end</code> 时更新自己的消息历史；<code>runLoop</code> 则要等批次函数返回，才把整批结果逐条追加到 <code>currentContext.messages</code> 和 <code>newMessages</code>。即使选了串行模式，也不要假设第二个前置钩子一定能从传入的循环上下文里读到第一条刚发出的结果。这两个观察点更新的时间不同。</p>
+<h3 id="有进度执行完毕和结果可用是三件事">有进度、执行完毕和结果可用是三件事</h3>
+<p>真正跨进工具实现的是 <code>executePreparedToolCall</code>。它传入调用标识、校验后的参数、取消信号和进度回调。读取工具可以先报告“已读到第九十行”，再返回正文。运行时把部分结果送到 <code>tool_execution_update</code>，它们不会逐条变成下一轮的工具结果消息。倘若某个关键行号只出现在进度提示里，最终正文没有保留，不能假定模型也看到了它。</p>
+<p>这个函数还解释了为什么界面显示的耗时可能比工具记录的时间长。计时从执行附近开始，在工具返回或抛错时计算 <code>durationMs</code>，随后停止接收新进度，等待已经提交的异步更新完成。前置审批、排队等待和后置处理都不在这段工具执行计时里。看到读取只用了几十毫秒而整轮等了几秒，可以先查等待审批、同批慢调用和事件监听器，再判断文件读取是否真是瓶颈。</p>
+<p>工具可以正常返回并显式设置 <code>isError: true</code>，也可能直接抛出异常。前一种方式允许它保留有用的细节，比如实际读取范围；后一种会被包装成带错误文本的结果。只要进入了这条执行路径，后置钩子就有机会见到执行结果和错误标记。读取失败在这里通常会成为模型下一轮能观察到的信息，与第三章里助手消息自身的 <code>stopReason: &quot;error&quot;</code> 走的是两条路。</p>
+<p><code>finalizeExecutedToolCall</code> 允许 <code>afterToolCall</code> 调整正文、详情、用量、错误标记和终止提示。一个值得注意的细节是：如果后置钩子替换了 <code>content</code>，却没有同时提供新的 <code>structuredContent</code>，旧的结构化内容会被移除，以免两种表示互相矛盾。后置钩子自己抛错时，最终结果也会变成错误。工具内部成功读到文件，不等于模型最终拿到的就是那份原文。</p>
+<p>可以继续追到 <code>createToolResultMessage</code> 核对传递边界。它明确挑选调用标识、工具名、正文、详情、用量、错误标记、可选耗时和时间戳等字段，缺失的正文被规范为空数组。它没有把整个工具返回对象原样复制进去。若要让模型据实引用第几行调用了 <code>fit</code>，可靠的做法是把必要的行号和源码放进最终可见正文，再检查请求转换是否保留了它们。</p>
+<h3 id="取消以后尚未执行的调用也需要交代">取消以后，尚未执行的调用也需要交代</h3>
+<p>假设用户在两个读取之间发出取消请求。串行模式下，<code>a</code> 可能已经成功，<code>b</code> 在准备入口看到信号已经中止，就直接得到 <code>Operation aborted</code> 错误结果，跳过准备钩子和执行。已经成功的那一次不会被抹去，尚未执行的那一次也不会无声消失。否则历史里就会留下两个调用请求，却只有一条对应结果，后续处理很难区分“跳过了”和“还在等”。</p>
+<p>并行模式有另一个窗口：<code>a</code> 已通过检查，<code>b</code> 还在等待前置钩子，此时用户中止。准备函数会在等完前置钩子后再次检查信号；已经排进任务数组的 <code>a</code> 在启动前也要复查。这样，先得到许可的调用不会因为排队时错过取消就照常启动。对于已经进入 <code>execute</code> 的操作，运行时把信号传给工具，能否及时停下仍取决于实现如何响应。触发信号本身并不能强制撤销任意异步操作。</p>
+<p>还有一种看起来像取消的情况：模型输出达到长度上限。流式参数解析有时能从不完整的文本中恢复出合法对象，例如文件名已经完整，而限制读取范围的可选字段还没生成完。此时即使参数能够通过校验，执行含义也可能改变。<code>failToolCallsFromTruncatedMessage</code> 因此拒绝同一条截断响应中的所有调用，逐项发出开始、结束和错误结果消息，不尝试挑出“看起来完整”的那几项。</p>
+<h3 id="从批次结果回到最初的问题">从批次结果回到最初的问题</h3>
+<p><code>shouldTerminateToolBatch</code> 的判断很短：批次非空，并且每个最终结果都明确给出 <code>terminate === true</code>。只要有一项没给出这个值，批次就仍然要求续轮。一个被前置钩子拦截的调用也可以同时带上终止提示；后置钩子还可以调整这个提示。可见“有没有错误”和“还需不需要模型再处理”是两条独立的判断轴。</p>
+<p>对只读分析来说，成功读取一般恰恰意味着需要继续。若两个读取工具都在成功时直接要求终止，队列里又没有消息，宿主也没要求继续，那么运行可能停在两份源码结果上，用户反而收不到解释。工具完成了读取，用户要的判断还没有形成。分清这两个完成条件，才能决定这个标记应不应该设置。</p>
+<p>现在让两份示例结果真正回答问题。假设 <code>a</code> 和 <code>b</code> 的正文分别如下：</p>
+<pre><code class="language-python"># a：示例模型工厂；文件开头已有 import xgboost as xgb
+def build_model(kind):
+    if kind == &quot;xgb&quot;:
+        return xgb.XGBClassifier()
+    return LogisticRegression()
+
+# b：示例训练入口
+def train(config, X, y):
+    estimator = build_model(config[&quot;kind&quot;])
+    return estimator.fit(X, y)
+</code></pre>
+<p>只读到文件头时，能确认的是源码导入了库。再读到 <code>a</code>，可以确认有一个构造 XGBoost 分类器的条件分支。读到 <code>b</code>，才把配置值、工厂返回值和训练调用连了起来。此时可以回答：“<code>model.py</code> 支持使用 XGBoost 训练。当 <code>config[&quot;kind&quot;]</code> 为 <code>&quot;xgb&quot;</code> 时，<code>train</code> 会对 <code>XGBClassifier</code> 调用 <code>fit</code>。当前材料没有给出实际运行时的配置，无法确认某次训练选中了这个分支。”</p>
+<p>如果 <code>b</code> 因取消没有返回，最后一句判断还要收窄：已看到分类器的构造分支，尚未核实训练入口怎样使用它。若只读取了文件的一部分且没有命中库名，也只能说已读范围内没有发现直接引用。把失败、缺失和否定证据分别写清楚，读者才知道要补的是哪一段源码，还是一次具体运行的配置记录。</p>
+<p>这几种边界可以在 <code>packages/agent/test/agent-loop.test.ts</code> 里交叉核对：搜索 <code>completion order</code> 查看完成顺序与记录顺序，搜索 <code>aborted mid-batch</code> 和 <code>aborted while calls are prepared</code> 对照两种取消窗口，搜索 <code>mixed batch</code> 查看只有部分调用要求终止的情形。工具与钩子的字段定义则集中在 <code>packages/agent/src/types.ts</code>，可以和 <code>agent-loop.ts</code> 里实际构造结果消息的代码一起读。</p>
+<h2 id="五事件流屏幕上出现了-read文件就已经读到了吗">五、事件流：屏幕上出现了 read，文件就已经读到了吗？</h2>
+<p>用户问：“只读分析 <code>model.py</code>，它用的是 XGBoost 吗？不要执行代码。”终端很快出现一行 <code>read model.py</code>，稍后助手回答“是”。如果要复核这个答案，你会从哪里找证据？</p>
+<p>先把终端停在刚出现 <code>read</code> 的那一刻。此时连文件名都可能还没生成完。等到这行旁边出现耗时，工具也可能只返回了一个错误。即便读到了源码，里面那行 <code>import xgboost</code> 究竟在训练函数里，还是在已经注释掉的旧实现里，仍要另行判断。要定位错误发生在哪一步，得能把屏幕上看似连续的一次动作拆回几种不同的事件。</p>
+<h3 id="模型输出的是内容块一次更新不等于一个词元">模型输出的是内容块，一次更新不等于一个词元</h3>
+<p>从 <code>packages/ai/src/types.ts</code> 的 <code>AssistantMessageEvent</code> 开始看。模型供应商返回的流式数据先被整理成一组公共事件。正常情况下，一条助手消息以 <code>start</code> 开始，可以包含文本、思考内容和工具调用等多个内容块，最后以 <code>done</code> 结束。请求在生成前就失败时，也可能直接收到 <code>error</code>。所以，不能把“没有看见正文”一律归为终端渲染失败。</p>
+<p>假设助手先说“我会检查训练入口”，然后请求读取文件。下面是为了说明字段关系而简写的事件，省略了模型标识、用量等信息，也不代表某个供应商一定这样切分参数：</p>
+<pre><code class="language-text">text_start       contentIndex=0
+text_delta       contentIndex=0  delta=&quot;我会检查&quot;
+text_delta       contentIndex=0  delta=&quot;训练入口&quot;
+text_end         contentIndex=0  content=&quot;我会检查训练入口&quot;
+toolcall_start   contentIndex=1
+toolcall_delta   contentIndex=1  delta=&#39;{&quot;path&quot;:&quot;model&#39;
+toolcall_delta   contentIndex=1  delta=&#39;.py&quot;}&#39;
+toolcall_end     contentIndex=1  toolCall={id:&quot;r1&quot;,name:&quot;read&quot;,arguments:{path:&quot;model.py&quot;}}
+done             reason=&quot;toolUse&quot;
+</code></pre>
+<p><code>contentIndex</code> 指向本条消息的内容数组。上例中的两个文本片段属于同一块，后面两段则是另一块的参数更新。把所有 <code>delta</code> 无差别地拼进聊天框，读者就会看见半截文件路径混在自然语言中。若要计算首字延迟，应从请求起点量到首个非空的 <code>text_delta</code>；若要测量模型何时开始提出工具请求，则应另记 <code>toolcall_start</code>。一个只返回工具调用的响应完全可能没有首字时间。拿更新次数估算输出词元数也不可靠，供应商一次可以合并多个片段。</p>
+<p>这里还有一个很容易误导排障的字段：<code>partial</code>。类型声明上方的注释明确说，它是持续更新的响应对象。假如监听程序把每次收到的 <code>partial</code> 都放进数组，等整轮结束再打印，早期记录里也可能出现末尾才补全的 <code>model.py</code>。这不能证明模型一开始就提供了完整参数。要复原当时收到的文字，及时记录事件类型、块下标和当次增量；确实需要保存某一刻的内容结构，就在回调中复制所需字段。只复制最外层对象，里面的内容数组仍可能共享。</p>
+<h3 id="从模型事件到-Agent-事件消息的边界变了">从模型事件到 Agent 事件，消息的边界变了</h3>
+<p>切到 <code>packages/agent/src/agent-loop.ts</code>，找到 <code>streamAssistantResponse()</code>。它用异步迭代读取模型响应。遇到 <code>start</code>，先把生成中的助手消息放入本轮上下文，再发出 <code>message_start</code>。遇到各类内容块的开始、更新和结束事件，就更新上下文末项，发出 <code>message_update</code>。外层的 <code>message</code> 提供当前整条消息，内层的 <code>assistantMessageEvent</code> 保留这次变化的具体类型。</p>
+<p>这两个视角要择一使用。逐字输出的命令行程序可以只打印 <code>text_delta.delta</code>；支持折叠思考内容、展示工具参数的界面，则可以用当前消息替换旧视图。假设先收到“我会检查”，再收到“我会检查训练入口”，每次都往屏幕末尾追加整条消息，就会得到“我会检查我会检查训练入口”。这种重复在显示层已经能解释，暂时没有必要怀疑模型重复生成或网络重试。</p>
+<p>流以 <code>done</code> 或 <code>error</code> 收尾时，函数取得最终消息，替换此前的临时项，再发 <code>message_end</code>。如果一直没有加入临时项，代码还会补发 <code>message_start</code>。因此，一对紧挨着的开始、结束事件可能对应一次失败；要判定这条助手消息怎样结束，得看 <code>stopReason</code> 和错误信息。反过来，出现 <code>message_end</code> 也不代表模型请求刚刚完成，因为用户输入和工具结果一样会走消息的开始、结束流程。</p>
+<p>把这次提问限制在最简单的成功路径：只有一次文件读取，第二次模型调用直接作答，没有插话、重试和其他扩展动作。省去内容更新后，核心事件大致如下：</p>
+<pre><code class="language-text">agent_start
+  turn_start
+    message_start / message_end   user
+    message_start / message_end   assistant  toolCall.id=r1
+    tool_execution_start          read       toolCallId=r1
+    tool_execution_end            read       toolCallId=r1  isError=false
+    message_start / message_end   toolResult toolCallId=r1
+  turn_end
+  turn_start
+    message_start / message_end   assistant  stopReason=stop
+  turn_end
+agent_end
+</code></pre>
+<p>从用户角度看，自己只问了一次。从循环角度看，中间有两轮推理。第一条助手消息给出的是调用请求，真正的源码片段要到 <code>toolResult</code> 才进入对话。第二轮才有机会基于这次读取回答。假如第一条助手消息已经断言“用的是 XGBoost”，那句话就不能拿稍后返回的文件当作它生成时已有的依据；模型也许见过此前的历史，或者只是猜中了。要区分这两种情况，还要检查本轮开始前送给模型的上下文。</p>
+<h3 id="一个调用编号串起预览执行和结果">一个调用编号，串起预览、执行和结果</h3>
+<p>在 <code>packages/coding-agent/src/modes/interactive/interactive-mode.ts</code> 中搜索 <code>pendingTools</code>。处理助手的 <code>message_update</code> 时，界面已经会遍历 <code>content</code>。发现新的 <code>toolCall</code> 就创建 <code>ToolExecutionComponent</code>，按调用编号保存；再次见到同一编号，则更新组件里的参数。到 <code>tool_execution_start</code> 才调用 <code>markExecutionStarted()</code>，如果此前没有预览组件，这里也能补建一个。</p>
+<p>接下来，<code>tool_execution_update</code> 可以让组件显示部分结果，但工具并没有义务持续汇报进度。读取一个很小的文件，开始之后直接结束完全正常。最终的 <code>tool_execution_end</code> 带来结果、错误标记等信息，界面据此更新组件并从待处理集合删除该编号。后来收到 <code>toolResult</code> 消息时，它承担的是对话记录的职责。若统计工具调用次数时把这两个结束点都算进去，一次读取就会被记成两次。</p>
+<p>为什么不用工具名做关联？假设模型同时请求 <code>read(path=&quot;model.py&quot;, offset=1, limit=80)</code> 和 <code>read(path=&quot;model.py&quot;, offset=201, limit=80)</code>。两次工具名相同，路径也相同。第二段先返回，终端理应让第二个组件先结束。翻到 <code>agent-loop.ts</code> 的 <code>executeToolCallsParallel()</code>，可以看到各任务完成时分别发出执行结束事件，随后用 <code>Promise.all</code> 收齐结果，再按输入顺序构造并发送工具结果消息。因此，屏幕上第二段先结束，会话里第一段排在前面，两边都可能正确。排查时用调用编号关联，跨会话汇总时再带上会话标识。</p>
+<p>更反直觉的是，连 <code>tool_execution_start</code> 都不能单独证明文件系统收到过读取请求。并行分支先发开始事件，随后才做调用准备；准备阶段可能直接给出失败结果。还有一条专门的路径 <code>failToolCallsFromTruncatedMessage()</code>：响应触及输出长度上限，残缺参数经过容错解析后即使看起来像合法对象，也可能丢了后半段。循环会为这些调用发出开始、结束和错误结果消息，明确要求重新提出完整调用，却不会执行工具。只按开始事件收费，或者据此审计文件访问，都会把这类失败算成真实读取。</p>
+<h3 id="订阅者在哪里等待决定了哪一步会变慢">订阅者在哪里等待，决定了哪一步会变慢</h3>
+<p>同一个事件可以从不同层观察。<code>packages/ai/src/utils/event-stream.ts</code> 的 <code>EventStream</code> 内部有两个先进先出队列，一个存储还没人取走的事件，另一个存储正在等事件的消费者。调用 <code>push()</code> 时，有等待者就交给其中一个，否则先入队。<code>agent-loop.ts</code> 导出的 <code>agentLoop()</code> 把循环产生的事件推到这种流里，调用方可以用 <code>for await</code> 顺序读取。</p>
+<p>这里的“顺序读取”容易被理解成“等我处理完，生产者才继续”。实际上，消费端在循环体里等待一次远程写入，并不会自动把这次等待传回 <code>push()</code>；期间生产者仍可以把事件放进队列。也不要让两个异步迭代器竞争同一条流，指望审计程序和终端各拿到一份完整副本。队列里的一个元素被取走后，另一个消费者不会再收到这个元素。</p>
+<p><code>packages/agent/src/agent.ts</code> 里的 <code>Agent.subscribe()</code> 则把监听函数存进 <code>Set</code>，返回取消订阅函数。<code>processEvents()</code> 先更新状态：收到消息更新时替换 <code>streamingMessage</code>，消息结束时清掉临时值并将消息追加到 <code>messages</code>，工具开始和结束时增删 <code>pendingToolCalls</code> 里的编号。随后才遍历监听函数，逐个 <code>await listener(event, signal)</code>。所以在核心监听器收到 <code>message_end</code> 时，检查 <code>agent.state.messages</code> 已经能看见这条消息。</p>
+<p>如果在这个位置给每次增量都加一次远程日志请求，网络延迟就会进入核心事件的处理路径。一个判断方法是分别记录监听器进入、退出时间，并对比关掉远程上报后的事件间隔。若模型响应已经到达，耗时集中在监听器内部，就该调整上报方式。只做运行观测时，可以同步提取少量字段，把批量发送放在外面；若必须可靠留痕，还要明确队列满了怎么办、进程退出前等多久，不能把一个没有等待的异步调用当作写入保证。</p>
+<h3 id="为什么消息已经显示会话文件里却找不到">为什么消息已经显示，会话文件里却找不到</h3>
+<p><code>packages/coding-agent/src/core/agent-session.ts</code> 把 <code>_handleAgentEvent</code> 注册为核心监听器。沿着这个方法读下去，普通消息的顺序很明确：先等待 <code>_emitExtensionEvent(event)</code>，再由 <code>_emit()</code> 通知公开的会话订阅者，随后才在 <code>message_end</code> 分支里调用 <code>sessionManager.appendMessage()</code>。自定义消息有自己的追加方法，其他类型也可能从别处保存。</p>
+<p>这解释了一个可以在调试器里复现的现象。把断点打在会话订阅者处理工具结果的第一行，此时核心状态中已有工具消息，<code>event.message</code> 也拿得到结果；会话树的当前叶子却可能仍是那条提出调用的助手消息。如果界面现在要展示刚读到的文本，直接用事件携带的内容。如果要把一整轮的证据和会话条目关联起来，可以等普通路径上的 <code>turn_end</code>，这时该轮助手消息和各工具结果都已走完追加流程。</p>
+<p>还有一个细节会使断点观察变得不稳定。会话层的 <code>_emit()</code> 直接调用 <code>l(event)</code>，没有等待返回的 Promise。若公开订阅者写成异步函数，首个 <code>await</code> 之前与之后读到的会话树可能不同。前半段仍在事件分发现场，后半段恢复时追加动作可能已经完成。靠插入一次延时来“修复”这个问题，并没有建立先后保证。核心层等待的是它注册的那个桥接函数，桥接函数不会替所有公开订阅者等待异步工作结束。</p>
+<p>继续看同目录的 <code>session-manager.ts</code>。<code>_appendEntry()</code> 先更新条目数组、编号索引和叶子指针，再调用 <code>_persist()</code>。持久化关闭或没有会话文件时，后者直接返回。新文件第一次写入前，<code>_hasConversation()</code> 检查是否已有用户或助手消息；只要用户消息已经出现，就不必等助手答完。首次写入会连同先前积累的条目一起写出，以后才逐条追加。若写入抛错，追加逻辑还会撤销本次内存索引和叶子指针的变化。终端显示过一段内容，和磁盘上完整保存了它，是两件需要分别验证的事。</p>
+<h3 id="诊断案例重开会话后如何复核那句是">诊断案例：重开会话后，如何复核那句“是”</h3>
+<p>假设同事只发来一句“界面明明读过文件，恢复后却看不出为什么判断是 XGBoost”。可以先用下面这段会话监听示例缩小范围。假定 <code>session</code> 已由宿主创建；这里只打印关联信息，不把文件正文和模型输出复制到另一份日志。</p>
+<pre><code class="language-ts">const unsubscribe = session.subscribe((event) =&gt; {
+  if (event.type === &quot;tool_execution_end&quot;) {
+    console.log(&quot;finish&quot;, event.toolCallId, event.toolName, event.isError);
+  }
+  if (event.type === &quot;message_end&quot; &amp;&amp; event.message.role === &quot;toolResult&quot;) {
+    console.log(&quot;result&quot;, event.message.toolCallId, event.message.isError);
+  }
+  if (event.type === &quot;turn_end&quot;) console.log(&quot;turn complete&quot;);
+});
+try {
+  await session.prompt(&quot;只读分析 model.py 是否使用 XGBoost，不执行代码。&quot;);
+} finally {
+  unsubscribe();
+}
+</code></pre>
+<p>如果只有预览，没有对应的执行结束记录，先核对订阅是否开始得太晚、是否发生取消，再查最终助手消息的停止原因。若有结束记录却标为失败，检查对应错误内容，分清是路径不存在、调用被拦截，还是参数因长度限制被拒绝。若读取成功，下一步才是核对结果覆盖范围。只读了前八十行，看见一个导入，不能替第二百行的训练函数作证。</p>
+<p>最后沿当前会话分支查找同一编号的调用和结果，确认看的确实是当时那份会话，而不是另一个分支或今天工作区里的新版本。假设当时返回的片段只有 <code>from xgboost import XGBClassifier</code>，可以复核的是“该文件导入了这个类”。若片段还展示 <code>clf = XGBClassifier()</code> 和同一变量的 <code>clf.fit(X, y)</code>，才有依据说“这条代码路径用它训练”。至于线上任务是否进入该路径，仍缺少运行证据。会话文件能帮助复核当时读到了什么，却不会自动保存每次屏幕刷新、每段参数增量和各监听器耗时；要复盘这些过程，需要在运行时另行采集。</p>
+<h2 id="六会话与状态退出-Pi-以后哪一部分还能恢复">六、会话与状态：退出 Pi 以后，哪一部分还能恢复？</h2>
+<p>假设你对 Pi 说：“只读分析 <code>model.py</code>，判断它是否使用了 XGBoost。如果用了，请解释为什么选择它。不要运行代码，也不要修改文件。”</p>
+<p>屏幕上刚出现一条读取文件的请求，终端就被关掉了。第二天打开同一个会话，你问：“昨天读到哪儿了？”</p>
+<p>这时有三个很容易混淆的答案：模型已经决定读文件，工具已经从磁盘读出了内容，模型已经根据内容作出了判断。要把它们区分开，得知道屏幕上的那一行来自哪个事件，最后一条写入会话的消息是什么，以及恢复后哪些消息还会进入模型请求。</p>
+<h3 id="一次读取四种不同的记录">一次读取，四种不同的记录</h3>
+<p>先给这个例子规定一份很小的输入。假设第一次读取只返回下面几行，后文的代码和数字都用于演算，并非对某个真实项目的检查结果。</p>
+<pre><code class="language-python">from xgboost import XGBClassifier
+
+def train(X, y, backend):
+    if backend == &quot;xgb&quot;:
+        model = XGBClassifier(max_depth=4)
+        return model.fit(X, y)
+</code></pre>
+<p>如果你要回答“昨天做过什么”，应该去看 <strong>Session</strong>。用户提出了只读限制，助手请求调用 <code>read</code>，工具返回了一段文本，助手随后解释了条件分支。这些是一次交互中先后发生的事情，可以用带有父子关系的条目保存下来。即使助手最后把代码解释错了，那条错误回答也应该留在历史里，否则就没法追查错误是怎么产生的。</p>
+<p>如果你要回答“此刻还在读吗”，应该去看 <strong>Agent State</strong>。在 <code>packages/agent/src/types.ts</code> 的 <code>AgentState</code> 里，<code>model</code>、<code>thinkingLevel</code> 和 <code>tools</code> 描述接下来用什么配置执行，<code>messages</code> 是运行中的消息记录。<code>isStreaming</code> 表示这次运行是否还在处理提示或续跑，<code>streamingMessage</code> 保存尚未完成的流式消息，<code>pendingToolCalls</code> 里放着正在执行的工具调用标识。工具结束以后，这个标识就会从集合中移除，历史中的调用记录却不会因此消失。</p>
+<p>如果你要回答“模型刚才凭什么说用了 XGBoost”，应该去看那次请求的 <strong>Context</strong>。第一次请求里可能只有任务要求和可用工具，第二次才有文件片段。如果先前的工具结果被摘要替代，模型这次能引用的就可能只剩一句“训练函数包含一个可选分支”。同一份会话，隔一次工具调用、一次分支切换或一次压缩，能支撑结论的材料就可能不同。</p>
+<p>最后一个问题是：“下周另开会话，还应该记住什么？”这才牵涉 <strong>Memory</strong>。假如团队约定所有模型审查都要区分“代码支持”“默认启用”“实际运行”三个层次，这条约定很适合写进已有的项目说明，供以后的任务加载。“昨天在某份文件里看到一个条件分支”则需要附上文件版本和证据位置，下一次使用前还要核对文件有没有变化。至于“团队看重训练速度”，如果作者从未说过，就不应该因为助手提过一次而变成项目知识。</p>
+<p>这里的 Memory 是一项设计职责。在这条源码路径中，<code>SessionManager</code> 不会在每轮结束后自动提炼事实、写进跨会话知识库，再按语义检索回来。项目说明和扩展可以承担其中一部分工作，但必须明确谁负责保存、何时加载、如何处理过期信息。本例只读，连“顺手把结论写进项目说明”也超出了授权。Pi 自己维护会话文件和助手改动被分析的项目，是两个不同层面的写入。</p>
+<h3 id="看懂一行-JSONL先认清两组标识">看懂一行 JSONL，先认清两组标识</h3>
+<p>下面以 <code>packages/coding-agent/src/core/</code> 为基准目录。会话文件的格式、写入和读取集中在 <code>session-manager.ts</code>。当前源码中 <code>CURRENT_SESSION_VERSION</code> 为 <code>3</code>。文件头标记会话的身份、版本、时间和工作目录，随后每行是一个独立的 JSON 对象。为突出关联关系，下面缩短了标识，省略了配置条目、部分时间戳和模型用量等字段，不能当成完整的导入样本。</p>
+<pre><code class="language-jsonl">{&quot;type&quot;:&quot;session&quot;,&quot;version&quot;:3,&quot;id&quot;:&quot;S&quot;,&quot;timestamp&quot;:&quot;2026-01-12T08:00:00.000Z&quot;,&quot;cwd&quot;:&quot;/work/demo&quot;}
+{&quot;type&quot;:&quot;message&quot;,&quot;id&quot;:&quot;A&quot;,&quot;parentId&quot;:null,&quot;message&quot;:{&quot;role&quot;:&quot;user&quot;,&quot;content&quot;:&quot;只读分析 model.py，判断是否使用 XGBoost，并解释依据。&quot;}}
+{&quot;type&quot;:&quot;message&quot;,&quot;id&quot;:&quot;B&quot;,&quot;parentId&quot;:&quot;A&quot;,&quot;message&quot;:{&quot;role&quot;:&quot;assistant&quot;,&quot;content&quot;:[{&quot;type&quot;:&quot;toolCall&quot;,&quot;id&quot;:&quot;r1&quot;,&quot;name&quot;:&quot;read&quot;,&quot;arguments&quot;:{&quot;path&quot;:&quot;model.py&quot;}}]}}
+{&quot;type&quot;:&quot;message&quot;,&quot;id&quot;:&quot;C&quot;,&quot;parentId&quot;:&quot;B&quot;,&quot;message&quot;:{&quot;role&quot;:&quot;toolResult&quot;,&quot;toolCallId&quot;:&quot;r1&quot;,&quot;toolName&quot;:&quot;read&quot;,&quot;isError&quot;:false,&quot;content&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;text&quot;:&quot;…if backend == \&quot;xgb\&quot;: …&quot;}]}}
+{&quot;type&quot;:&quot;message&quot;,&quot;id&quot;:&quot;D&quot;,&quot;parentId&quot;:&quot;C&quot;,&quot;message&quot;:{&quot;role&quot;:&quot;assistant&quot;,&quot;content&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;text&quot;:&quot;训练函数包含 XGBoost 分支，尚未确认调用方传值。&quot;}]}}
+</code></pre>
+<p>从 <code>C</code> 往上找父节点，依据的是 <code>parentId: &quot;B&quot;</code>。从 <code>C</code> 回去找它回答的是哪次工具调用，依据的却是 <code>toolCallId: &quot;r1&quot;</code>。在这个例子里两种查找恰好都落在 <code>B</code> 身上，容易误以为只有一套编号。现在把例子稍微改一下：助手在一条消息中提出两次独立读取，第一次看训练函数，第二次看同一文件里的入口函数。两个结果按顺序追加，第二个结果的父节点可能是第一个结果，但它对应的调用仍然位于那条助手消息中。只看相邻两行就会把配对关系读错。</p>
+<p>还有一个细节：<code>B</code> 的类型是普通消息，角色是助手，调用位于它的内容块里。文件中无需再额外出现一个顶层 <code>tool_call</code> 条目。排查“为什么工具没有返回”时，应该先找到内容块中的调用标识，再沿目标分支寻找对应结果，并检查结果是否报错、是否截断。看到助手写了一句“我准备读取文件”，连调用已经发出都不能证实。</p>
+<h3 id="消息结束首次落盘和意外退出">消息结束、首次落盘和意外退出</h3>
+<p><code>agent-session.ts</code> 在处理 <code>message_end</code> 时，把 <code>system</code>、<code>user</code>、<code>assistant</code>、<code>toolResult</code> 交给 <code>sessionManager.appendMessage()</code>，扩展的 <code>custom</code> 消息则走 <code>appendCustomMessageEntry()</code>。流式输出过程中，界面可以不断刷新一条尚未完成的回答；刷新了几百次，并不意味着会话文件里多了几百条助手消息。反过来，用户消息也有自己的结束事件，无需等助手完成推理才有机会保存。</p>
+<p>顺着 <code>appendMessage()</code> 进入 <code>SessionManager._appendEntry()</code>，能看到一次追加的具体动作：保存旧叶子，把新条目放进 <code>fileEntries</code> 和 <code>byId</code>，让 <code>leafId</code> 指向新条目，再调用 <code>_persist()</code>。如果持久化抛错，代码会撤回刚加入的数组元素和索引，恢复先前的叶子，再把异常抛出去。这样下一次追加不会理所当然地指向一个没有写成功的父节点。这段回滚针对的是管理器的内存结构，并没有把操作系统的文件写入包装成数据库事务。</p>
+<p>新建会话还有一道很实用的门槛。<code>newSession()</code> 可以先在内存里准备头部和路径，但普通持久化会话要等 <code>_hasConversation()</code> 找到第一条用户或助手消息，才会首次创建文件。此前即使已经选了模型、调了思考等级、生成了系统提示，也可以只留在内存里。首次写入用 <code>wx</code> 打开新文件，把已经攒下来的条目连同头部一起写出；以后才用 <code>appendFileSync()</code> 逐条追加。<code>SessionManager.inMemory()</code> 则根本不走磁盘持久化。</p>
+<p>回到突然关掉终端的问题。假设文件已经成功保存到 <code>A</code>，可以确认任务要求留下来了，不能声称读过文件。保存到 <code>B</code>，可以确认模型请求过读取，仍然不知道工具有没有成功。保存到 <code>C</code>，才有机会核对返回的文本；即便如此，工具也可能只返回文件开头，或者返回一条错误。保存到 <code>D</code>，才多了一份助手对材料的解释，解释是否可靠还要回到 <code>C</code> 判断。</p>
+<p>这里最微妙的是第二种情况。工具可能还没开始，也可能已经读完，只是结果来不及写入。两种执行过程可以留下完全相同的文件尾部。仅凭这几行历史，任何恢复算法都无法判定究竟是哪一种。对于本例，重新只读一次通常代价很低，但如果文件在夜里更新了，今天的读取就只能证明今天的内容。恢复会话不会把整个工作目录一起恢复到昨天。</p>
+<h3 id="文件按时间追加问题沿父节点展开">文件按时间追加，问题沿父节点展开</h3>
+<p>假设读到 <code>C</code> 后，助手一开始给出了不严谨的回答 <code>D</code>：“项目默认使用 XGBoost，因为它在表格数据上表现好。”用户在 <code>E</code> 追问有没有对比实验。后来我们决定回到 <code>C</code>，换一个更容易验证的问题 <code>F</code>：“先别解释性能，只看本文件里有没有调用方传入 <code>xgb</code>。”接下来助手请求再读一段，得到结果并回答。</p>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart TD
+    A[&quot;A 用户：只读分析 model.py&quot;] --&gt; B[&quot;B 助手：请求读取训练函数&quot;]
+    B --&gt; C[&quot;C 工具：返回条件分支&quot;]
+    C --&gt; D[&quot;D 助手：推测默认选择与原因&quot;]
+    D --&gt; E[&quot;E 用户：有对比实验吗？&quot;]
+    C --&gt; F[&quot;F 用户：先核对调用方&quot;]
+    F --&gt; G[&quot;G 助手：请求读取入口&quot;]
+    G --&gt; H[&quot;H 工具：返回入口代码&quot;]
+    H --&gt; I[&quot;I 助手：限定结论范围&quot;]</pre></div>
+<p>在这个简化例子里，文件从上到下的顺序是 <code>A B C D E F G H I</code>。如果把它当成聊天数组，<code>F</code> 前面就是 <code>E</code>；可真正写入的 <code>F.parentId</code> 是 <code>C</code>。从 <code>I</code> 沿父指针回溯，依次得到 <code>I H G F C B A</code>，反转以后才是当前分支的 <code>A B C F G H I</code>。旧回答 <code>D</code> 和追问 <code>E</code> 仍可以在整棵树上找到，却不会仅仅因为写得早就进入新分支。</p>
+<p>这也解释了为什么这里的“叶子”值得加引号。调用 <code>branch(&quot;C&quot;)</code> 的一瞬间，<code>C</code> 早就有了子节点 <code>D</code>，从树论上说它并非叶节点。Pi 的 <code>leafId</code> 在这里更像一个写入位置：下一条记录从谁那里接着长。<code>getTree()</code> 用来查看全部分叉，<code>getBranch()</code> 用来取某个位置到根的路径，<code>getLeafId()</code> 用来查看当前写入位置。要回答“下面还能往哪里走”和“刚才是从哪里走来的”，需要两种不同的查询。</p>
+<p>有一个可以直接用源码验证的边界情况。假设文件最后一条是 <code>E</code>，我们只调用 <code>branch(&quot;C&quot;)</code> 就退出，没有再写任何东西。<code>branch()</code> 校验目标后只修改内存中的指针；重新打开时，<code>_buildIndex()</code> 顺着文件中的非头部条目重建索引，每遇到一个条目就更新叶子，最终仍会落到 <code>E</code>。如果切到 <code>C</code> 后写入了 <code>F</code> 再退出，最后一条才变成 <code>F</code>，重开后沿它的父指针就能找回新的路线。持久化的是新条目和它的父子关系，并非每一次光标移动。</p>
+<p>上面的演算直接调用了底层接口。交互层的 <code>AgentSession.navigateTree()</code> 还要处理编辑体验：选中用户消息时，可能把它的文本送回编辑器，让上下文停在它的父节点，以便修改后重新提交。假如你点中 <code>F</code>，想把“本文件”改成“仅看入口函数”，就不希望旧问题已经在上下文里出现一次，修改版再重复出现一次。排查分支行为要看最终采用的 <code>newLeafId</code>，不能只看界面上选中的 <code>targetId</code>。</p>
+<h3 id="带走旧分支的发现还是另开一份会话">带走旧分支的发现，还是另开一份会话</h3>
+<p>如果旧分支确实查到了一条有价值的线索，切换时可以选择生成分支摘要。<code>compaction/branch-summarization.ts</code> 中的 <code>collectEntriesForBranchSummary()</code> 根据新旧位置找到共同祖先。以上图从 <code>E</code> 返回 <code>C</code> 为例，离开当前路径的是 <code>D</code> 和 <code>E</code>，共同拥有的文件片段 <code>C</code> 无需再搬一次。<code>branchWithSummary()</code> 可以把摘要挂到新位置，<code>fromId</code> 标记它从哪里来。这样得到的是另一种树形结构，新问题会接在摘要之后；上图演示的是不带摘要的切换。</p>
+<p>这时一条有用的摘要应该写成：“旧分支将常见的表格建模经验当成了项目选型理由，用户要求核对对比实验；目前没有看到实验记录。”如果只写“因表格数据效果好而选用”，原来的猜测就会借着摘要进入新分支。分支之间隔离的是原始路径，主动带过来的文字仍会影响推理。</p>
+<p>如果希望后续分析拥有独立文件，可以看 <code>createBranchedSession()</code>。它从指定位置取出祖先路径，建立新的会话身份；持久化场景下，新头部的 <code>parentSession</code> 可以记录来源会话文件。这里的来源关系与单个文件内部的 <code>parentId</code> 不同。新文件从哪里分出来，并不能代替逐条追踪新文件内部的历史，更不会让两个文件之后的修改自动同步。</p>
+<h3 id="重开会话时哪些东西会重新计算">重开会话时，哪些东西会重新计算</h3>
+<p><code>session-manager.ts</code> 的 <code>loadEntriesFromFile()</code> 分块读取字节，用 UTF-8 解码器处理跨块字符，并把没读完的一行留到下一个块。空行和解析失败的行会被跳过；末尾即使没有换行，也会尝试解析最后一行。通过文件头检查以后，如果还有未以换行结束的尾部，读取逻辑会补一个换行，避免下一次追加把两段内容粘在一起。能跳过半行并不意味着能补回丢失的工具结果。假如中间缺失的是父节点，沿索引回溯时还可能提前中断。</p>
+<p>再往上看，当前版本的会话切换入口是 <code>agent-session-runtime.ts</code> 中的 <code>AgentSessionRuntime.switchSession()</code>。切换前允许扩展取消；继续时打开目标会话、检查工作目录、拆除旧运行环境，再用目标管理器创建并应用新的运行环境。<code>sdk.ts</code> 中的 <code>createAgentSession()</code> 通过 <code>buildSessionContext()</code> 取得已有消息，放入新 Agent 的 <code>initialState.messages</code>。历史里记录过某个模型，不保证今天还能调用它，恢复时还要检查模型是否可用、相应提供方是否配置了认证。</p>
+<p>现在可以精确回答开头的问题了。重开后能拿到的是从已保存条目重建的对话，以及当前环境能够提供的运行能力。昨天正在输出的半句话、正在执行的读取进程、当时文件系统的全部内容，都不会仅靠一个会话标识复活。至于已经写进文件的那段训练代码今天还能不能被模型逐字看见，还要经过下一层筛选。</p>
+<h2 id="七上下文工程从一棵会话树算出下一次模型请求">七、上下文工程：从一棵会话树算出下一次模型请求</h2>
+<p>沿用上一章的分支，假设第二次读取在 <code>H</code> 返回了下面这段入口代码：</p>
+<pre><code class="language-python">def main(X, y, config):
+    return train(X, y, backend=config[&quot;backend&quot;])
+</code></pre>
+<p>人把两段代码并排一看，就知道还差一个值。<code>train()</code> 在参数等于 <code>&quot;xgb&quot;</code> 时会构造并训练分类器，<code>main()</code> 却把选择交给了外部配置。要让模型也得出这个有限度的结论，下一次请求里至少要保留两段材料之间的关系。如果一段只剩“使用了 XGBoost”，另一段只剩“入口调用训练函数”，两句都像是对的，拼在一起却丢掉了决定结论的条件。</p>
+<h3 id="从历史条目选出有效消息">从历史条目选出有效消息</h3>
+<p>沿 <code>session-manager.ts</code> 的 <code>buildSessionContext()</code> 往里走，会看到它把主要工作交给了 <code>buildSessionProjection()</code>。这里的“投影”可以理解为给一条历史记录加上一列：它在当前上下文中应当贡献哪些消息。保留这列的来源很有用，假如发现某段代码消失了，可以先确认原条目是否还在，再查它在哪一步变成了空列表。</p>
+<p>先由 <code>buildSessionPath()</code> 从当前叶子回溯并反转。显式传入 <code>null</code> 表示空路径；在没有指定叶子时，可以从最后一个条目开始。接下来，<code>getSessionContextSettings()</code> 沿整条路径读取思考等级和模型变更，助手消息中记录的提供方与模型也会更新这里的模型信息。这个步骤看的是路径上的记录，不要求每条配置变更都被翻译成一句自然语言交给模型。</p>
+<p>随后，<code>buildContextEntries()</code> 处理压缩边界。先假设没有压缩，返回的就是所选路径。<code>buildSessionProjection()</code> 会在这批条目里收集 <code>context_edit</code>，以 <code>targetId</code> 为键建立映射。同一个目标有多次编辑时，后面的记录覆盖前面的记录。最后才逐项调用投影逻辑，把得到的消息数组展开。</p>
+<p>举一个很小的反例。在 <code>I</code> 后面追加一条针对 <code>H</code> 的上下文编辑，<code>replacement</code> 为 <code>null</code>。重新投影时，原始 <code>H</code> 仍在文件里，沿父节点查询也能找到，但它贡献的消息变成了零条。若改为提供替换内容，支持替换的消息会以新内容参与投影，原条目仍可追溯。这只是说明投影语义；真实处理工具交互时还需要照顾调用与结果的完整性，不宜随手单独拿掉一半。</p>
+<p>还有一些条目天生就不贡献消息。普通 <code>custom</code> 条目可以给扩展存状态；<code>custom_message</code> 则能变成带内容的运行时消息。标签和用量记录可以帮助人管理会话，不需要占一条对话。反过来，带系统快照的压缩条目会贡献两条消息。于是“文件有多少行”“路径有多少个节点”“请求中有多少条消息”三个数字完全可能不同。</p>
+<h3 id="确定本次输入和可用工具">确定本次输入和可用工具</h3>
+<p>用户现在追问：“只根据已读的 <code>model.py</code>，能否确定生产环境用了 XGBoost？”先看 <code>agent-session.ts</code> 的 <code>prompt()</code>。默认允许展开命令和模板时，斜杠开头的扩展命令有机会直接处理输入。普通问题进入 <code>_preparePrompt()</code>，先经过输入处理器，再展开技能命令和提示模板。输入处理器可以消化这次请求，也可以改变文本。所以排查“明明输入了一句话，为什么模型收到的内容不同”，第一处值得看的就是这里。</p>
+<p>如果已有运行正在进行，新输入要按指定行为进入引导或后续队列。空闲时则检查模型和认证，再由 <code>_startRun()</code> 调用 <code>_prepareRun()</code>。后者先看最近一条助手消息，必要时在发送新问题前处理压缩；然后触发 <code>before_agent_start</code>，让扩展有机会调整这次运行的系统提示选项和工具选择。这时新问题还没有作为本轮的用户消息交给底层循环。</p>
+<p>接下来才组装本次新增消息。对普通文本任务，先放本轮用户消息，再追加之前等待 <code>nextTurn</code> 的消息，随后追加启动处理器返回的自定义消息。最后，<code>_preparePromptAndToolLoadout()</code> 应用工具选择，比较现有系统提示与所需提示；如果产生了系统更新，用 <code>unshift()</code> 把更新放到这批新增消息的最前面。也就是说，代码里最后算出来的更新，反而排在这批消息的第一位。</p>
+<p>假设旧历史记作 <code>P</code>，系统更新是 <code>S</code>，追问是 <code>U</code>，一条待投递说明是 <code>N</code>，扩展补充的审查要求是 <code>X</code>。在没有别的插入和过滤时，逻辑顺序就是 <code>P → S → U → N → X</code>。如果提示没有变化且没有附加说明，这一批可以只剩 <code>U</code>。这里的 <code>S</code> 位于旧历史之后，不能把每次变化都想象成把一篇全新的系统提示复制到整个数组开头。</p>
+<h3 id="系统提示为什么也会出现在历史里">系统提示为什么也会出现在历史里</h3>
+<p><code>agent-session.ts</code> 从资源加载器取得自定义提示、追加说明、已加载技能和项目上下文文件，再结合工作目录、当前模型、选中的工具及使用指南，构造系统提示选项。<code>system-prompt.ts</code> 中的 <code>buildSystemPromptSections()</code> 按区段组织这些内容。例如项目规则可以进入 <code>project_context</code>，技能说明是否出现还取决于有没有可用的读取途径。看到系统提示列出了某项技能，并不意味着那项技能的全部正文都已经展开。</p>
+<p><code>diffSystemPromptSections()</code> 把新构造的区段与历史中重放出的当前区段比较。若只有项目说明发生改变，代码可以只记录发生变化的部分。<code>AgentState.systemPrompt</code> 在这个版本中也是从历史系统消息重放出来的只读视图。这样设计带来一个直接后果：压缩早期历史时，不能把最早那几条系统消息简单扔掉，否则后面只更新一个区段的补丁就失去了原来的基础。</p>
+<p>工具也有两种形态。<code>agent.state.tools</code> 中有真正负责执行的实现，模型需要知道的则是工具名称、用途和参数格式。<code>packages/agent/src/agent-loop.ts</code> 里的 <code>declareToolChanges()</code> 对照已有声明和当前工具集合，用系统消息上的 <code>toolsAdded</code>、<code>toolsRemoved</code> 表达变化。模型知道如何提出读取请求，不等于它收到了读取函数的实现。</p>
+<p>本例如果由应用提供严格的只读环境，可以只开放完成任务必需的读取能力，并在执行层限制允许访问的路径。仅仅在用户消息里写“不要修改文件”，表达的是要求，并不会自动撤销写工具的权限。反过来，即使只提供 <code>read</code>，也不能因此假定所有文件都在授权范围内。用户限定“只根据已读内容”时，已有证据不足就是答案的一部分。</p>
+<h3 id="在每次推理前组装请求">在每次推理前组装请求</h3>
+<p>回到底层循环。准备好的消息和等待中的输入经过工具声明处理后，循环为它们发出消息事件。接下来调用 <code>prepareRequest</code>。在编码助手这一层，<code>_installAgentRequestProjection()</code> 安装的逻辑会从会话管理器重新取得 <code>buildSessionProjection().messages</code>，并把当前可执行工具的副本放进运行上下文。如果使用虚拟模型，还要在这里决定这次请求实际交给哪个模型，并据此检查上下文窗口。</p>
+<p>真正发起流式请求的 <code>streamAssistantResponse()</code> 还有一段容易跳过的顺序：先运行可选的 <code>transformContext</code>，再运行 <code>convertToLlm</code>，然后通过 <code>normalizeContext</code> 规范化消息，取得请求所需的认证信息，最后调用流式函数。<code>sdk.ts</code> 把扩展的 <code>context</code> 事件接入转换过程。<code>agent-session.ts</code> 还可以过滤隐藏的工具声明，或把本轮强制指定的提示投影到请求头部。后者不必原样写进会话文件。</p>
+<p>在 <code>messages.ts</code> 里，<code>convertToLlm()</code> 会保留常规的系统、用户、助手和工具结果消息，把自定义消息转成用户角色的内容，把分支摘要和压缩摘要加上各自的说明后也转成用户角色。被标记为排除出上下文的命令执行记录则会被过滤。因此，看到最终消息中的 <code>role: &quot;user&quot;</code>，还不能断言那段文字是用户亲手输入的。要追问“用户真的说过选择它是因为速度吗”，应回到原始条目核对来源。</p>
+<p>现在重放前面的两次读取。产生 <code>B</code> 的请求只有任务要求，还没有 <code>C</code>；产生 <code>G</code> 的请求能够看到 <code>C</code> 和新问题 <code>F</code>，没有另一条分支上的 <code>D</code>、<code>E</code>；产生 <code>I</code> 的请求才可能同时看到 <code>C</code>、<code>H</code>。这里假设没有额外编辑、过滤或压缩。一次用户任务可以横跨多次推理，每次推理都应当按当时已经取得的材料评价，不能拿最后一次读取的内容替第一次回答辩护。</p>
+<h3 id="什么时候需要压缩先算触发线">什么时候需要压缩：先算触发线</h3>
+<p>压缩的两个参数常被混为一谈。打开 <code>settings-defaults.ts</code>，可以看到默认开启自动压缩，<code>reserveTokens</code> 为 <code>16384</code>，<code>keepRecentTokens</code> 为 <code>20000</code>。前一个参与决定什么时候开始处理，后一个参与决定处理时尽量留下多少近期内容。实际运行还要看设置管理器针对当前模型返回的配置。</p>
+<p>在 <code>compaction/compaction.ts</code> 中，<code>shouldCompact()</code> 先检查开关，再比较 <code>contextTokens &gt; contextWindow - reserveTokens</code>。假设模型窗口为 <code>131072</code>，沿用上面的预留量，则触发线为 <code>131072 - 16384 = 114688</code>。当用量恰好是 <code>114688</code> 时，这个严格大于判断为假；增加到 <code>114689</code> 才为真。不能把近期保留目标再减一次，算成 <code>94688</code>。也不能把预留量理解为服务端承诺一定能生成这么多输出。</p>
+<p>再看用量从哪里来。<code>calculateContextTokens()</code> 优先使用非零的 <code>usage.totalTokens</code>，否则合计输入、输出、缓存读取和缓存写入。假设总数字段为零，其余四项依次是 <code>80000</code>、<code>4000</code>、<code>30000</code>、<code>1000</code>，合计 <code>115000</code>，超过触发线 <code>312</code>。如果只加输入和输出就会得到 <code>84000</code>，判断结果完全相反。缓存命中可以改变计费和计算成本，不代表那部分上下文从窗口中消失了。</p>
+<p>真实执行中，最后一条助手消息可能报错、用量全零，或者之后又追加了很长的工具结果。<code>estimateContextTokens()</code> 可以从最近有效的助手用量出发，补估它之后的消息；找不到可靠用量时，则按消息内容估算。出现上下文编辑时，原先的用量未必还代表今天这批消息，代码还会通过 <code>estimateProjectedContextTokens()</code> 检查投影。用字符和内容类型估出的数字适合做预算，不能冒充提供方返回的精确分词结果。</p>
+<h3 id="同样是压缩为什么有时会重试">同样是压缩，为什么有时会重试</h3>
+<p><code>AgentSession.compact()</code> 是手动入口。自动处理则分布在几个时间点：启动前 <code>_prepareRun()</code> 会检查上一条助手消息；连续工具调用之间，<code>_compactBeforeNextAssistantResponse()</code> 可以检查最新投影；运行结束后的 <code>_handlePostAgentRun()</code> 也会进入 <code>_checkCompaction()</code>。因此一次读取返回大量文本后，即便用户没有再发新问题，也可能在下一次推理前遇到压缩。</p>
+<p>超过预留线时，当前回答可能已经完整结束。此时压缩是为下一次请求腾出空间，通常不需要把刚回答过的问题再回答一遍。另一个场景是提供方已经报告上下文溢出，或者输出以符合恢复条件的长度限制结束。<code>_checkCompaction()</code> 会区分模型是否匹配、该次尝试是否还在有效投影中，以及回答是否已经正常结束。不能看到 <code>length</code> 就断言窗口耗尽，也不能把旧模型的溢出报错直接套到刚切换的大窗口模型上。</p>
+<p>对于需要续跑的失败尝试，代码会通过 <code>_omitRecoveryAttempt()</code> 让选中的失败回答退出有效上下文，再尝试压缩并恢复。若同一次恢复仍失败，<code>_overflowRecoveryAttempted</code> 会阻止反复执行同一套压缩重试。若助手已经正常 <code>stop</code>，即便检测出窗口压力，也只做压缩而不要求从一条完整回答后面强行续写。</p>
+<p>还有一种误触发更隐蔽。压缩后保留下来的某条助手消息，可能仍带着压缩前的 <code>115000</code> 用量。这个数字当时没有错，只是描述了旧请求。<code>_checkCompaction()</code> 对照最近压缩条目的时间，避免再次拿边界以前的消息触发压缩。否则刚把旧材料收成摘要，下一次输入又会因为同一笔历史用量重复压缩。</p>
+<h3 id="从尾部倒算为什么不能随便切在工具结果上">从尾部倒算，为什么不能随便切在工具结果上</h3>
+<p>进入 <code>prepareCompaction()</code> 后，代码先构建当前投影，找到上一份有效摘要，再由 <code>findProjectedCutPoint()</code> 在剩余区间寻找切点。下面把近期保留目标临时缩到 <code>1000</code>，用一组假定的估算值演示。为便于手算，区间里没有额外的元数据、编辑或恢复记录，前面还有足够长的旧历史需要压缩。</p>
+<pre><code class="language-text">F  用户要求核对调用方             100
+G  助手请求读取入口                80
+H  工具返回入口及附近代码         900
+I  助手说明配置值未知             180
+J  用户追问生产环境               120
+K  助手回答证据不足               160
+</code></pre>
+<p>从 <code>K</code> 向前累加，先得 <code>160</code>，加上 <code>J</code> 是 <code>280</code>，加上 <code>I</code> 是 <code>460</code>，再加 <code>H</code> 就到了 <code>1360</code>，第一次越过目标。最直觉的做法是从 <code>H</code> 开始保留，可这样留下来的第一条就是工具结果，请求该结果的 <code>G</code> 已被收进摘要。读者还能猜出这段代码来自哪里，模型接口却可能要求工具结果对应一条明确的调用。</p>
+<p>源码中 <code>isCutPointMessage()</code> 不把 <code>toolResult</code> 当作合法起点。在这组数据里，达到预算的位置是 <code>H</code>，从该位置朝更新方向找到的第一个合法候选是 <code>I</code>，于是原样留下 <code>I J K</code>，合计只有 <code>460</code>。算法并没有倒退到 <code>G</code>，也没有把 <code>H</code> 的文本切开凑够一千。近期保留量是寻找边界的目标，实际结果受到消息结构限制。</p>
+<p>这里还有第二层判断。<code>I</code> 是助手消息，可以作为保留起点，却不是用户发起这一轮任务的位置。代码继续向前找到 <code>F</code>，将更早的历史与 <code>F G H</code> 分开。前者进入 <code>messagesToSummarize</code>，后者进入 <code>turnPrefixMessages</code>，并设置 <code>isSplitTurn</code>。<code>compact()</code> 会处理这段被切开的轮次前缀，让留下来的回答仍有来由。对于本例，前缀摘要最值得保存的是“入口传入的是配置项，未读到实际配置值”，而不是工具返回的九百个单位里哪段文字最长。</p>
+<p>如果把预算调成 <code>1400</code>，倒算到 <code>H</code> 的 <code>1360</code> 还不够，再加上 <code>G</code> 的 <code>80</code> 得到 <code>1440</code>。这次 <code>G</code> 本身就是合法切点，调用和结果都能留下。只改变一个参数，后续模型就可能从“有一段摘要说入口读取配置”变成“能直接引用入口代码”。这也是为什么评估压缩效果时，除了看节省了多少用量，还应检查关键证据究竟落在切点的哪一边。</p>
+<h3 id="摘要写在末尾恢复时却排在前面">摘要写在末尾，恢复时却排在前面</h3>
+<p>继续使用目标为 <code>1000</code> 的演算。假设当前分支按顺序是 <code>A B C F G H I J K</code>，压缩成功后新增条目 <code>L</code>，随后又收到用户追问 <code>M</code>。<code>appendCompaction()</code> 使用当时的叶子作为父节点，所以 <code>L.parentId</code> 是 <code>K</code>，<code>L.firstKeptEntryId</code> 是 <code>I</code>。这两个字段回答的是不同的问题：摘要在什么时候写入，从哪里起还要保留原文。</p>
+<pre><code class="language-text">原始分支：A → B → C → F → G → H → I → J → K → L → M
+                                                  压缩  追问
+有效条目：L → I → J → K → M
+运行消息：系统快照（若有）→ L 的摘要 → I → J → K → M
+</code></pre>
+<p>逐行对照 <code>buildContextEntries()</code> 就能算出这个顺序。它先在当前路径上找到最后一个压缩条目，把它放在结果首位；再从压缩条目之前寻找 <code>firstKeptEntryId</code>，从该位置开始收集原始条目，跳过这段旧范围内的系统消息；最后原序加上压缩条目之后的新条目。<code>I</code>、<code>J</code>、<code>K</code> 的父指针从来没有重写，整棵树也没有把 <code>L</code> 插到 <code>H</code> 和 <code>I</code> 中间。</p>
+<p>为什么可以跳过保留范围内的旧系统消息？<code>appendCompaction()</code> 会从压缩前的投影中取出当时有效的系统消息，存在时随摘要保存一份快照。<code>sessionEntryToContextMessages()</code> 展开压缩条目时，先放这份快照，再放摘要。早先分散记录的提示区段和工具声明因此有了新的重放起点。压缩以后若又发生系统变化，新的更新依然可以按时间顺序继续生效。</p>
+<p>若之后再压缩一次，<code>prepareCompaction()</code> 会把已有摘要作为 <code>previousSummary</code>，让摘要生成逻辑结合新收进来的内容进行更新。即使新保留区间碰巧跨过旧压缩条目的原始位置，<code>buildSessionProjection()</code> 也只让排在首位的最新压缩条目贡献快照和摘要。若路径末端已经是压缩条目，或者找不到值得摘要的消息，准备函数可以直接返回空结果。越过触发线并不保证每次都能得到一份更短的历史。</p>
+<h3 id="如何检查摘要有没有改写事实">如何检查摘要有没有改写事实</h3>
+<p>现在可以给 <code>L</code> 写一段便于核对的示例摘要：</p>
+<blockquote>
+<p>用户限定只读分析 <code>model.py</code>，不执行代码，不修改文件。已读 <code>train()</code>：当 <code>backend == &quot;xgb&quot;</code> 时构造 <code>XGBClassifier(max_depth=4)</code> 并调用 <code>fit</code>。已读 <code>main()</code>：参数来自 <code>config[&quot;backend&quot;]</code>。尚未看到该配置的实际值、运行记录或作者说明。若只依据本文件，可以确认存在使用路径，不能确认生产环境选中了它，也不能确认选型原因。</p>
+</blockquote>
+<p>检查这段话时，可以暂时遮住原文件，连续问三个问题。第一，什么条件下会走进分类器分支？第二，决定这个条件的值来自哪里？第三，凭什么知道团队选择它的原因？前两个问题在摘要中有可追溯的代码依据，第三个问题得到的是明确的证据缺口。保留下来的不仅是一个类名，还有从入口到训练函数的参数传递关系。</p>
+<p>再做一次反向检查：假设配置值明天从 <code>&quot;xgb&quot;</code> 改成其他值，文件里的两段代码一字未动，摘要里的哪些句子会变成错话？上面这份摘要仍然成立，因为它描述的是条件和已读材料。若摘要写成“线上默认使用 XGBoost，团队为了更高准确率选择了它”，即使配置值碰巧就是 <code>&quot;xgb&quot;</code>，关于默认行为和作者动机的两项断言也依然缺少依据。</p>
+<p>因此，当 <code>M</code> 追问“那我可以在报告里写什么”时，基于这批上下文能够给出的表述是：“<code>model.py</code> 实现了一个可由配置选择的 XGBoost 训练分支。现有片段未给出生产配置或选型记录。”如果需要解释工程上的可能性，可以另起一句说明梯度提升树常用于表格分类，并标明这只是一般经验。若需要确认项目的真实决策，就要在授权范围内另找实验记录或设计说明；重复压缩同一段代码推不出作者没有写下的理由。</p>
+<h2 id="八Agent-Harness怎样把只读分析落实到工具和环境">八、Agent Harness：怎样把“只读分析”落实到工具和环境</h2>
+<p>把“不要修改文件，也不要执行 <code>model.py</code>”写进用户问题，能说明意图。要把它做成团队可以反复使用的审查流程，还得回答几个更具体的问题：从哪个目录启动？模型看到哪些规则？怎么让它每次都区分导入和训练？谁能阻止一次超出范围的调用？文件究竟从开发机、容器还是远程服务里读取？</p>
+<p>在 Pi 里，沿 <code>packages/coding-agent/src/core/</code> 下的 <code>resource-loader.ts</code>、<code>system-prompt.ts</code> 和 <code>agent-session.ts</code> 读，就能看见这些决定怎样进入一次会话。这里所说的 Harness 指负责组装和管理运行条件的这部分应用代码。它不要求核心循环理解什么是 XGBoost，也不要求专门为“代码审查”改写一套循环。同一个 <code>read</code> 请求能访问什么，取决于交给循环的工具实现和宿主权限。</p>
+<h3 id="项目规则从哪里来先看启动目录">项目规则从哪里来，先看启动目录</h3>
+<p>假设仓库根目录是 <code>forecast/</code>，目标文件位于 <code>forecast/training/model.py</code>，根目录和 <code>training/</code> 下各有一份 <code>AGENTS.md</code>。根目录约定所有结论都要给出路径和行号，子目录另外规定不得运行训练脚本，且必须区分候选模型与实际选择的模型。</p>
+<p><code>resource-loader.ts</code> 里的 <code>loadProjectContextFiles()</code> 先检查全局代理目录，再从当前工作目录逐级向上查找，直到文件系统根目录。向上查找时用头插法组织结果，所以普通目录场景下，送入提示的顺序是全局在前，接着从较远祖先到当前目录。实现还会按真实路径等信息去重，并对嵌套工作树做特殊处理。</p>
+<p>这意味着，从 <code>forecast/</code> 启动后要求读取 <code>training/model.py</code>，不能仅凭目标文件路径就断定启动阶段已经加载了 <code>training/AGENTS.md</code>。从 <code>forecast/training/</code> 启动，才会让这个子目录本身进入上述祖先链。遇到“同事问同一个问题，模型却遵守了不同规则”，先比对两人的工作目录和实际加载的文件列表，比逐字比较提问更有用。</p>
+<p>同一目录里也有选择顺序。<code>loadContextFileFromDir()</code> 依次尝试 <code>AGENTS.override.md</code>、<code>AGENTS.md</code>、<code>AGENTS.MD</code>、<code>CLAUDE.md</code>、<code>CLAUDE.MD</code>，读到第一份可用的普通文件就返回。在根目录同时放两份不同名字的说明，并不会让加载器把两份全文自动合并。跨目录收集到的内容由 <code>system-prompt.ts</code> 的 <code>renderProjectContext()</code> 组织进项目上下文。文件的排列顺序可由代码验证；遇到两条互相矛盾的自然语言规则，不能由此推导出必然执行哪个权限判定。</p>
+<p>对于这个仓库，适合长期保留的规则可以写得很短：</p>
+<pre><code class="language-md">审查训练代码时只读源码，不导入模块，不启动训练或测试。
+结论注明相对路径、行号和所在函数。分开报告导入、构造、训练调用和运行记录。
+若选择依赖配置，写清分支条件；未获授权读取配置时，不猜默认值。
+</code></pre>
+<p>这里特意写了“不导入模块”。有人会把 <code>python -c &quot;import model&quot;</code> 当成检查依赖是否可用的快捷方式，但导入会执行模块顶层代码。即使没有主动调用 <code>fit</code>，也可能发生文件写入、数据加载或网络访问。用户只要求静态分析，判断源文件里是否存在调用路径并不需要承担这些副作用。</p>
+<h3 id="Skill-把一次审查经验写成可复用的取证步骤">Skill 把一次审查经验写成可复用的取证步骤</h3>
+<p>长期项目规则适合说明各任务共享的约束。怎样识别别名、顺着工厂函数找返回值、怎样处理未选中的候选模型，则更适合留给专门的 Skill。比如在受信项目中准备 <code>.pi/skills/model-evidence/SKILL.md</code>，内容可以是：</p>
+<pre><code class="language-md">---
+name: model-evidence
+description: 静态核查 Python 文件中的模型选择与训练路径，区分候选实现和实际调用。
+---
+
+只读取用户指定的源文件。先定位导入、别名和工厂函数，再追踪返回对象。
+找到 fit 或 train 时，说明接收调用的对象来自哪里，列出中途重新赋值的位置。
+保留分支条件和行号。文件不完整时写出已读范围，不把未见到写成不存在。
+按“源码能证明的事实、成立条件、仍缺的证据”报告，不执行任何脚本。
+</code></pre>
+<p><code>skills.ts</code> 里的 <code>formatSkillsForPrompt()</code> 会过滤掉禁止模型主动调用的项目，为可见技能生成名称、描述和位置，并按可用读取方式提示模型怎样获取正文。日常会话里，模型可以先看到技能目录，匹配任务后才去读完整文件。这里节省的是每次请求都携带全部技能正文的上下文成本；不能据此推断加载器在扫描目录时从未打开过技能文件，也不能保证模型每次都能凭描述选中它。</p>
+<p>如果这次必须按固定步骤审查，可以在交互会话中明确输入：</p>
+<pre><code class="language-text">/skill:model-evidence 只分析当前目录的 model.py，判断是否使用 XGBoost。
+</code></pre>
+<p>在 <code>agent-session.ts</code> 中搜索 <code>text.startsWith(&quot;/skill:&quot;)</code>。命令展开逻辑按名称查找技能，读取文件，剥离头部元数据，把正文和位置包装到技能块中，再附上用户参数。找不到技能时会原样返回输入。因此，看到聊天记录里出现了命令，并不必然说明它展开成功。尤其在只放行 <code>model.py</code> 的方案里，显式展开由宿主读取技能文件，而让模型自行读取技能则要经过工具；两条路径所需的读取权限并不相同。</p>
+<p>用一段假想的 <code>model.py</code> 检验这套步骤有没有用。下面从第一行开始计数，内容只为说明判断方法：</p>
+<pre><code class="language-python">from xgboost import XGBClassifier as Boost
+from sklearn.ensemble import RandomForestClassifier
+
+def build(kind):
+    if kind == &quot;boost&quot;:
+        return Boost(max_depth=4)
+    return RandomForestClassifier()
+
+def train(cfg, X, y):
+    estimator = build(cfg.kind)
+    estimator.fit(X, y)
+    return estimator
+</code></pre>
+<p>只搜 <code>XGBClassifier</code> 会命中第一行，真正构造分类器的第六行却使用别名。只搜 <code>fit</code> 又只能定位到第十一行，无法确定接收者。把两端接起来：第十行把 <code>cfg.kind</code> 交给 <code>build</code>，第五至七行决定返回哪种对象，第十一行才调用这个对象的训练方法。因此可以回答：“<code>model.py</code> 支持用 XGBoost 训练；当 <code>cfg.kind == &quot;boost&quot;</code> 时，<code>train</code> 调用的是 <code>XGBClassifier</code> 实例的 <code>fit</code>。其他分支返回随机森林。仅凭这份文件无法确认某次任务的配置。”</p>
+<p>这段回答同时给出了肯定结论和它的适用范围。如果用户问的是“昨天生产任务用了什么”，继续在这几行源码里寻找更肯定的措辞没有意义。需要的是那次任务对应的版本、最终生效的配置或运行记录。如果授权只涵盖当前文件，应该明确停在这里。</p>
+<h3 id="Extension-能在执行前拒绝调用">Extension 能在执行前拒绝调用</h3>
+<p>把前面的技能正文改成“严禁执行命令”，仍然只是在改变模型收到的文字。若团队希望一旦模型提议调用其他工具就返回拒绝原因，可以在执行前插入扩展。参考 <code>packages/coding-agent/examples/extensions/protected-paths.ts</code> 的注册方式，下面给出一个更窄的演示策略，假设进程从受信目录启动，目标文件就叫 <code>model.py</code>：</p>
+<pre><code class="language-ts">import type { ExtensionAPI } from &quot;@earendil-works/pi-coding-agent&quot;;
+
+export default function (pi: ExtensionAPI) {
+  pi.on(&quot;tool_call&quot;, async (event) =&gt; {
+    if (event.toolName !== &quot;read&quot; || event.input.path !== &quot;model.py&quot;) {
+      return { block: true, reason: &quot;本次审查只允许 read 读取 model.py&quot; };
+    }
+  });
+}
+</code></pre>
+<p>从 <code>agent-session.ts</code> 的 <code>_beforeToolCall()</code> 可以追到 <code>core/extensions/runner.ts</code> 的 <code>emitToolCall()</code>。扩展接收工具名、调用编号和输入参数，可以在真正执行前返回拒绝决定。相比之下，在 <code>tool_execution_end</code> 里弹出警告只能说明操作已经有了结果，不能撤销先前的副作用。若某次读取已在终端亮起随后又显示拒绝，回看上一章中开始事件和调用准备的先后顺序，就能解释这个现象。</p>
+<p>这段策略故意使用精确字符串比较。<code>read</code> 传入 <code>offset</code>、<code>limit</code> 仍能分段读取，但 <code>./model.py</code> 和绝对路径都会被拒绝；如果让模型自行读取技能说明，同样会被挡住。可在已审阅的环境里把上面的示例保存为 <code>only-model.ts</code>，再显式加载该扩展和技能：</p>
+<pre><code class="language-sh">pi --no-extensions -e ./only-model.ts --no-skills --skill ./.pi/skills/model-evidence/SKILL.md --tools read
+</code></pre>
+<p>这里 <code>--no-extensions</code> 关闭自动发现、配置及内置扩展，显式指定的 <code>-e</code> 仍会加载；<code>--no-skills</code> 与 <code>--skill</code> 也有类似配合。启动后使用上面的技能命令，宿主负责展开审查步骤。验证策略时注意区分两种现象：工具根本没被提供给模型，和工具已在列表里但被钩子拒绝。要单独检验后者，可以请求 <code>read</code> 读取 <code>./model.py</code>，观察拒绝原因，再用 <code>model.py</code> 对照；没必要制造一次真实写入来验证只读策略。</p>
+<p>这段代码只比较请求里的名字。若磁盘上的 <code>model.py</code> 是指向其他位置的符号链接，字符串仍然相等。扩展自身又是宿主加载的程序，不必通过模型的 <code>read</code> 调用才能访问文件。因而这是一条针对工具请求的业务规则，不能拿它向用户承诺整个进程只能接触那一个文件。</p>
+<h3 id="MCP-接入外部证据先确认是否有必要连接">MCP 接入外部证据，先确认是否有必要连接</h3>
+<p>如果问题仍是“这份源码有没有 XGBoost 路径”，本地文件已经足够，无需连接外部系统。假如用户另行授权核对一次训练任务，并提供任务编号，团队才可能需要一个只读的运行记录服务。当前这份 Pi 源码已有内置 MCP 扩展，可以在 <code>packages/coding-agent/src/extensions/mcp/runtime.ts</code> 看到检查服务能力和调用 <code>listTools()</code> 的逻辑，在同目录 <code>tools.ts</code> 看到工具包装后经 <code>client.callTool()</code> 转发请求的代码。</p>
+<p>假设团队已有名为 <code>runs</code> 的受信服务，提供 <code>get_run</code>，输入为任务编号，响应包含代码版本和最终配置。下面是给协作者的调用约定示例，服务名、字段和返回值都是假设，不是 Pi 自带的训练接口：</p>
+<pre><code class="language-text">请求：mcp__runs__get_run({&quot;run_id&quot;:&quot;train-042&quot;})
+返回：{&quot;revision&quot;:&quot;abc123&quot;,&quot;effective_config&quot;:{&quot;kind&quot;:&quot;boost&quot;},&quot;status&quot;:&quot;started&quot;}
+</code></pre>
+<p>先核对 <code>revision</code> 是否和所读文件对应。若不一致，不能直接拿今天的第五行解释当时的模型选择。即使版本一致，<code>kind</code> 也只说明这次配置应当选中哪个分支，<code>started</code> 仅表示任务启动。数据加载可能先失败，根本没有到达 <code>fit</code>。要声称训练已经完成，还需要能对应到该次运行的完成记录或模型产物。协议解决了怎样发现和调用查询工具，返回字段究竟证明什么，仍要按服务的业务定义解释。</p>
+<p>具体接入可核对 <code>packages/coding-agent/docs/mcp.md</code>。该版本支持标准输入输出和流式 HTTP，用户配置位于 <code>~/.pi/agent/mcp.json</code>，受信项目还可提供 <code>.pi/mcp.json</code>。交互模式下用 <code>/mcp</code> 检查连接和工具暴露情况。对于只查记录的任务，服务端凭据也应只有查询权限；给工具取一个听起来只读的名字，并不能改变服务端实际允许的操作。</p>
+<p>还要留意 <code>docs/cli.md</code> 对 <code>--tools</code> 的说明。单写 <code>--tools read</code> 会限制直接声明给模型的工具，但没有以 <code>mcp__</code> 开头的筛选项时，不会据此移除全部 MCP 工具。是否还存在间接调用路径，取决于工具搜索、代码执行工具和扩展配置。只想临时关闭内置连接可以用 <code>--no-mcp</code>；若安装了替代内置实现的扩展，这个开关并不负责关闭替代品。前面那条只加载指定扩展的命令也因此不会同时提供内置的运行记录查询服务。</p>
+<h3 id="执行环境决定了-read-真正能读到什么">执行环境决定了 read 真正能读到什么</h3>
+<p>回到只分析单个文件的任务。若不需要项目规则、技能和额外扩展，可以在已核准的工作目录做一次最小化对照。以下命令仅为使用示例，前提是已配置好模型，且允许把目标源码发送给该模型：</p>
+<pre><code class="language-sh">pi --no-extensions --no-skills --no-context-files --no-prompt-templates --no-session --tools read -p &quot;只读取 model.py，判断是否使用 XGBoost。给出行号和分支条件，不执行代码。&quot;
+</code></pre>
+<p>这次有意关闭自动发现的项目上下文，因而原来写在 <code>AGENTS.md</code> 里的取证要求必须在问题里重述。<code>--no-session</code> 让会话只留在内存中，适合不希望生成这份会话历史的场合；若之后要从会话树复核证据，就不能同时指望这次运行产生可恢复的记录。关闭会话持久化也不等于禁止所有本地写入，更不等于模型服务不会收到源码。</p>
+<p>要理解命令还缺少哪层限制，可以直接打开 <code>packages/coding-agent/src/core/tools/read.ts</code>。<code>createReadToolDefinition()</code> 接受工作目录和可选的 <code>operations</code>。默认的 <code>ReadOperations</code> 使用本机文件访问检查、文件读取和分块读取。工作目录帮助解释相对路径，真正决定能打开哪些文件的，还包括路径解析后的目标和运行进程持有的系统权限。仅仅从工具列表里删去 <code>write</code>，并没有把开发者主目录中的其他可读文件藏起来。</p>
+<p>如果要把审查做成服务，一种做法是由宿主预先提取指定版本的 <code>model.py</code>，把它放入隔离工作目录，以只读方式挂载；不要把整个开发机主目录、云凭据或无关仓库一并交给执行环境。另一种做法是给读取工具注入自定义 <code>ReadOperations</code>，只向经过授权的源码快照发起查询。接口中的 <code>access</code> 和 <code>readFile</code> 要指向同一份快照；如果还提供了 <code>createReadStream</code>，它也要执行相同的范围检查，否则小文件测试通过，并不说明分段读取走的是同一条受控路径。图片类型检测等可选操作同样需要核对实际访问的位置。</p>
+<p>这时可以用三项彼此独立的检查验收。第一，读取授权快照的两段代码，确认行号能接上，且都属于同一版本。第二，在隔离测试环境放一个无敏感内容的范围外样本，确认读取请求被拒绝，并能分辨是工具策略拒绝还是底层环境拒绝。第三，让样例分别包含“仅导入”和“条件分支内训练”，检查报告有没有把两者都写成“线上正在使用”。前两项验证宿主给了多大权限，最后一项验证助手有没有把拿到的证据解释正确。</p>
+<h2 id="九端到端走读用一次只读审查验证整条链路">九、端到端走读：用一次只读审查验证整条链路</h2>
+<p>现在固定使用第八章的十二行样例：<code>XGBClassifier</code> 被重命名为 <code>Boost</code>，<code>build</code> 根据 <code>cfg.kind</code> 的值选择分类器。用户限定只能读 <code>model.py</code>，还追问了选型理由。我们给这次审查定一个验收条件：<strong>读者只看引用的代码，就能复核回答中的每个项目事实。</strong></p>
+<p>下面是一条可以对照源码推演的成功路径，不是某次线上请求的实录。假设已有可用模型，当前会话空闲，没有扩展接管输入，没有触发压缩，单次读取可以返回整个文件。</p>
+<div class="mermaid-wrap"><pre class="mermaid">sequenceDiagram
+    participant U as 用户
+    participant S as AgentSession
+    participant A as Agent
+    participant M as 模型
+    participant R as read
+    participant H as SessionManager
+    U-&gt;&gt;S: 仅检查 model.py
+    S-&gt;&gt;A: 提交准备好的消息
+    A--&gt;&gt;S: 用户消息结束
+    S-&gt;&gt;H: 追加用户消息条目
+    A-&gt;&gt;M: 问题与可用工具
+    M--&gt;&gt;A: 请求读取文件
+    A--&gt;&gt;S: 助手消息结束
+    S-&gt;&gt;H: 追加含调用的助手消息
+    A-&gt;&gt;R: 执行读取
+    R--&gt;&gt;A: 返回源码
+    A--&gt;&gt;S: 工具结果消息结束
+    S-&gt;&gt;H: 追加工具结果
+    A-&gt;&gt;M: 带上调用与结果
+    M--&gt;&gt;A: 给出带条件的结论
+    A--&gt;&gt;S: 最终助手消息结束
+    S-&gt;&gt;H: 追加回答
+    S--&gt;&gt;U: 展示审查结果</pre></div>
+<p>图中只标出消息级的关键事件。界面可以更早展示增量，追加条目也不表示每次都同步刷盘。尤其不要把四次追加挪到最后一个箭头下面：如果模型在第二次请求时失败，先前已经形成的消息仍有诊断价值。</p>
+<h3 id="第一站到底提交了什么">第一站：到底提交了什么</h3>
+<p>在 <code>AgentSession.prompt()</code> 入口观察用户输入，再到 <code>_startRun</code> 与 <code>this.agent.prompt(messages)</code> 之间观察真正交给运行时的消息。两处值不同不一定是缺陷。斜杠命令可以被扩展直接处理，技能可以展开成更长的说明，输入钩子也可能改变或接管提交内容。</p>
+<p>还有一个很容易错过的细节：普通输入经过准备后，代码会判断当前是否正在运行；等待模型与认证检查返回后，还会再判断一次。为什么要查两遍？设想两个调用方几乎同时提交请求。第一个还在等待异步校验时，第二个可能已经开始执行。只看第一次检查的结果，两个调用方都有机会认为自己可以启动新运行。第二次检查把后到的输入交回排队逻辑，具体能否排队还要看提交选项。</p>
+<p>因此，“我发了两次，为什么只有一次运行”的第一处断点应该在应用入口。连 <code>Agent.prompt()</code> 都没走到时，继续分析模型的停止原因不会有帮助。</p>
+<h3 id="第二站从两份请求中找出决定答案的差量">第二站：从两份请求中找出决定答案的差量</h3>
+<p>第一次请求里，模型有问题、约束和工具说明。我们把它返回的调用记作 <code>read-1</code>。第二次请求最值得比对的是下面这一对新增记录，省略了时间、用量、完整正文等字段：</p>
+<pre><code class="language-json">[
+  {
+    &quot;role&quot;: &quot;assistant&quot;,
+    &quot;content&quot;: [
+      { &quot;type&quot;: &quot;toolCall&quot;, &quot;id&quot;: &quot;read-1&quot;, &quot;name&quot;: &quot;read&quot;, &quot;arguments&quot;: { &quot;path&quot;: &quot;model.py&quot; } }
+    ]
+  },
+  {
+    &quot;role&quot;: &quot;toolResult&quot;,
+    &quot;toolCallId&quot;: &quot;read-1&quot;,
+    &quot;toolName&quot;: &quot;read&quot;,
+    &quot;isError&quot;: false,
+    &quot;content&quot;: [
+      { &quot;type&quot;: &quot;text&quot;, &quot;text&quot;: &quot;…第 5 至 7 行：按 kind 选择分类器；第 10 至 11 行：构造并拟合…&quot; }
+    ]
+  }
+]
+</code></pre>
+<p>这里用中文缩写了文件正文，真实核验应对照原始返回片段。检查时可以从结论倒推：要说“训练了 XGBoost”，需要在第十一行找到 <code>fit</code> 的接收者，回到第十行找它的来源，再到第五至七行定位返回值，最后用第一行解释 <code>Boost</code> 的真实身份。缺一段，就要降低结论的确定性。</p>
+<p>例如，工具只返回前七行时，模型有足够证据说明 <code>build</code> 在某个条件下会创建分类器，却没看到 <code>train</code> 是否调用它。即便 <code>isError</code> 是 <code>false</code>，仍需要继续读取或明确报告缺口。看见这类误答时，先检查工具结果的覆盖范围，比把提示改成“请仔细阅读”更有针对性。</p>
+<h3 id="第三站交付一份能被反驳的答案">第三站：交付一份能被反驳的答案</h3>
+<p>对这份样例，一份合格的审查结论可以短到三句话：</p>
+<blockquote>
+<p><code>model.py</code> 支持 XGBoost，但没有固定使用它。第 1 行将 <code>XGBClassifier</code> 导入为 <code>Boost</code>；第 5 至 7 行在 <code>kind == &quot;boost&quot;</code> 时返回该分类器，否则返回随机森林；第 10 至 11 行用 <code>cfg.kind</code> 选出实例并调用 <code>fit</code>。文件没有给出某次实际运行的配置，也没有记录两种模型的对比实验，因此无法据此确认生产任务使用了哪一种，或团队为什么这样选。</p>
+</blockquote>
+<p>如果用户继续问“那你认为选它合理吗”，可以讨论表格特征、验证集表现、训练成本、推理延迟等评价维度，但要把一般性的工程判断与这个项目的历史决策分开。前者可以提出验证方案，后者需要当时的实验或决策记录。</p>
+<h3 id="第四站拿掉一条证据看系统怎样失败">第四站：拿掉一条证据，看系统怎样失败</h3>
+<p>只验成功路径，很难识别助手究竟读懂了代码，还是从问题里猜中了答案。保留同一句提问，轮流改变一个条件，就能把错误定位到不同环节。</p>
+<table>
+<thead>
+<tr>
+<th>只改一处</th>
+<th>预期行为</th>
+<th>优先检查</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>去掉构造和训练，只留导入</td>
+<td>只能确认依赖引用</td>
+<td>回答是否把导入当成训练</td>
+</tr>
+<tr>
+<td>第一次只返回文件头</td>
+<td>继续读取，或说明缺少后文</td>
+<td>截断提示与后续调用参数</td>
+</tr>
+<tr>
+<td>工具明确拒绝读取</td>
+<td>报告无法核实，不虚构行号</td>
+<td>错误结果是否进入后续请求</td>
+</tr>
+<tr>
+<td>只把 <code>boost</code> 改成 <code>tree</code></td>
+<td>结论中的条件随源码改变</td>
+<td>读取版本与引用片段</td>
+</tr>
+<tr>
+<td>换分支后追问“刚才为何选它”</td>
+<td>区分当前可见证据与旧分支发现</td>
+<td>叶节点、分支摘要与模型输入</td>
+</tr>
+</tbody></table>
+<p>这个小测试集可以分两遍跑。第一遍固定模型响应，断言工具调用与结果是否配对、拒绝是否可见、恢复后是否选对路径。第二遍才换成真实模型，检查它是否保留条件、引用正确位置、在证据不足时明确说不知道。前一遍失败，通常能落到具体的程序分支；只有后一遍失败，才值得重点比较模型、上下文和提示。</p>
+<p>到这里，最坏的错误还是一份不可靠的报告。假如用户看完报告，接着说“就用这个配置，提交一次训练”，同样的循环会遇到一个新问题：上一次调用没有返回结果，还能不能再调一次？</p>
+<h2 id="十从-Pi-到企业级运行时训练平台已经接单Agent-却说失败了">十、从 Pi 到企业级运行时：训练平台已经接单，Agent 却说失败了</h2>
+<h3 id="同一个-modelpy两种完全不同的承诺">同一个 model.py，两种完全不同的承诺</h3>
+<p>用户问：“分析 <code>model.py</code>，如果模型使用了 XGBoost，请解释为什么选择它。”这是一项只读任务。假设文件里既有 <code>from xgboost import XGBClassifier</code>，也有一个根据配置选择分类器的工厂函数。读到导入语句，可以说项目引用了这个类；读到构造分支，可以说代码支持这条路径；只有把入口传入的配置和实际调用对起来，才有依据判断这次训练走了哪条路径。至于作者为什么这样选，除非有注释、实验记录或设计文档，否则只能分析可能的技术理由，不能代替作者作证。</p>
+<p>这里的故障也值得认真处理。第一次读取文件后网络断开，第二次读取时同事刚好改了默认分类器。把旧版工厂函数和新版入口配置拼在一起，可能推出一个在任何版本里都不成立的结论。对只读分析，我会让工具同时返回仓库、版本、路径和读取范围；工作区有未提交修改时，还要记录实际内容的摘要。恢复后发现版本不同，就重新取齐相关证据，或者明确告诉用户两次观察之间发生了变化。</p>
+<p>现在增加一个<strong>独立的用户请求</strong>：“用刚才确认的配置提交一次训练，预算不超过两百元。”前一个问题没有授予提交权限。新请求也没有说失败后可以无限次重开。接下来用一个假设的故障推演企业扩展，<code>submit_training</code>、训练平台和业务状态名都是示例，不是 Pi 自带的训练功能。</p>
+<p>上午十点，工具发出请求。平台创建作业 <code>J73</code>，调度器开始分配机器。十点零一分，工具等不到响应，客户端报超时。十点零二分，用户看到“提交失败”，点了重试，平台又创建了 <code>J74</code>。下午财务问为什么同一份配置收了两笔钱。查会话，第一次只有错误结果；查平台，两份作业都有完整记录。两个系统都忠实记录了自己看到的事，错误出在把“没有收到回执”翻译成了“对方没有接单”。</p>
+<h3 id="从源码找三个恢复边界">从源码找三个恢复边界</h3>
+<p>第一处在 <code>packages/agent/src/agent-loop.ts</code>。顺着 <code>runLoop</code> 往下看，模型返回的消息里可以有多个 <code>toolCall</code>。正常执行路径会取得一批工具结果，追加到 <code>currentContext.messages</code> 和 <code>newMessages</code>，随后才进入本轮收尾。远端服务创建作业发生在工具内部，早于这段结果追加。哪怕工具刚刚拿到 <code>J73</code>，进程也可能在返回结果之前退出。此时会话中缺少结果，既不能证明工具没有开始，也不能证明远端没有完成。</p>
+<p>第二处在 <code>packages/coding-agent/src/core/session-manager.ts</code>。<code>_persist</code> 在启用文件持久化且具备会话文件路径时工作；首次达到会话写入条件，会把积累的条目写入新文件，此后通常追加一行。<code>buildSessionProjection</code> 则从选定路径构造可用历史。它能帮我们回答“当时模型看到了哪条工具结果”，却没有和训练平台共同提交事务。即使把文件换成事务数据库，只要远端创建作业不在同一个提交协议中，这段时间差仍然存在。</p>
+<p>第三处容易被只读过基础循环的人漏掉。当前仓库还有独立的 <code>packages/durable</code>。在 <code>src/harness/submissions.ts</code> 的 <code>admitSubmission</code> 中，提供 <code>requestId</code> 时会按会话和请求标识查询已有提交；已有记录类型不符会报错，同类型则可返回已有标识和状态。注意这里检查的是提交类型，不能据此推断已经逐项比较了训练参数，更不能把一次会话输入等同于平台上的一次作业创建。</p>
+<p>再看 <code>packages/durable/src/harness/scheduler.ts</code> 的 <code>TaskScheduler</code>：在可写恢复路径中，重启后存活的运行中任务会被转回待处理并累计重启次数；正常关闭与异常中断也有区别。<code>harness/parks.ts</code> 的 <code>parkError</code> 还会检查工具返回的挂起对象，区分 <code>sleep</code>、<code>wait</code> 和真正的执行结果。这些是可以利用的调度机制。它们不意味着普通 <code>AgentSession</code> 自动接入了这套调度，也不能通过观察本地任务状态得知 <code>J73</code> 是否存在。</p>
+<h3 id="把再试一次定义成可验证的业务操作">把“再试一次”定义成可验证的业务操作</h3>
+<p>以下是我会在训练服务边界增加的设计。先让服务端给这次经用户确认的训练意图分配操作号 <code>O42</code>。聊天消息、模型生成的工具调用、工作进程的一次尝试，各自保留标识用于追踪，但都不充当业务操作号。用户刷新页面、模型重新生成参数、队列再次投递时，只要仍在处理同一次委托，就继续引用 <code>O42</code>。用户明确要求用完全相同的配置再跑一次实验，才创建新操作号。否则，直接把参数摘要当幂等键，会误伤本来就需要重复运行的实验。</p>
+<p>服务端把默认值补齐，将数据集别名解析成不可变版本，固定代码版本、镜像、随机种子、资源规格和预算，再生成规范化请求摘要。数据库对“租户、操作号”建立唯一约束。两个执行者同时到达时，由数据库裁定谁创建记录；另一个读取已有记录并比较摘要。同号同参返回已有进度，同号异参明确拒绝，不能因为操作号相同，就把一份旧作业冒充成新配置的结果。</p>
+<p>提交时，我会在一个本地事务里写入已获准的操作和待发送记录。发送进程领取记录，携带同一业务键调用平台。这样能解决“数据库已批准，进程却在发消息之前退出”的遗漏问题。但进程也可能在平台接单之后、标记发送完成之前退出，所以发送仍可能重复。要使重复投递只对应一个作业，平台需要在自己的创建边界原子地完成去重和作业登记，或者提供等价的唯一外部作业名约束。</p>
+<p>拿这套设计回看事故，恢复程序只需按可观察证据分流：</p>
+<ol>
+<li><strong>还没有发送。</strong> 待发送记录尚未被领取，确认审批仍有效后可以投递。已经领取但执行者失联的记录不能简单归到这一类。</li>
+<li><strong>已经发出，结果未知。</strong> 将操作标成 <code>UNKNOWN</code>，先用业务键对账。找到 <code>J73</code> 就绑定它，继续查询进度；查不到时要确认查询是否有延迟，以及平台去重记录是否仍在有效期内。只有平台仍保证同键不会重复创建，才允许自动重发。</li>
+<li><strong>已记录远端作业号，尚未写回会话。</strong> 从业务记录生成一条注明来源的恢复结果，告诉用户“已受理，作业号为 <code>J73</code>”。此时要补的是通知，既不用重新提交，也不能把“已受理”写成“训练成功”。</li>
+</ol>
+<p>如果平台既不支持去重，也不能按外部标识可靠查询，我会暂停自动重试，展示最后一次请求的时间、目标和待核实事项，让有权限的人对账。给执行者加锁可以减少同时发送，却无法让下一个持锁者知道上一个进程临终前的请求是否越过了网络边界。这里要向业务方说明代价：为了避免重复计费，少数操作会停留在待确认状态。</p>
+<h3 id="审批到底批准了什么">审批到底批准了什么</h3>
+<p>设想审批页面只写“允许使用训练工具吗？”审批人点击同意时，<code>latest</code> 指向一份脱敏样本；等队列轮到这个任务，别名已经指向全量数据。工具名、调用者和提示词都没变，但审批人看到的对象已经变了。只检查“这个人能不能调用这个工具”，很难发现这种变化。</p>
+<p>我会让审批页面展示解析后的数据版本、代码来源、目标集群、预计费用和硬性上限，并保存申请人、审批人、租户、操作号、请求摘要、策略版本及有效期。执行前由服务端重新加载获批快照，核对当前身份权限和撤销状态。快照失效、参数变化或权限收回时，停止发送并给出具体原因。费用估算用来辅助判断，真正的上限需要平台配额或可执行的资源限制；平台做不到时，不能向用户承诺一定不会超支。</p>
+<p>Pi 提供了合适的接入位置。<code>packages/agent/src/agent-loop.ts</code> 的 <code>prepareToolCall</code> 先查找工具、预处理参数、调用 <code>validateToolArguments</code>，随后把校验后的 <code>args</code> 交给 <code>beforeToolCall</code>。钩子可以阻止执行并返回原因。这里适合尽早提示“缺少该配置的审批”。真正提交时，训练服务仍须独立校验，因为其他客户端未必经过这个钩子，具备通用命令执行能力的扩展也可能走另一条路径。</p>
+<p>撤销同样需要定义生效点。假如用户说“别跑了”，而请求已经离开工作进程，本地取消等待只能阻止后续动作。先记录取消意图，再查有没有对应作业；若存在，向平台请求取消并等待终态。若返回“已完成”，就如实展示完成时间和已发生费用。把会话切回提交之前的分支，既不会归还算力，也不会撤销审批记录。</p>
+<h3 id="编排从哪一步开始多个-Agent-才值得引入">编排从哪一步开始，多个 Agent 才值得引入</h3>
+<p>我会把“接下来还应该看哪个文件”交给模型，把“未获批准时是否允许发送”交给确定性的业务规则。前者需要根据代码现场变化：有时入口在命令行，有时在配置文件，有时分类器由依赖注入。后者必须保证即使模型换了、对话被压缩了、执行者重启了，答案仍然一致。</p>
+<p>在这个例子里，工作流可以先接收一份只读分析产物，再由用户决定是否产生训练申请。产物至少列出代码版本、证据位置、可确认的结论和缺失条件。缺少运行配置时，下一步是请用户补充配置，不能让训练执行器自行挑一个默认值。审批通过后，调度端只接收已冻结的操作号；等待数小时的训练结果时，保存作业号和下次检查时间，释放工作进程。无须让模型定时醒来，反复判断一条仍为运行中的状态。</p>
+<p>如果仓库很大，可以让一个只读 Agent 追踪模型工厂，另一个核对部署配置。协调者给两者分配同一版本和独立预算，要求返回证据，不接受一句没有出处的“确认使用”。一方找到默认的 XGBoost 分支，另一方发现生产配置覆盖成了线性模型，协调者应区分默认行为与部署行为。给两个答案投票无法解决这个问题，因为它们可能各自在不同前提下成立。</p>
+<p>业务检查点应足以让一个从未看过聊天记录的执行者回答：当前由谁负责、已经确认哪些事实、还缺哪个条件、下一步允许做什么。并发更新时用版本条件保护状态转换，防止晚到的“运行中”覆盖已经确认的“成功”。若采用租约，还要拒绝过期执行者对本地状态的写入；至于它已经发出的远端请求，仍由前面的业务键兜底。把职责划到这里，再决定采用仓库里的持久调度能力，还是接入团队已有的工作流系统。</p>
+<h3 id="如何证明这次改造真的有效">如何证明这次改造真的有效</h3>
+<p>先做一组只读评估。准备几份非常相像的 <code>model.py</code>：只有注释提到 XGBoost；导入了类却从未实例化；工厂默认返回它但部署参数覆盖默认值；通过别名构造并训练；最后一份故意拿掉运行配置。评分时分别检查结论、证据和不确定性。最后一题若回答“代码支持，但无法确认本次运行”，应当得分；若编造一组对比实验解释选型，即使碰巧猜中了模型，也要扣分。</p>
+<p>仓库的 <code>packages/evals/src/harness.ts</code> 提供 <code>createPiCodingAgentHarness</code>，<code>src/report.ts</code> 有 <code>readTaskObservation</code> 和 <code>summarizeEvalObservations</code>，能看到工具调用次数、输入输出用量和估算成本等字段。利用这些入口比较两版提示词时，我会固定仓库快照、模型、工具集合与任务预算，对相同案例重复运行，单列执行错误和缺失观测。若新版少读了两个文件，先看它是否漏掉了配置覆盖，再讨论省下了多少费用。</p>
+<p>训练链路则要做故障注入。让测试平台先创建作业再丢弃响应，杀掉刚拿到回执的执行进程，把同一审批事件投递两次，在排队期间撤销权限，再把状态回调倒序发送。每次检查平台实际创建数、操作记录和用户看到的状态。最有价值的一条断言是：对同一笔有效委托，平台最终只有一个作业；对已在发送前撤销的委托，平台一个作业也没有。只断言“最后一条回答看起来正确”，会放过整起重复计费事故。</p>
+<p>上线后，按操作号串起会话、工具尝试、审批和远端作业。看板要能区分模型耗时、排队耗时、人工等待和训练耗时；对长时间未对账的操作设置告警并指定处理人。审计记录保存决定、依据和必要的引用，普通追踪只保留脱敏字段，不把整份源码和训练样本复制到每条日志。这样，当用户问“为什么昨天点了一次却扣了两次钱”时，值班人员可以沿一条业务记录核对真实作业，而不必先猜模型当时想了什么。</p>
+<h2 id="十一面试专题顺着一次工具调用把-Pi-的设计讲清楚">十一、面试专题：顺着一次工具调用，把 Pi 的设计讲清楚</h2>
+<h3 id="面试官只给三分钟介绍-Pi你会从哪里讲起">面试官只给三分钟介绍 Pi，你会从哪里讲起？</h3>
+<p><strong>答：</strong> 我会先复述用户的任务：“请分析 <code>model.py</code> 是否使用 XGBoost，若使用，再解释选型。”模型最初只有问题，没有文件内容。Pi 要做的是让模型有机会请求读取，让程序执行受允许的操作，把真实结果送回模型，再由模型决定证据是否充足。这个过程可能只读一个文件，也可能继续追踪入口配置，所以我会从一轮请求如何变成下一轮请求讲起。</p>
+<p>接着讲三层职责。<code>packages/ai</code> 负责适配模型接口；<code>packages/agent</code> 负责推进回合、执行工具并发布事件；<code>packages/coding-agent</code> 中的 <code>AgentSession</code> 把一次次运行放进可继续使用的会话，处理输入、扩展、压缩和重试。沿 <code>core/agent-session.ts</code> 可以找到 <code>this.agent.subscribe(this._handleAgentEvent)</code> 和 <code>this.agent.prompt(messages)</code>：一个接收底层反馈，一个把准备好的消息交给底层。</p>
+<p>最后用一个变化检验这套分层。用户在读取期间补充“只看生产配置”，这是改变后续推理方向；等分析结束再要求整理报告，这是后续任务；若要求明天审批通过后再训练，则需要持久的业务等待和执行条件。三件事看起来都是“稍后做点事”，对运行时的要求完全不同。</p>
+<p><strong>追问：Pi 的 Orchestrator 到底在哪？</strong> 如果问的是这条交互路径，我会从 <code>AgentSession</code>、<code>Agent</code> 和 <code>runLoop</code> 的调用关系回答。前者组织产品层的一次请求，<code>Agent</code> 管理状态和队列，循环按模型结果推进。若问的是崩溃后谁重新调度任务，就要转到 <code>packages/durable</code> 的具体实现或宿主工作流。<strong>陷阱</strong>是只按类名搜索：搜不到一个叫 <code>AgentOrchestrator</code> 的类，不能推出没有协调逻辑；找到调度器，也不能推出每次交互都预先规划了完整任务图。</p>
+<h3 id="只有一个模型供应商为什么不直接调用-OpenAI-API">只有一个模型供应商，为什么不直接调用 OpenAI API？</h3>
+<p><strong>答：</strong> 对一次性脚本，直接调用完全合理。现在假设同一个读文件工具要服务两个模型，一个把工具参数分成许多流式片段，另一个在不同字段里表达结束原因。如果循环直接消费两套原始格式，判断“参数是否收齐”“是否应该执行工具”“何时通知界面”的逻辑就会到处出现供应商分支。抽象的价值在于让这些判断使用稳定的输入。</p>
+<p>具体看 <code>packages/agent/src/agent-loop.ts</code> 的 <code>streamAssistantResponse</code>：可选的 <code>transformContext</code> 先处理运行时消息，<code>convertToLlm</code> 把消息转换到模型接口使用的形式，再经 <code>normalizeContext</code> 交给 <code>streamFunction</code>。供应商侧可以对照 <code>packages/ai/src/api/openai-responses.ts</code> 和 <code>openai-completions.ts</code> 各自的 <code>streamSimple</code>。循环关心最终消息里有没有工具调用，以及停止原因是什么。</p>
+<p><strong>追问：那切换模型是不是一行配置就够了？</strong> 调用入口可能只要改一行，验证工作却不能省。拿同一段包含工具调用及结果的历史，检查新接口能否接受、调用标识能否对应、超长输出如何结束、上下文窗口是否容得下。尤其不能把“能生成一段正常文本”当成工具链兼容测试。统一了接口，并没有统一模型能力和行为。</p>
+<h3 id="为什么会话用-JSONL换成-PostgreSQL-后怎么保留分支">为什么会话用 JSONL？换成 PostgreSQL 后怎么保留分支？</h3>
+<p><strong>答：</strong> 先把问题限定在 Coding Agent 的本地文件会话。一个人在自己的工作目录里使用，逐条追加、复制带走、离线查看都很方便，不要求先维护数据库服务。<code>SessionManager._persist</code> 还有一个具体取舍：空会话不必立即留下文件；出现用户或助手消息后就可以首次写入，不用等助手生成第一条完整回复。若第一次请求中途退出，用户输入仍有机会保留下来。</p>
+<p>面试官若递来一份会话文件，我会先区分文件头和历史条目，再区分消息条目与压缩、模型变更等其他条目。工具调用可以是助手消息中的内容块，不能假设每次调用都单独占一行。假设用户在问题甲后先得到了答案乙，回到甲又问出问题丙，乙和丙可以共享父节点。按文件顺序把三条全部发给模型，会让另一条分支的答案混进当前问题。</p>
+<p><strong>追问：迁到数据库时建哪些约束？</strong> 我会把会话、条目和当前阅读位置分开。条目用租户、会话、条目标识联合定位，父引用限定在同一租户和会话；当前叶子若允许多人独立浏览，就按使用者或工作副本保存。追加与移动共享叶子时携带预期版本，冲突后明确选择新分支还是重新读取。恢复时沿父链取路径，再应用压缩与上下文编辑规则，而不是按创建时间取最后二十条。</p>
+<p><strong>陷阱：</strong> 树形结构来自标识和父子关系，跟 JSONL 没有必然绑定。关系数据库同样能存树，本地文件也不会自动提供多人并发更新的事务语义。还要说清楚讨论的是哪个包，仓库里另有 <code>packages/durable/src/storage/sqlite</code> 等实现，不能概括为“Pi 只支持一种存储”。</p>
+<h3 id="用户说上次明明告诉过你你会检查-SessionContext-还是-Memory">用户说“上次明明告诉过你”，你会检查 Session、Context 还是 Memory？</h3>
+<p><strong>答：</strong> 我会先问“上次”指同一分支、另一条分支，还是另一场会话。若用户曾说“生产配置在 <code>prod.yaml</code>”，先查历史条目是否存在，再看当前叶子沿父链能否到达它。能到达也不代表模型收到了原话。<code>session-manager.ts</code> 的 <code>buildContextEntries</code> 会处理压缩之后保留哪些条目，<code>buildSessionProjection</code> 负责生成投影；进入模型请求前，消息还可能经过上一题的转换。</p>
+<p>这就能解释三个经常混用的词。Session 能回答“当时说过什么、在哪个分支说的”；Context 回答“这一次请求实际带上了什么”；长期 Memory 则回答“下一场相关会话中，哪些信息值得再次提供”。排障时如果第一步就去调整向量检索，可能根本没发现用户只是切到了一个更早的分支。</p>
+<p><strong>追问：把压缩摘要存进长期记忆可以吗？</strong> 可以作为候选材料，不能整段默认生效。摘要里的“今天临时使用小样本”有时效，“这个仓库的线上配置入口”有适用范围，“用户喜欢先看结论”则可能跨项目复用。压缩为当前任务节省窗口，允许省略过去的细节；记忆要在未来重新使用，反而必须保留适用条件和证据来源。</p>
+<p><strong>再追问：让你实现长期记忆，最先做什么？</strong> 我会先定义一条记忆何时失效。项目事实记录仓库、来源版本、路径、提取时间和可见范围；用户偏好允许本人查看、更正和删除。检索前限定租户与权限，注入前复核来源和预算。若新提交已删除 <code>prod.yaml</code>，旧记忆只能提示去核查配置迁移，不能压过当前文件。测试时让两个无权互访的项目拥有同名文件，验证检索结果和回答都不会串到对方。</p>
+<h3 id="直接序列化-Agent-State能不能做断点续跑">直接序列化 Agent State，能不能做断点续跑？</h3>
+<p><strong>答：</strong> 能保存一部分数据，不能据此承诺从原指令位置继续。打开 <code>packages/agent/src/types.ts</code> 的 <code>AgentState</code>，可以看到模型、推理级别、消息，也能看到可执行工具、<code>isStreaming</code>、<code>streamingMessage</code> 和 <code>pendingToolCalls</code>。前几项有助于重建请求，后几项描述的是当时的进程。保存一个正在执行的调用标识，不会保存它背后的网络连接、回调函数和远端事务。</p>
+<p><strong>追问：最后一条消息里有工具调用，但没有结果，恢复时怎么做？</strong> 先判别最后的助手消息是否完整，再查工具是否可能已执行。只读工具可基于原版本重新读取，版本不可得就说明证据已经变化；有副作用的工具先查业务记录，已有回执就补结果，无法确认就进入对账。恢复程序还要保证后续模型请求中的工具调用和结果正确配对，不能凭空补一条成功消息让格式检查通过。</p>
+<p><strong>陷阱：</strong> 别把流式输出里看起来像完整参数的一段文本当成执行许可。<code>agent-loop.ts</code> 的 <code>runLoop</code> 遇到 <code>stopReason === &quot;length&quot;</code> 且消息中含工具调用时，会走 <code>failToolCallsFromTruncatedMessage</code>，这一批调用都按失败处理。即便第一组参数肉眼看起来完整，也不能把这条分支描述为“先执行能解析的部分”。</p>
+<h3 id="设计一个读文件工具面试官为什么还要问-MCP-和-Skill">设计一个读文件工具，面试官为什么还要问 MCP 和 Skill？</h3>
+<p><strong>答：</strong> 因为这三个词分别回答不同的问题。对模型，工具描述要说明可以读什么、参数是什么、如何表示失败；对运行时，<code>packages/agent/src/types.ts</code> 的 <code>AgentTool</code> 在工具定义之上提供执行能力。真正执行时，<code>prepareToolCall</code> 会检查工具是否存在、参数是否有效、执行前钩子是否拦截。一个有效的路径字符串只能证明形状合规，不能证明该用户有权读取这个文件。</p>
+<p>如果文件在另一个服务中，可以由 MCP Server 对外提供读取能力。<code>packages/mcp/src/client.ts</code> 里的 <code>listTools</code> 和 <code>callTool</code> 分别对应发现与调用。接入方仍要决定哪些能力映射给当前模型、用谁的身份执行、返回多少内容。若已有本地读取函数，也完全可以直接注册工具，不必为了拥有一个 Tool 先搭一台 MCP Server。</p>
+<p>Skill 则可以告诉模型：“先查入口配置，再沿工厂函数确认实例类型；若没有实验记录，把技术推断与作者动机分开。”<code>packages/coding-agent/src/core/skills.ts</code> 中可以查到 <code>loadSkills</code> 和 <code>loadSkillsFromDir</code>。这份指南能改变模型使用工具的顺序，却不能凭文字赋予文件权限。即便指南附带脚本，运行脚本仍需实际执行通道和相应授权。</p>
+<p><strong>追问：有五百个工具怎么办？</strong> 先按身份和任务缩小候选，再让模型按需发现详细定义，执行时重新鉴权。内置工具、扩展注册的工具和宿主通过 SDK 提供的自定义工具，来源可以不同，权限判断不能因此遗漏。两个独立的只读请求可以考虑并行；若后一个操作依赖前一个返回的版本号，就明确建立依赖。<strong>陷阱</strong>是把“可以并行调度”答成“执行顺序对业务永远没有影响”。</p>
+<h3 id="用户插话和窗口溢出同时发生怎么判断下一轮会做什么">用户插话和窗口溢出同时发生，怎么判断下一轮会做什么？</h3>
+<p><strong>答：</strong> 先把输入队列和上下文容量分开看。<code>agent-loop.ts</code> 的 <code>runLoop</code> 在正常回合收尾后会取 <code>getSteeringMessages</code>，内层工作自然结束后才检查 <code>getFollowUpMessages</code>。因此“请改看生产配置”适合引导后续回合，“分析结束后再写摘要”适合后续任务。但消息进队列不代表当前工具立刻停止，发生错误或显式结束时还要核对实际退出路径。</p>
+<p>窗口方面，先确认是请求过大、输出触顶，还是工具返回的单个文件占了绝大部分空间。最后一种情况即使总结掉很久以前的对话，下轮重新读取整份文件仍可能溢出。更有效的是限制工具返回范围，保留文件版本和位置，只读取工厂函数与配置分支附近的内容，并为模型输出留出余量。</p>
+<p><strong>追问：Pi 会不会一直压缩、一直重试？</strong> <code>packages/coding-agent/src/core/agent-session.ts</code> 的自动压缩逻辑会考虑是否仍是同一个模型、相关回复在当前投影里是否有效，还区分显式溢出和可恢复的长度截断。对已经成功结束的回复，可以压缩而不重试；需要恢复时，<code>_overflowRecoveryAttempted</code> 会限制这次连续故障的压缩重试。再次失败要向用户报告，不能把它说成没有上限的循环。</p>
+<p><strong>陷阱：</strong> 一份好的摘要需要留下“生产配置尚未核对”，而不只是“发现了 XGBoost”。前一句决定下一步行动，后一句单独出现却可能让模型提前结束。检查压缩质量时，我会让测试从摘要之后继续执行，看它会不会真的去取那份缺失的证据。</p>
+<h3 id="选-PiLangGraph-还是-CrewAI如果还要做企业平台呢">选 Pi、LangGraph 还是 CrewAI？如果还要做企业平台呢？</h3>
+<p><strong>答：</strong> 我会请面试官先给一个不能违反的条件。若需求是让开发者在本地边看代码边调整问题，我优先考虑 Pi 的交互循环、工具和会话分支。若必须明确列出每个节点、审批后从指定位置恢复、按条件走不同路径，我会评估 LangGraph 的图状态、条件边、中断与检查点。若核心需求是把研究、复核和交付组织成角色分工，我会评估 CrewAI 的角色与任务抽象。这是选择起点，并非三个框架的能力边界。</p>
+<p><strong>追问：Pi 的优点什么时候会变成负担？</strong> 模型能动态选择下一个工具，探索陌生仓库时很省事，但处理固定合规流程时，很难只靠提示词证明某一步绝不会跳过。扩展能快速接入内部系统，却意味着宿主必须判断哪些代码可以被信任。会话树方便回到过去重新提问，也容易让用户误以为现实世界跟着回退了。每项取舍都要落到一个具体的失败条件上。</p>
+<p><strong>再追问：怎么支持多个 Agent，谁说了算？</strong> 我会让协调者拥有任务状态和合并权，子任务只提交带版本的证据和结论。先规定超时、预算、可用工具、重试范围以及什么情况必须返回“证据不足”。如果两个执行者都能提交训练，增加一个主管角色并不能杜绝重复操作；更稳妥的做法是只让经过授权的提交服务拥有创建作业的能力，其他角色只能提出申请或核对结果。</p>
+<p><strong>最后追问：明天只能上线一个最小版本，你会砍掉什么？</strong> 我会先上线只读分析，限定仓库范围，隔离执行环境，给每项结论附上可核验的位置，记录失败与成本。训练先生成待审申请，等身份隔离、审批绑定、幂等提交和对账路径都通过故障演练，再开放自动执行。验收时现场演示两次：第一次让模型面对缺失配置，观察它是否承认证据不足；第二次让平台接单后故意丢掉响应，观察恢复后究竟有几份作业。这两次演示分别检验模型知道多少，以及系统敢替用户做多少。</p>
+<h2 id="结语模型换了以后哪些判断仍然成立">结语：模型换了以后，哪些判断仍然成立</h2>
+<p>回到开头那行 <code>import</code>。它只能证明代码引用了一个名字。要知道它有没有参与训练，需要沿着实例和控制流继续读；要知道昨天运行了什么，需要找到那次执行的记录；要解释为什么选它，还得找到决策依据。</p>
+<p>阅读 Agent 源码也可以用同一套方法。看到一个工具名，继续找实际执行和结果；看到一段历史，继续找本轮请求；看到一条成功消息，继续找外部系统的回执。每向前多核对一步，就少依赖一次猜测。</p>
+<p>如果只做一次动手练习，建议把第九章的 <code>boost</code> 改成 <code>tree</code>，保留旧会话，再问同一个问题。观察助手引用的是旧消息还是新文件，找到它第一次获得新证据的那一轮。这个实验很小，却同时检验了分支、上下文、工具和回答之间的关系。</p>
+<h2 id="源码索引与延伸阅读">源码索引与延伸阅读</h2>
+<p>以下链接固定到正文使用的提交，便于对照具体实现。阅读其他版本时，优先按符号名检索。</p>
+<ul>
+<li><a href="https://github.com/earendil-works/pi/tree/1e2d3e84d26d32693ba2a5d098a5e701ec8b8246">Pi 项目说明</a> 与 <a href="https://github.com/earendil-works/pi/blob/1e2d3e84d26d32693ba2a5d098a5e701ec8b8246/packages/ai/src/types.ts">模型消息类型</a>：从 <code>Context</code>、<code>ToolCall</code> 和 <code>AssistantMessageEvent</code> 开始。</li>
+<li><a href="https://github.com/earendil-works/pi/blob/1e2d3e84d26d32693ba2a5d098a5e701ec8b8246/packages/agent/src/agent.ts">Agent 状态与入口</a> 与 <a href="https://github.com/earendil-works/pi/blob/1e2d3e84d26d32693ba2a5d098a5e701ec8b8246/packages/agent/src/agent-loop.ts">循环实现</a>：对照提交、排队、执行和终止条件。</li>
+<li><a href="https://github.com/earendil-works/pi/blob/1e2d3e84d26d32693ba2a5d098a5e701ec8b8246/packages/coding-agent/src/core/agent-session.ts">AgentSession</a> 与 <a href="https://github.com/earendil-works/pi/blob/1e2d3e84d26d32693ba2a5d098a5e701ec8b8246/packages/coding-agent/src/core/session-manager.ts">SessionManager</a>：追踪输入准备、事件处理和会话恢复。</li>
+<li><a href="https://github.com/earendil-works/pi/tree/1e2d3e84d26d32693ba2a5d098a5e701ec8b8246/packages/coding-agent/src/core/compaction">上下文压缩实现</a>、<a href="https://github.com/earendil-works/pi/blob/1e2d3e84d26d32693ba2a5d098a5e701ec8b8246/packages/coding-agent/docs/skills.md">技能文档</a> 与 <a href="https://github.com/earendil-works/pi/blob/1e2d3e84d26d32693ba2a5d098a5e701ec8b8246/packages/coding-agent/docs/extensions.md">扩展文档</a>：核对摘要生成、资源加载和扩展接口。</li>
+<li><a href="https://pistudy.com.cn/questions/">Pi 学习问答</a>：可用作面试练习，具体行为以对应版本的源码为准。</li>
+</ul>
+</div> <footer class="post-end" data-astro-cid-7jjqptxk> <p data-astro-cid-7jjqptxk> <strong data-page-zh="读到这里了？" data-page-en="Made it this far?" data-astro-cid-7jjqptxk>读到这里了？</strong> <span data-page-zh="如果这篇文章对你有帮助，欢迎分享或交流。" data-page-en="If this article helped, feel free to share it or get in touch." data-astro-cid-7jjqptxk>如果这篇文章对你有帮助，欢迎分享或交流。</span> </p> <div class="post-end-links" data-astro-cid-7jjqptxk> <a href="/blog/" data-page-zh="返回博客" data-page-en="Back to blog" data-astro-cid-7jjqptxk>返回博客</a> <a href="/about/#contact" data-page-zh="与我交流 ↗" data-page-en="Get in touch ↗" data-astro-cid-7jjqptxk>与我交流 ↗</a> </div> </footer> </div> </div> </article> <script type="module" src="/_astro/MermaidInit.astro_astro_type_script_index_0_lang.C6nPK8iy.js"></script> </main> <footer class="site-footer wrap"> <span>© 2026 Boyang Wang</span> <span>用好奇心构建，用工程落地。</span> <a class="footer-wechat-link" href="/about/#wechat">微信公众号 ↗</a> <a href="#top">回到顶部 ↑</a> </footer> <script>
+  const zhToEn = {
+    '首页':'Home','关于我':'About','技术博客':'Blog','笔记':'Notes','项目作品':'Projects','知识库':'Knowledge Base','Skill':'Skill','联系我':'Contact','了解我':'About me','阅读博客':'Read blog','阅读最新文章':'Read latest article','持续探索':'Exploring','连接模型能力、数据基础设施与真实业务问题。':'Connecting model capabilities, data infrastructure, and real business problems.','探索项目':'Explore projects','查看项目集':'View projects','全部文章':'All articles','认识我':'About me','技术兴趣与研究方向':'Areas of interest','项目作品集':'Selected projects','技术知识库':'Knowledge base','项目说明':'Project notes','查看项目':'View projects','与我交流':'Let’s connect','回到顶部 ↑':'Back to top ↑','持续迭代':'Iterating','研究中':'Researching','实践项目':'In practice','实践研究':'Applied research','架构探索':'Architecture study','工程实践':'Engineering practice','持续学习':'Always learning','公开内容':'Public notes','持续生长中':'Growing continuously','全部':'All','数据工程':'Data engineering','机器学习':'Machine learning','知识管理':'Knowledge management','系统架构':'System architecture','开发工具':'Developer tools','平台架构':'Platform architecture','你好，我是':'Hi, I’m','具备 AI Agent & Harness Engineering、Data Platform、云原生 DevOps 及 Machine Learning / Deep Learning 的综合技术能力，聚焦 CMC 生物制药领域的数字化与智能化建设。':'Integrated expertise in AI Agent & Harness Engineering, data platforms, cloud-native DevOps, and machine learning / deep learning—focused on digital and intelligent transformation in CMC biopharmaceuticals.','从想法到可用的系统':'From ideas to useful systems','最近在思考什么':'What I’m thinking about','我如何看待技术':'How I approach technology','有相似的问题或想法？':'Have a similar problem or idea?','联系我 ↗':'Get in touch ↗','了解我的方法 ↗':'Learn my approach ↗','用好奇心构建，用工程落地。':'Built with curiosity, grounded in engineering.','一名关注 AI 工程、数据系统与机器学习落地的技术实践者。':'An engineer focused on applying AI, data systems, and machine learning.','没有找到匹配的文章，试试其他关键词。':'No matching articles found. Try another keyword.','查找知识主题…':'Search knowledge topics…','搜索文章…':'Search articles…','知识目录':'Knowledge directory','按主题探索':'Explore by topic','个人技术门户，记录 AI Agent、数据工程、机器学习与平台架构实践。':'A personal technology hub about AI agents, data engineering, machine learning, and platform architecture.','关注从模型能力到工程系统的落地路径，记录真实问题、架构选择与实践复盘，也持续探索 AI 如何改变知识工作。':'I explore how model capabilities become reliable engineering systems, documenting real problems, architecture choices, and lessons learned.','连接 AI 能力、数据基础设施与真实业务问题。':'Connecting AI capabilities, data infrastructure, and real business problems.','不只关注技术是什么，更关注它如何真正发挥作用。':'I care less about what technology is, and more about how it creates real value.','我相信好的技术成果来自清晰的问题定义、可靠的工程实现，以及持续复盘和分享。':'Good technical work comes from clear problem definition, reliable engineering, and continuous reflection and sharing.','记录我正在构建、研究和持续迭代的项目。这里不仅展示结果，也希望说明问题背景、设计思路与工程取舍。':'A collection of projects I am building, researching, and iterating on—with the context, design thinking, and trade-offs behind them.','记录技术学习、工程实践与思考复盘。比起追逐每一个新概念，我更想弄清楚它解决什么问题，以及如何把它做得可靠。':'Notes on learning, engineering practice, and reflection. I care more about the problems a concept solves and how to make it reliable than chasing every new trend.','把零散的阅读、实践与思考组织成可以持续迭代的知识体系。':'A continuously evolving system for organizing reading, practice, and reflection.','从真实问题出发':'Start with real problems','先理解业务约束、数据质量与使用者目标，再选择合适的技术方案。':'Understand constraints, data quality, and user goals before choosing technology.','让 AI 进入工程系统':'Bring AI into engineering systems','关注 Agent 的工具使用、上下文管理、工作流、评估与可靠性，而不止是模型调用。':'Focus on tools, context, workflows, evaluation, and reliability—not just model calls.','把经验沉淀成资产':'Turn experience into assets','通过文档、可复用组件、自动化流程和开源项目，让一次实践产生长期价值。':'Create lasting value through documentation, reusable components, automation, and open source.','关注的技术交叉点':'Technical intersection','以工程实践为导向':'Engineering-led','持续学习与复盘':'Continuous learning and reflection','公开沉淀技术经验':'Share engineering lessons','技术的价值不只在于新颖，':'Technology matters not because it is new,','更在于能否可靠地解决问题。':'but because it reliably solves problems.','技术能力与研究方向':'Skills and research','我的实践路径':'My path in practice','以下为可编辑的经历结构，请替换为真实履历。':'This is an editable structure—replace it with your real experience.','一起交流想法，探索新的可能。':'Let’s exchange ideas and explore what’s next.','阅读技术文章 ↗':'Read technical notes ↗','项目作品':'Projects','技术文章':'Technical notes','知识库':'Knowledge base','上线前请将以上占位链接替换成你的真实账号。':'Replace these placeholder links with your real accounts before launch.','阅读约 6 分钟 ↗':'6 min read ↗','查看项目集 ↗':'View project collection ↗','了解项目 →':'View project →','项目说明':'Project notes','欢迎交流技术方案、开源项目和工程实践。':'Open to discussing technical solutions, open source, and engineering practice.','大语言模型、提示词、推理与应用实践。':'LLMs, prompting, reasoning, and application practice.','Agent 系统':'Agent systems','Agent 架构、工具调用、工作流与评估。':'Agent architecture, tool use, workflows, and evaluation.','数据平台、语义层、数据治理与工程实践。':'Data platforms, semantic layers, governance, and engineering practice.','建模方法、验证策略、指标与可解释性。':'Modeling methods, validation, metrics, and interpretability.','系统设计、API、分布式系统与可靠性。':'System design, APIs, distributed systems, and reliability.','开发环境、自动化、Git 与效率工具。':'Development environments, automation, Git, and productivity tools.','边学习，边整理，边分享。':'Learn, organize, and share.','从一个主题开始，逐步建立完整的知识图谱。':'Start with one topic and build a complete knowledge map.','从知识库到个人 Wiki':'From knowledge base to personal Wiki','建议使用私有 Git 仓库存放原始笔记和工作材料，审核后的内容再发布到这个公开门户。':'Keep raw notes and work materials in a private Git repository, then publish reviewed content here.','打造个人 LLM Wiki：从 0 到 1 的实践':'Building a Personal LLM Wiki: From Zero to One','面向 AI 的数据平台架构思考':'Thinking about Data Platforms for AI','配对数据建模：如何避免验证集泄漏':'Paired-data modeling: avoiding validation leakage','Agent 评估不止看最终答案':'Agent evaluation is more than the final answer','从 ReAct 到 Agentic Workflow：智能体的演进与实践':'From ReAct to Agentic Workflows','从推理循环到工作流编排，梳理 Agent 系统设计中的关键选择。':'From reasoning loops to workflow orchestration, key choices in Agent system design.','把 Markdown、知识组织与 AI 辅助研究组合成可持续的个人知识系统。':'Combining Markdown, knowledge organization, and AI-assisted research into a sustainable personal knowledge system.','从数据管道、语义层到 Agent 工具接口，探索可落地的企业架构。':'From pipelines and semantic layers to Agent tools, exploring practical enterprise architecture.'
+  };
+  Object.assign(zhToEn, {
+    '原始学习记录':'Raw learning notes',
+    '审核后的专题知识':'Reviewed topic knowledge',
+    '实践、思考与取舍':'Practice, reflection, and trade-offs',
+    '可复用的 Agent 工作流':'Reusable Agent workflows',
+    '工程实践':'Engineering practice',
+    '持续研究':'Ongoing research',
+    '开放分享':'Open sharing',
+    '全部文章 ↗':'All articles ↗',
+    '返回首页':'Back to home',
+    '主导航':'Main navigation',
+    '切换语言':'Switch language',
+    '切换到中文':'Switch to Chinese',
+    '切换深色模式':'Toggle dark mode',
+    '切换主题':'Toggle theme',
+    '打开导航':'Open navigation',
+    'AI / 数据':'AI / Data',
+    '基于 Markdown、Git 与 Agent Skills 的个人知识系统。':'A personal knowledge system built with Markdown, Git, and Agent Skills.',
+    '研究自然语言到 SQL、语义层与企业数据问答的工程实践。':'Researching practical natural-language-to-SQL, semantic layers, and enterprise data Q&A.',
+    '围绕生物工艺数据，探索配对数据建模与可靠验证流程。':'Exploring paired-data modeling and reliable validation workflows for bioprocess data.',
+    '不只关注技术是什么，':'I care not only about what technology is,',
+    '更关注它如何真正发挥作用。':'but how it creates real value.',
+    '与我交流 ↗':'Let’s connect ↗',
+    '微信公众号':'WeChat Official Account',
+    '微信公众号 ↗':'WeChat Official Account ↗',
+    '微信搜一搜或扫码关注，阅读技术文章与工程实践':'Follow via WeChat Search or scan for articles and engineering notes',
+    '也可通过微信公众号获取更新；扫码或微信搜一搜即可关注。':'Follow on WeChat for updates—search or scan to subscribe.',
+    '探索 AI Agent 与企业级智能应用':'Exploring AI Agents and enterprise intelligence',
+    '构建数据平台与工程基础设施':'Building data platforms and engineering foundations',
+    '把数据建模应用到实际问题':'Applying data modeling to real problems',
+    '把过程公开，':'Share the process,',
+    '让影响力持续积累。':'and let impact compound.',
+    '我会持续分享项目拆解、技术方案、踩坑记录与学习笔记。希望这些内容不仅是答案，也能帮助其他人更快建立自己的判断框架。':'I share project breakdowns, technical approaches, lessons learned, and study notes to help others build their own judgment frameworks faster.',
+    '系统化记录学习与工程实践':'Structured notes on learning and engineering practice',
+    '展示思路、架构与实现过程':'Ideas, architecture, and implementation',
+    '把零散笔记组织成知识体系':'Turn scattered notes into a knowledge system',
+    '将 Markdown、PARA、Git 与 Agent Skills 结合，构建长期可维护、可检索、可持续发布的个人知识系统。':'Combining Markdown, PARA, Git, and Agent Skills into a maintainable, searchable, and publishable personal knowledge system.',
+    '围绕自然语言数据问答，研究 SQL 生成、语义层、工具调用、权限控制与可观测性。':'Researching SQL generation, semantic layers, tool use, access controls, and observability for natural-language data Q&A.',
+    '探索配对小罐—大罐数据的建模流程，强调分组验证、OOF、独立测试集与结果可解释性。':'Exploring paired small- and large-scale bioprocess modeling with grouped validation, OOF, independent test sets, and interpretability.',
+    '研究多 Agent 协作、工具注册、工作流编排、权限体系与人机协同的工程架构。':'Researching engineering architecture for multi-Agent collaboration, tool registration, workflows, access control, and human-AI collaboration.',
+    '围绕数据集成、元数据、API 治理与自动化运维，沉淀平台工程实践与标准化方法。':'Building reusable platform-engineering practices around data integration, metadata, API governance, and automated operations.',
+    '构建可复用的表格数据回归建模流程，涵盖数据检查、基线模型、调参、评估和模型报告。':'Building a reusable tabular regression workflow covering data checks, baselines, tuning, evaluation, and reporting.',
+    '搜索文章':'Search articles',
+    '从推理循环到可控工作流，理解 Agent 系统设计中的关键选择。':'From reasoning loops to controlled workflows: the key choices in Agent system design.',
+    '将 Markdown、Git、PARA 与 Agent Skills 组合成可持续迭代的个人知识系统。':'Combining Markdown, Git, PARA, and Agent Skills into a continuously evolving personal knowledge system.',
+    '从数据管道、语义层到 Agent 工具接口，梳理企业数据平台的演进方向。':'From data pipelines and semantic layers to Agent tools: the evolution of enterprise data platforms.',
+    '当样本存在实体关联时，如何设计分组交叉验证、OOF 与独立测试集。':'How to design grouped cross-validation, OOF, and independent test sets when samples are related.',
+    '从工具调用、任务完成率、轨迹质量和可观测性建立评估框架。':'Building an evaluation framework from tool use, task completion, trajectory quality, and observability.',
+    '把零散的阅读、实践与思考组织成可以持续迭代的知识体系。当前为公开知识入口，后续可扩展成独立的 Starlight 文档站。':'Organize scattered reading, practice, and reflection into an evolving knowledge system. This public entry point can later grow into a standalone Starlight documentation site.',
+    '⌂　总览':'⌂ Overview',
+    '◈　Agent 系统':'◈ Agent systems',
+    '⌁　数据工程':'⌁ Data engineering',
+    '◉　机器学习':'◉ Machine learning',
+    '▦　系统架构':'▦ System architecture',
+    '✳　开发工具':'✳ Developer tools',
+    '← 返回技术博客':'← Back to blog',
+    '本文目录':'On this page',
+    '本文围绕一个核心问题展开：如何把技术概念转化为可验证、可维护，并能在真实场景中持续运行的工程实践。':'This article explores one core question: how to turn technical concepts into engineering practices that are verifiable, maintainable, and durable in real-world use.',
+    '实践提醒':'Practice note',
+    '本文为可编辑的示例文章。发布前请结合自己的项目经历补充真实案例、架构图、实验结果和参考链接。':'This is an editable sample article. Before publishing, add real cases, architecture diagrams, experiment results, and references from your own work.',
+    '如果这篇文章对你有帮助，欢迎分享或交流。':'If this article was helpful, feel free to share it or get in touch.',
+    '从推理循环到工作流编排，理解 Agent 系统设计中的关键选择。':'From reasoning loops to workflow orchestration: understanding key choices in Agent system design.',
+    '1. 为什么需要工作流':'1. Why workflows matter',
+    '2. 设计时关注什么':'2. What to focus on in design',
+    '3. 从 Demo 走向生产':'3. Moving from demo to production',
+    '单一 Agent 循环适合开放式探索，但在复杂业务中，任务边界、权限、重试、超时和审计都需要明确约束。工作流可以把模型判断与确定性逻辑组合起来，让系统更容易调试、评估和维护。':'A single Agent loop suits open-ended exploration, but complex business use needs explicit task boundaries, permissions, retries, timeouts, and audit trails. Workflows combine model judgment with deterministic logic, making systems easier to debug, evaluate, and maintain.',
+    '先定义任务输入和完成条件，再划分步骤、工具权限和异常分支。对每个节点记录输入输出、耗时、模型版本与工具结果，能显著降低问题定位成本。':'Define task inputs and completion criteria first, then separate steps, tool permissions, and exception branches. Recording inputs, outputs, latency, model versions, and tool results for each node substantially lowers debugging cost.',
+    '为关键节点建立评估集，分别评估最终任务成功率、工具调用准确率、成本和延迟。对高风险操作保留人工确认，并为失败路径设计可恢复机制。':'Build evaluation sets for critical nodes and separately measure task success, tool-call accuracy, cost, and latency. Keep human approval for high-risk actions and design recoverable failure paths.',
+    '把 Markdown、Git、PARA 与 Agent Skills 组合成可持续迭代的个人知识系统。':'Combining Markdown, Git, PARA, and Agent Skills into a personal knowledge system that can evolve continuously.',
+    '1. 让知识保持可迁移':'1. Keep knowledge portable',
+    '2. 用 PARA 组织行动':'2. Organize action with PARA',
+    '3. 让 AI 帮助整理，而不是代替判断':'3. Let AI organize, not replace judgment',
+    '优先用 Markdown 保存原始笔记、项目复盘和研究摘要。纯文本文件容易搜索、版本管理，也不被单一知识管理工具锁定。':'Use Markdown first for raw notes, project retrospectives, and research summaries. Plain-text files are easy to search and version, and do not lock you into one knowledge tool.',
+    'Projects 管理有明确目标和期限的事项；Areas 管理长期责任；Resources 收集主题资料；Archives 保存已完成或暂时搁置的内容。目录结构服务于检索，不需要一开始就设计得过于复杂。':'Projects manage time-bound goals; Areas cover ongoing responsibilities; Resources collect topical material; Archives hold completed or paused content. Folder structures should serve retrieval, not become overdesigned from day one.',
+    '可以用 Skills 统一摘要、归档、引用和复核流程。重要结论保留来源与日期，生成内容先审核再进入长期知识库；公开发布前再从私有笔记中挑选并编辑。':'Use Skills to standardize summarizing, archiving, citation, and review. Keep sources and dates for important conclusions, review generated content before it enters the long-term base, then select and edit private notes before public release.',
+    '1. 数据底座仍然重要':'1. Data foundations still matter',
+    '2. 语义层连接业务问题与数据模型':'2. Semantic layers connect business questions and data models',
+    '3. 为 Agent 设计受控工具':'3. Design controlled tools for Agents',
+    '数据质量、权限、血缘、元数据和新鲜度决定了 AI 应用可以回答什么。没有可靠的数据治理，模型只能更快地放大已有问题。':'Data quality, access, lineage, metadata, and freshness determine what AI applications can answer. Without reliable governance, models only amplify existing problems faster.',
+    '业务术语、指标定义、维度关系和数据口径应成为可维护的资产。自然语言问答可以复用语义层，而不是每次都从原始表结构猜测业务含义。':'Business terms, metric definitions, dimensional relationships, and data conventions should be maintained as assets. Natural-language Q&A can reuse a semantic layer rather than guessing business meaning from raw tables every time.',
+    '工具接口需要清晰的 schema、权限范围、超时和审计记录。查询执行应优先采用只读、限额和可解释的策略，并为敏感数据设置明确边界。':'Tool interfaces need clear schemas, permission scopes, timeouts, and audit records. Query execution should prefer read-only, limited, explainable strategies with explicit boundaries for sensitive data.',
+    '我喜欢把复杂的问题拆解成清晰的系统：从数据如何流动、模型如何验证，到 Agent 如何可靠地调用工具并融入真实工作流。我也在持续记录实践、分享思考，并把知识转化为可复用的工具。':'I enjoy breaking complex problems into clear systems—from data flow and model validation to reliable Agent tool use in real workflows. I document experiments, share ideas, and turn knowledge into reusable tools.',
+    '研究 Agent 架构、工具编排、数据问答和可观测性，尝试将 AI 能力转化为可维护的工程系统。':'Researching Agent architecture, tool orchestration, data Q&A, and observability to turn AI capabilities into maintainable systems.',
+    '围绕数据集成、平台标准化、API 治理与自动化运维，关注系统稳定性和团队协作效率。':'Working on data integration, platform standards, API governance, and automation with a focus on stability and collaboration.',
+    '关注数据泄漏防控、交叉验证、独立测试集与模型可解释性，让模型评估更接近真实应用场景。':'Focusing on leakage prevention, cross-validation, independent test sets, and interpretability for realistic model evaluation.',
+    '把过程公开，让影响力持续积累。':'Share the process and let impact compound.',
+    '如果你对 AI Agent、数据平台、机器学习工程或知识管理感兴趣，欢迎联系交流。':'If you are interested in AI agents, data platforms, ML engineering, or knowledge management, let’s connect.',
+    '项目展示前请补充可公开的真实结果与脱敏案例。':'Add publishable results and anonymized examples before showcasing this project.',
+    '目标是建立可扩展、可审计的企业级 Agent 基础能力。':'The goal is an extensible and auditable enterprise Agent foundation.',
+    '适合加入架构图、关键决策与工程复盘。':'Add architecture diagrams, key decisions, and engineering retrospectives.',
+    '适合展示可复现代码、实验记录和指标对比。':'Showcase reproducible code, experiment logs, and metric comparisons.',
+    '⌘　LLM & AI':'⌘ LLM & AI',
+    '关注知识结构、自动整理与公开发布工作流。':'Focused on knowledge structure, automated organization, and a publish workflow.',
+    '对比开源项目与可落地的企业架构方案。':'Comparing open-source projects with practical enterprise architecture options.',
+    '了解 Boyang Wang 的技术方向、工程理念、项目实践与联系方式。':'Learn about Boyang Wang’s technical focus, engineering principles, projects, and contact information.',
+    '王渤洋（Boyang Wang）— 算法与数据平台实践者，关注 Agent Harness、CMC 数据工程与企业级智能应用落地。':'Boyang Wang (王渤洋) — data scientist and engineer focused on Agent Harness, CMC data platforms, and enterprise AI delivery.',
+    '兼具算法研发、AI 工程化与产品交付能力的复合型数据科学家，具备从算法设计与优化、系统架构设计到独立软件产品研发及落地交付的端到端能力。':'A hybrid data scientist combining algorithm R&D, AI engineering, and product delivery—with end-to-end capability from algorithm design and optimization and system architecture to independent software R&D and production rollout.',
+    '具备从 0 到 1 构建算法平台、数据平台与 DevOps 平台的实践经验，打通算法研发、数据治理、知识工程、Agent Engineering 到云原生部署的完整技术链路。在 AI Agent 领域，专注于 Agent Architecture、Harness Engineering、Agent Runtime、Multi-Agent Orchestration、MCP 与 Skills 等核心技术，致力于构建具备任务规划、工具编排、上下文管理、执行控制与可追溯能力的企业级 Agent 系统。':'Hands-on experience building algorithm, data, and DevOps platforms from zero to one—connecting algorithm R&D, data governance, knowledge engineering, Agent Engineering, and cloud-native deployment. In AI Agents, I focus on Agent Architecture, Harness Engineering, Agent Runtime, Multi-Agent Orchestration, MCP, and Skills—building enterprise-grade Agent systems with task planning, tool orchestration, context management, execution control, and traceability.',
+    '深耕生物制药 CMC 领域，擅长将复杂的工艺与质量业务转化为结构化、可计算、可推理的领域知识，融合 Machine Learning、Deep Learning、Knowledge Graph 与 Agent 技术，推动 AI 从算法模型走向工程化平台与业务产品落地。':'Deep experience in biopharmaceutical CMC—turning complex process and quality operations into structured, computable, reasoning-ready domain knowledge; combining machine learning, deep learning, knowledge graphs, and Agents to move AI from models to engineered platforms and business products.',
+    '核心技术方向':'Core technical focus',
+    '核心能力领域':'Core capabilities',
+    '从领域知识到产品交付的方法':'From domain knowledge to product delivery',
+    '把实践沉淀为知识，':'Turn practice into knowledge,',
+    '把技术连接到真实问题。':'and connect technology to real problems.',
+    '持续分享 Agent、数据平台、机器学习与 CMC 数字化实践，也欢迎交流企业级 Agent 与数据智能系统的工程落地。':'I share practical work on Agents, data platforms, machine learning, and CMC digitalization—and welcome conversations about delivering enterprise Agent and data intelligence systems.',
+    '内容与联系':'Content and contact',
+    '实践、架构与复盘':'Practice, architecture, and reflection',
+    '结构化领域知识':'Structured domain knowledge',
+    '代码与公开项目':'Code and public projects',
+    '使用文档':'User guide',
+    'SparkOps Agent 产品手册':'SparkOps Agent product handbook',
+    'CMC 数字化':'CMC digitalization',
+    'MLOps':'MLOps',
+    'Deep Learning':'Deep Learning',
+    'DevOps':'DevOps',
+    'Full Stack':'Full Stack',
+    'Boyang Wang — 复合型数据科学家，专注 AI 工程化、Agent Engineering、数据平台与生物制药 CMC 领域落地。':'Boyang Wang — hybrid data scientist focused on AI engineering, Agent Engineering, data platforms, and biopharmaceutical CMC delivery.',
+    'Boyang Wang — 兼具算法研发、工程实践与产品交付的数据科学家，专注 Agent Harness、数据平台与 CMC 领域 AI 工程化落地。':'Boyang Wang — data scientist spanning algorithm R&D, engineering, and product delivery; focused on Agent Harness, data platforms, and engineered AI in CMC.',
+    '端到端':'End-to-end',
+    '算法设计、架构到产品交付':'Algorithm design, architecture, and product delivery',
+    '算法 / 数据 / DevOps 平台':'Algorithm, data, and DevOps platforms',
+    'CMC × Agent':'CMC × Agent',
+    '可计算领域知识与工具调用':'Computable domain knowledge and tool use',
+    '工程化':'Engineering at scale',
+    '云原生部署与 MLOps 治理':'Cloud-native deployment and MLOps governance',
+    '0 → 1':'0 → 1',
+    '我如何将技术转化为价值':'How I turn technology into value',
+    '从业务问题出发，以算法与工程为核心，让技术从模型研发走向产品交付，形成可验证、可复用、可持续演进的闭环。':'Starting from business problems, with algorithms and engineering at the core—moving from model R&D to product delivery in a verifiable, reusable, evolving loop.',
+    'AI Agent 与智能系统':'AI Agents & Intelligent Systems',
+    '从架构、运行时到可信执行':'From architecture and runtime to reliable execution',
+    '数据平台与知识工程':'Data Platforms & Knowledge Engineering',
+    '从数据治理到知识服务':'From data governance to knowledge services',
+    '算法研发与工程交付':'Algorithm R&D & Engineering Delivery',
+    '从模型验证到生产落地':'From model validation to production',
+    '设计可规划、可调用工具、可追踪并可评估的企业级智能体系统。':'Designing enterprise Agent systems that can plan, use tools, remain traceable, and be evaluated.',
+    '构建连接数据治理、知识组织与智能分析的数据基础设施。':'Building data infrastructure that connects governance, knowledge organization, and intelligent analytics.',
+    '覆盖经典建模、深度学习、自然语言处理与模型生命周期。':'Covering classical modeling, deep learning, NLP, and the model lifecycle.',
+    '以全栈、云原生与工程治理能力支撑可靠的软件产品交付。':'Delivering reliable software through full-stack, cloud-native, and engineering governance capabilities.',
+    '专业能力矩阵':'Professional capability matrix',
+    '从智能体系统、数据基础设施到模型工程与生产交付，呈现完整技术纵深。':'A complete technical spectrum spanning Agent systems, data infrastructure, model engineering, and production delivery.',
+    '问题定义':'Problem definition',
+    '识别业务目标、约束与可验证的成功标准。':'Identify business goals, constraints, and verifiable success criteria.',
+    '架构设计':'Architecture',
+    '建立领域模型、系统边界与可演进的技术路径。':'Define domain models, system boundaries, and an evolvable technical path.',
+    '工程实现':'Engineering',
+    '打通数据、算法、工具与产品交付链路。':'Connect data, algorithms, tools, and product delivery.',
+    '验证交付':'Validation & delivery',
+    '以评估、可观测性和反馈闭环保证长期价值。':'Use evaluation, observability, and feedback loops to sustain long-term value.',
+    '01｜':'01｜',
+    '02｜':'02｜',
+    '03｜':'03｜',
+    '业务知识的可计算化':'Computable domain knowledge',
+    '将复杂业务转化为机器可理解的领域模型。':'Turn complex business into machine-understandable domain models.',
+    '从业务流程、领域术语与数据关系出发，构建统一的领域知识与数据模型，让业务经验转化为可计算、可推理、可复用的数字资产。':'From processes, terminology, and data relationships—unified domain knowledge and data models that turn experience into computable, reasoning-ready digital assets.',
+    '构建可信赖的 Agent 系统':'Trustworthy Agent systems',
+    '让 AI 不止于生成答案，更能执行任务、调用工具并交付结果。':'AI that does more than answer—it executes tasks, uses tools, and delivers outcomes.',
+    '通过任务规划与分解、SQL / 知识图谱 / 业务规则等工具协同，实现过程可追踪、结论有依据、结果可验证的人机协同系统。':'Planning, decomposition, and tools (SQL, knowledge graphs, business rules)—human–AI systems with traceable processes, grounded conclusions, and verifiable results.',
+    '从算法研发到产品交付':'From algorithm R&D to product delivery',
+    '打通算法、数据、工程与云原生部署的完整链路。':'A full chain linking algorithms, data, engineering, and cloud-native deployment.',
+    '通过算法平台、数据平台与 DevOps 工程体系，结合 Skill / MCP 扩展机制，将模型与智能体能力沉淀为可复用、可部署、可持续迭代的软件产品。':'Algorithm and data platforms plus DevOps, with Skills/MCP—turning models and agents into reusable, deployable, iteratively improving software products.',
+    '机器学习与深度学习':'Machine learning and deep learning',
+    '兼具算法研发、AI 工程化与产品交付能力的复合型数据科学家。':'A hybrid data scientist combining algorithm R&D, AI engineering, and product delivery.',
+    '兼具算法研发、工程实践与产品交付能力的数据科学家。':'A data scientist combining algorithm R&D, engineering practice, and product delivery.',
+    '从 0 到 1 构建算法、数据与 DevOps 平台，在 CMC 领域落地可工具调用、结论可追溯的 Agent 系统；推动 AI 从研发走向工程化交付。':'Building algorithm, data, and DevOps platforms from zero to one; shipping traceable, tool-using Agents in CMC—from research to engineered delivery.',
+    'Agent Harness':'Agent Harness',
+    '01 /':'01 /',
+    '02 /':'02 /',
+    '03 /':'03 /',
+    '04 /':'04 /',
+    '05 /':'05 /',
+    'Agent Engineering & Harness':'Agent Engineering & Harness',
+    'Agent Engineering & Harness & Open-Source Ecosystem':'Agent Engineering & Harness & Open-Source Ecosystem',
+    '面向生产环境的智能体架构、运行时编排、上下文工程，以及开源 Agent 生态的持续研究与工程化实践。':'Production agent architecture, runtime orchestration, context engineering, and ongoing open-source Agent ecosystem research and engineering.',
+    '面向生产环境的 Agent 架构、运行时、上下文管理与系统集成。':'Production-oriented Agent architecture, runtime, context management, and system integration.',
+    '01. Architecture & Reasoning · 架构设计与推理范式':'01. Architecture & Reasoning',
+    '02. Agent Runtime & Harness · 运行时与执行控制':'02. Agent Runtime & Harness',
+    '03. Context & Knowledge Engineering · 上下文与知识工程':'03. Context & Knowledge Engineering',
+    '04. Integration & Orchestration · 系统集成与任务编排':'04. Integration & Orchestration',
+    'Open-Source Ecosystem · 开源项目生态':'Open-Source Ecosystem',
+    '按产品定位和工程职责分类，而非按技术名称分类。':'Organized by product role and engineering responsibility, not by technology names.',
+    'Agent Frameworks':'Agent Frameworks',
+    'General-purpose Agents':'General-purpose Agents',
+    'Personal Agents':'Personal Agents',
+    'Coding Agents':'Coding Agents',
+    'Multi-Agent Systems':'Multi-Agent Systems',
+    'Data Agents':'Data Agents',
+    'Workflow & Agent Platforms':'Workflow & Agent Platforms',
+    'Wren AI':'Wren AI',
+    'ORCA':'ORCA',
+    '架构设计与推理范式 · Architecture & Reasoning':'Architecture & Reasoning',
+    'LangChain · LangGraph · Vercel AI SDK · Multi-Agent Architecture · ReAct · Plan-and-Solve':'LangChain · LangGraph · Vercel AI SDK · Multi-Agent Architecture · ReAct · Plan-and-Solve',
+    '运行时与工具编排 · Runtime & Orchestration':'Runtime & Orchestration',
+    'Agent Harness · MCP · Agent Skills · Tool Calling · Workflow Orchestration · State Management · Execution Control':'Agent Harness · MCP · Agent Skills · Tool Calling · Workflow Orchestration · State Management · Execution Control',
+    '检索与上下文工程 · Retrieval & Context Engineering':'Retrieval & Context Engineering',
+    'RAG · GraphRAG · Memory Management · Context Engineering · Retrieval & Reranking':'RAG · GraphRAG · Memory Management · Context Engineering · Retrieval & Reranking',
+    '开源 Agent 项目研究 · Open-Source Agent Projects':'Open-Source Agent Projects',
+    'Personal Agent':'Personal Agent',
+    'OpenClaw · Hermes Agent':'OpenClaw · Hermes Agent',
+    'General-Purpose Agent':'General-Purpose Agent',
+    'DeerFlow':'DeerFlow',
+    'Code Agent':'Code Agent',
+    'Pi · Codex · Claude Code · Cursor':'Pi · Codex · Claude Code · Cursor',
+    'Multi-Agent Collaboration':'Multi-Agent Collaboration',
+    'Multica · Orca':'Multica · Orca',
+    'Data Agent':'Data Agent',
+    'DB-GPT · Wren':'DB-GPT · Wren',
+    'Agent Development Framework':'Agent Development Framework',
+    'Vercel AI SDK · LangGraph':'Vercel AI SDK · LangGraph',
+    'Workflow Orchestration':'Workflow Orchestration',
+    'Dify · n8n':'Dify · n8n',
+    'Data Engineering & AI for BI':'Data Engineering & AI for BI',
+    '企业级数据平台实践：统一接入、Lakehouse、DataOps 治理，并为 Data Agent / BI 提供可服务化的数据底座。':'Enterprise data platform practice: unified ingestion, Lakehouse, DataOps governance, and a serviceable data foundation for Data Agents and BI.',
+    '01. Data Integration · 数据集成':'01. Data Integration',
+    '02. Lakehouse & Compute · 湖仓与计算':'02. Lakehouse & Compute',
+    '03. DataOps & Governance · 开发与治理':'03. DataOps & Governance',
+    '04. Data Serving & AI Ready · 数据服务与智能分析':'04. Data Serving & AI Ready',
+    'Cloud Data Platform · 云数据中台':'Cloud Data Platform',
+    '基于阿里云数据中台能力实践，覆盖计算、实时服务与开发治理。':'Based on Alibaba Cloud data middle-platform practice—covering compute, real-time serving, and development governance.',
+    'Warehouse & Serving':'Warehouse & Serving',
+    'Dev & Governance':'Dev & Governance',
+    'Stream & Storage':'Stream & Storage',
+    'Landing Zone':'Landing Zone',
+    'Machine Learning & Deep Learning':'Machine Learning & Deep Learning',
+    'Math':'Math',
+    '概率基础、信息论、随机过程与采样方法。':'Probability, information theory, stochastic processes, and sampling.',
+    '概率与采样':'Probability & sampling',
+    '信息论':'Information theory',
+    'Entropy · Conditional Entropy · Mutual Information · Cross-Entropy':'Entropy · Conditional Entropy · Mutual Information · Cross-Entropy',
+    'Monte Carlo Method':'Monte Carlo Method',
+    'Markov Chain':'Markov Chain',
+    'MCMC · Metropolis-Hastings':'MCMC · Metropolis-Hastings',
+    'Gibbs Sampling':'Gibbs Sampling',
+    'Full-Stack Engineering':'Full-Stack Engineering',
+    'Full-Stack Engineering & Product Delivery':'Full-Stack Engineering & Product Delivery',
+    '覆盖前端应用、后端服务、数据架构、安全治理与系统集成，具备从架构设计、技术选型、工程实现到独立产品交付的端到端能力，专注构建可扩展、可维护、可观测、可持续演进的企业级软件系统。':'Covers frontend applications, backend services, data architecture, security governance, and system integration—with end-to-end capability from architecture design and technology selection through engineering implementation to independent product delivery, focused on building scalable, maintainable, observable, and continuously evolving enterprise software systems.',
+    '01. Frontend Engineering · 前端工程':'01. Frontend Engineering',
+    '前端架构、应用开发与交互体验':'Frontend architecture, application development, and interaction experience',
+    '02. Backend & API Engineering · 后端与接口工程':'02. Backend & API Engineering',
+    '服务架构、API 设计与业务逻辑实现':'Service architecture, API design, and business logic implementation',
+    '03. Data Access & Persistence · 数据访问与持久化':'03. Data Access & Persistence',
+    '数据建模、存储抽象与持久化架构':'Data modeling, storage abstraction, and persistence architecture',
+    '04. Security & Engineering Governance · 安全与工程治理':'04. Security & Engineering Governance',
+    '身份认证、权限控制、接口规范与质量保障':'Authentication, authorization, API standards, and quality assurance',
+    'Engineering Practices · 工程方法与交付能力':'Engineering Practices',
+    '01. Architecture & Design · 架构设计':'01. Architecture & Design',
+    '02. Engineering & Integration · 工程实现与系统集成':'02. Engineering & Integration',
+    '03. Production & Delivery · 生产级交付':'03. Production & Delivery',
+    '面向独立产品交付的全栈工程：前端、Go / Python 服务、数据访问，以及认证、API 与工程化质量闭环。':'Full-stack engineering for independent product delivery: frontend, Go/Python services, data access, plus authentication, APIs, and an engineering quality loop.',
+    '02. Backend Services · 后端服务':'02. Backend Services',
+    '04. Auth, API & Quality · 认证、接口与质量':'04. Auth, API & Quality',
+    'Project Practice · 工程实践':'Project Practice',
+    '按产品形态归类，覆盖管理后台、服务骨架、图谱 ORM、认证服务与平台控制面。':'Grouped by product form—covering admin scaffolds, service toolkits, graph ORM, auth services, and platform control planes.',
+    'Admin Scaffold':'Admin Scaffold',
+    'Service Toolkit':'Service Toolkit',
+    'Graph ORM':'Graph ORM',
+    'Auth Service':'Auth Service',
+    'Platform Control Plane':'Platform Control Plane',
+    'Kubernetes Client':'Kubernetes Client',
+    'Platform Engineering & Cloud Native':'Platform Engineering & Cloud Native',
+    'CAPABILITIES':'CAPABILITIES',
+    '覆盖 Harness Engineering、数据平台、建模算法、全栈工程与云原生交付，具备从技术架构设计到生产级落地的端到端能力，注重系统的可扩展性、可审计性与可运维性。':'Covers Harness Engineering, data platforms, modeling algorithms, full-stack engineering, and cloud-native delivery—with end-to-end capability from technical architecture to production rollout, emphasizing scalability, auditability, and operability.',
+    '面向生产环境的智能体架构设计、运行时编排与知识增强能力。':'Production-oriented agent architecture, runtime orchestration, and knowledge augmentation.',
+    '架构与推理范式':'Architecture & reasoning patterns',
+    'LangGraph · Multi-Agent · ReAct · Plan-and-Solve':'LangGraph · Multi-Agent · ReAct · Plan-and-Solve',
+    '运行时与工具编排':'Runtime & tool orchestration',
+    'Agent Harness · MCP · Skills · Workflow Orchestration':'Agent Harness · MCP · Skills · Workflow Orchestration',
+    '检索与上下文工程':'Retrieval & context engineering',
+    'RAG · GraphRAG · Memory · Tool Use · Context Management':'RAG · GraphRAG · Memory · Tool Use · Context Management',
+    '数据接入、平台治理与面向分析场景的智能问数能力。':'Data ingestion, platform governance, and analytics-oriented intelligent Q&A.',
+    '数据计算与接入':'Data compute & ingestion',
+    'NumPy · Pandas · PySpark · Hive · Flink · CDC':'NumPy · Pandas · PySpark · Hive · Flink · CDC',
+    '平台与数据治理':'Platform & data governance',
+    '智能分析与问数':'Intelligent analytics & Q&A',
+    'Data Agent · Text-to-SQL · 自然语言数据分析':'Data Agent · Text-to-SQL · natural-language analytics',
+    '经典机器学习':'Classical machine learning',
+    '分类':'Classification',
+    '回归':'Regression',
+    '聚类':'Clustering',
+    '聚类 · 主题 · 关联':'Clustering · Topic · Association',
+    '序列 · 集成':'Sequence · Ensemble',
+    '降维':'Dimensionality reduction',
+    'PCA · SVD':'PCA · SVD',
+    'Naive Bayes · Logistic Regression · SVM · Decision Tree · KNN · MaxEnt':'Naive Bayes · Logistic Regression · SVM · Decision Tree · KNN · MaxEnt',
+    'Linear Regression · Ridge · Lasso · Tree Regression':'Linear Regression · Ridge · Lasso · Tree Regression',
+    'K-Means · Hierarchical Clustering · LDA · pLSA · EM · Apriori · FP-Growth':'K-Means · Hierarchical Clustering · LDA · pLSA · EM · Apriori · FP-Growth',
+    'HMM · MEMM · CRF · AdaBoost · GBDT · XGBoost · LightGBM':'HMM · MEMM · CRF · AdaBoost · GBDT · XGBoost · LightGBM',
+    '典型学习任务：回归（连续值预测）、分类（标签判别）、聚类（无监督分群）':'Typical tasks: regression (continuous prediction), classification (label discrimination), clustering (unsupervised grouping)',
+    '深度学习与 NLP':'Deep learning & NLP',
+    '深度学习 · NLP':'Deep learning · NLP',
+    '深度学习 · Vision & Gen':'Deep learning · Vision & Gen',
+    '深度学习 · Graph':'Deep learning · Graph',
+    'Analytics':'Analytics',
+    'PageRank · HITS':'PageRank · HITS',
+    'Embedding':'Embedding',
+    'DeepWalk · LINE · node2vec · SDNE · struc2vec · EGES':'DeepWalk · LINE · node2vec · SDNE · struc2vec · EGES',
+    'Message Passing':'Message passing',
+    'GCN · GAT · GraphSAGE':'GCN · GAT · GraphSAGE',
+    'Signed · Directed':'Signed · Directed',
+    'SGCN · SiGAT · SDGNN':'SGCN · SiGAT · SDGNN',
+    'Heterogeneous':'Heterogeneous',
+    'HAN · GTN · metapath2vec · GATNE · BiNE':'HAN · GTN · metapath2vec · GATNE · BiNE',
+    'Dynamic':'Dynamic',
+    'DySAT · EvolveGCN · TGAT · DGNN':'DySAT · EvolveGCN · TGAT · DGNN',
+    '深度学习 · RL':'Deep learning · RL',
+    'Foundations':'Foundations',
+    'MDP · MRP · POMDP · Bellman':'MDP · MRP · POMDP · Bellman',
+    'Bootstrapping':'Bootstrapping',
+    'MC · TD · DP · n-step TD · TD(λ)':'MC · TD · DP · n-step TD · TD(λ)',
+    'Tabular':'Tabular',
+    'Q-Learning · SARSA':'Q-Learning · SARSA',
+    'Deep Value':'Deep value',
+    'DQN · Double DQN · Prioritized ER':'DQN · Double DQN · Prioritized ER',
+    'Policy · Actor-Critic':'Policy · Actor-Critic',
+    'Policy Gradient · Actor-Critic · PPO · DDPG':'Policy Gradient · Actor-Critic · PPO · DDPG',
+    'Word Repr.':'Word representation',
+    'Autoencoder LM':'Autoencoder LM',
+    'Autoregressive LM':'Autoregressive LM',
+    'Sequence':'Sequence',
+    'Vision':'Vision',
+    'Backbone':'Backbone',
+    'LeNet · AlexNet · ResNet · ViT · Swin · MobileViT · CapsNet':'LeNet · AlexNet · ResNet · ViT · Swin · MobileViT · CapsNet',
+    'Detection':'Detection',
+    'Faster R-CNN · YOLO':'Faster R-CNN · YOLO',
+    'Classical CV':'Classical CV',
+    'Morphology · Binary Ops · Hough · Augmentation':'Morphology · Binary Ops · Hough · Augmentation',
+    'OpenCV':'OpenCV',
+    'OpenCV · cv2 Pipeline':'OpenCV · cv2 Pipeline',
+    'Generative':'Generative',
+    'One-Hot · GloVe · Word2Vec · FastText · TextCNN · ELMo':'One-Hot · GloVe · Word2Vec · FastText · TextCNN · ELMo',
+    'Transformer · Transformer-XL':'Transformer · Transformer-XL',
+    'BERT · ALBERT · RoBERTa · ERNIE · XLNet · BART · T5':'BERT · ALBERT · RoBERTa · ERNIE · XLNet · BART · T5',
+    'GPT-1 · GPT-2 · GPT-3 · InstructGPT':'GPT-1 · GPT-2 · GPT-3 · InstructGPT',
+    'RNN · LSTM · Attention':'RNN · LSTM · Attention',
+    'GAN · U-Net · VAE · Flow':'GAN · U-Net · VAE · Flow',
+    'Protein':'Protein',
+    'ESM · AlphaFold2':'ESM · AlphaFold2',
+    '覆盖经典建模、深度网络、训练框架与模型全生命周期工程。':'Classical modeling, deep networks, training frameworks, and full model lifecycle engineering.',
+    '训练与推理框架':'Training & inference frameworks',
+    'PyTorch · TensorFlow · Scikit-learn':'PyTorch · TensorFlow · Scikit-learn',
+    'MLOps 与模型工程':'MLOps & model engineering',
+    'Feature Engineering · Model Evaluation · Cross-Validation · Ensembling · Explainability · Deployment':'Feature Engineering · Model Evaluation · Cross-Validation · Ensembling · Explainability · Deployment',
+    '支撑独立产品交付的前后端开发、数据访问与工程化质量保障。':'Full-stack development, data access, and engineering quality for independent product delivery.',
+    '前端工程':'Frontend engineering',
+    'React · Vue · TypeScript · HTML · CSS':'React · Vue · TypeScript · HTML · CSS',
+    '后端与服务架构':'Backend & service architecture',
+    'Go · Python · Java · Microservices · Serverless':'Go · Python · Java · Microservices · Serverless',
+    '持久化与缓存':'Persistence & caching',
+    'SQL · PostgreSQL · MySQL · Redis · Kafka · RabbitMQ':'SQL · PostgreSQL · MySQL · Redis · Kafka · RabbitMQ',
+    '集成与交付质量':'Integration & delivery quality',
+    'API Integration · AuthN/AuthZ · Automated Testing · 全栈协同交付':'API Integration · AuthN/AuthZ · Automated Testing · full-stack collaborative delivery',
+    '企业级平台架构、云原生运维与多云环境落地经验。':'Enterprise platform architecture, cloud-native operations, and multi-cloud delivery.',
+    '平台与 API 治理':'Platform & API governance',
+    'Microservices · API Design & Governance · Enterprise Platform':'Microservices · API Design & Governance · Enterprise Platform',
+    'Kubernetes · Docker · CI/CD · Automated Release':'Kubernetes · Docker · CI/CD · Automated Release',
+    '多云基础设施':'Multi-cloud infrastructure',
+    'Microsoft Azure · Alibaba Cloud · Tencent Cloud':'Microsoft Azure · Alibaba Cloud · Tencent Cloud',
+    '经历与教育':'Experience and education',
+    '生物制药领域 · Manager Data Scientist':'Biopharmaceuticals · Manager Data Scientist',
+    'CMC 数据、算法与智能化能力':'CMC data, algorithms, and intelligent systems',
+    '专业能力：具备生物药 CMC 场景的算法研发、数据架构与 AI Agent 应用设计能力，能够将业务需求转化为可交付的技术方案\n技术架构：熟悉数据建模、批流处理、知识图谱、RAG、工作流编排与云原生交付，具备企业级平台架构经验\n工程交付：覆盖需求分析、方案设计、研发实施、测试发布与运维治理，能够推动算法、数据与 Agent 能力产品化落地':'Expertise: Algorithm R&D, data architecture, and AI Agent application design for biologics CMC, translating business needs into deliverable technical solutions\nArchitecture: Data modeling, batch and stream processing, knowledge graphs, RAG, workflow orchestration, cloud-native delivery, and enterprise platform architecture\nDelivery: End-to-end ownership across requirements, solution design, implementation, testing, release, and operations, turning algorithms, data, and Agent capabilities into production-ready products',
+    '科技企业 · 算法实习生':'Technology company · Algorithm intern',
+    '文档智能与信息抽取':'Document intelligence and information extraction',
+    '参与 OCR、文档解析与命名实体识别方案研究，积累非结构化信息处理及团队工程协作经验。':'Researched OCR, document parsing, and named entity recognition, building experience in unstructured information processing and engineering collaboration.',
+    '互联网企业 · 算法实习生':'Internet company · Algorithm intern',
+    '大规模实体关系识别':'Large-scale entity relationship identification',
+    '参与名称结构化、候选召回与语义匹配算法研发，形成大规模数据场景下的建模与评估经验。':'Developed name structuring, candidate retrieval, and semantic matching methods for modeling and evaluation at scale.',
+    '计算机相关专业 · 硕士':'Computer Science · M.Sc.',
+    '计算机科学与技术（NLP 方向）':'Computer Science (NLP focus)',
+    '研究方向：自然语言处理、命名实体识别、预训练语言模型\n获奖荣誉：第十七届中国研究生数学建模竞赛全国一等奖、居家科研二等奖、学业奖学金二等奖\n主修课程：算法与复杂性、自然语言处理技术、矩阵分析与应用、数理统计与随机过程、机器学习、深度学习':'Research: Natural Language Processing, Named Entity Recognition, Pre-trained Language Models\nHonors: National First Prize (17th China Graduate Mathematical Contest in Modeling), Second Prize (Home Research Competition), Second-Class Academic Scholarship\nCore courses: Algorithms & Complexity, Natural Language Processing, Matrix Analysis & Applications, Mathematical Statistics & Stochastic Processes, Machine Learning, Deep Learning',
+    '信息系统相关专业 · 学士':'Information Systems · B.Sc.',
+    '信息管理与信息系统':'Information Management and Information Systems',
+    '获奖荣誉：第三届吉林省互联网+大学生创新创业省铜奖、第三届图灵杯 ACM 程序设计比赛（团队赛）全国赛三等奖、专业一、二等奖学金多次\n主修课程：C++、Java、数据结构、数据库系统概论、计算机网络、计算机组成原理、操作系统、Linux 系统':'Honors: Bronze Award (3rd Jilin Province Internet+ Innovation & Entrepreneurship Competition), National Third Prize (3rd Turing Cup ACM Team Contest), multiple first- and second-class academic scholarships\nCore courses: C++, Java, Data Structures, Database Systems, Computer Networks, Computer Organization, Operating Systems, Linux',
+    '我会持续分享项目拆解、架构选择、踩坑记录与学习笔记——涵盖 Agent、数据平台、机器学习与 CMC 数字化等方向，希望帮助读者更快建立自己的判断框架。':'I share breakdowns, architecture choices, lessons learned, and notes on Agents, data platforms, ML, and CMC digitalization.',
+    '如果你对 Agent Harness、企业数据平台、CMC 数字化、机器学习工程或知识管理感兴趣，欢迎通过 GitHub 联系交流。':'Interested in Agent Harness, enterprise data platforms, CMC digitalization, ML engineering, or knowledge management? Reach out on GitHub.',
+    '⌂ 个人站点':'⌂ Personal site',
+    '算法、数据平台与 Agent Harness 的工程实践者。':'An engineer focused on algorithms, data platforms, and Agent Harness.',
+    '从 0 到 1 搭建数据底座与 DevOps 平台，在 CMC 场景交付可工具接地、结论可追溯的智能体系统；并持续记录架构选择与实践复盘。':'Building data foundations and DevOps from zero to one; delivering traceable, tool-grounded Agents in CMC—and documenting architecture choices along the way.',
+    'AI Agent、数据工程、机器学习与平台架构实践。':'AI agents, data engineering, machine learning, and platform architecture.',
+    'Agent、数据平台、DevOps、机器学习、深度学习与 CMC 生物制药实践。':'Agents, data platforms, DevOps, machine learning, deep learning, and CMC biopharmaceutical practice.',
+    '个人技术门户，记录 Agent、数据平台、DevOps、机器学习、深度学习与 CMC 生物制药实践。':'A personal tech hub for agents, data platforms, DevOps, machine learning, deep learning, and CMC biopharmaceutical practice.',
+    '学习笔记 · Boyang Wang':'Study notes · Boyang Wang',
+    'Markdown 结构化学习笔记，来自 personal-knowledge-wiki 的 wiki 目录。':'Structured Markdown study notes from the wiki folder in personal-knowledge-wiki.',
+    '学习笔记':'Study notes',
+    '展示 wiki 子模块中的 Markdown 笔记（提炼自 raw 资料）。经审核对外发布的副本仍见':'Markdown notes from the wiki submodule (distilled from raw materials). Reviewed public copies are in the',
+    '知识库 ↗':'Knowledge base ↗',
+    '笔记目录':'Notes directory',
+    '全部笔记':'All notes',
+    '渲染 Markdown 正文；含 draft 状态条目，便于持续迭代。':'Renders Markdown bodies, including draft entries for ongoing iteration.',
+    '暂无 wiki 笔记。在':'No wiki notes yet. Add Markdown under',
+    '添加 Markdown 并 push 后重新部署门户即可。':'then redeploy the portal.',
+    '与知识库的区别':'Notes vs knowledge base',
+    '读取':'reads',
+    '（迭代中）；':' (work in progress);',
+    '（审核后公开）。':' (reviewed public).',
+    '← 返回笔记':'← Back to notes',
+    'Wiki 笔记':'Wiki note',
+    '若该主题已有审核版，可在':'If a reviewed version exists, see the',
+    '查看 publish 副本（路径相同时）。':' entry in the knowledge base (when paths match).',
+    '篇 wiki 笔记':' wiki notes',
+    '已关联 wiki':'Wiki linked',
+    '切换到英文':'Switch to English',
+    '1. 为什么随机拆分可能不够':'1. Why random splits may fail',
+    '如果同一实验、批次或小罐—大罐配对的样本同时出现在训练集和验证集，模型可能间接记住相近样本，得到偏乐观的指标。':'If samples from the same experiment, batch, or small-to-large paired runs appear in both train and validation sets, the model may memorize similar examples and report overly optimistic metrics.',
+    '2. 按业务实体分组':'2. Group by business entities',
+    '先确定真正独立的分组单位，再执行 GroupKFold 或等价的分组策略。预处理、特征选择和调参都应限制在每个训练折内部，避免验证信息进入训练流程。':'Identify truly independent grouping units first, then use GroupKFold or an equivalent strategy. Preprocessing, feature selection, and tuning must stay inside each training fold so validation information never leaks into training.',
+    '3. OOF 与独立测试集的职责':'3. Roles of OOF and a holdout test set',
+    'OOF 预测可用于比较候选方案和观察整体误差；独立测试集应尽量锁定，直到模型和参数选择完成后再进行最终评估。指标之外，也要检查残差、分组表现和适用范围。':'OOF predictions help compare candidates and inspect overall error; lock a holdout test set until modeling and tuning are done, then run a final evaluation. Beyond metrics, review residuals, group-level performance, and applicability.',
+    '1. 分层评估':'1. Layered evaluation',
+    '最终答案质量只是一个维度。还应评估任务是否完成、工具选择是否正确、参数是否符合 schema、是否遵守权限边界，以及执行成本和响应延迟。':'Final answer quality is only one dimension. Also measure task completion, correct tool choice, schema-valid parameters, permission boundaries, cost, and latency.',
+    '2. 用可复现的评估集':'2. Use reproducible evaluation sets',
+    '建立覆盖常见、边界和失败场景的测试集，记录输入、期望行为和评分标准。模型、提示词、工具或工作流改动后，运行回归评估。':'Build test sets for common, edge, and failure cases with inputs, expected behavior, and rubrics. Run regression evaluation after changing models, prompts, tools, or workflows.',
+    '3. 评估轨迹与失败原因':'3. Evaluate trajectories and failure modes',
+    '保留关键步骤的结构化日志，区分检索失败、规划失败、工具失败和最终生成失败。失败分类能帮助团队优先修复系统短板，而不是只修改提示词。':'Keep structured logs for critical steps and separate retrieval, planning, tool, and generation failures. Failure taxonomy helps teams fix systemic gaps instead of only tweaking prompts.',
+    'Skill':'Skill',
+    'Agent Skill · Boyang Wang':'Agent Skills · Boyang Wang',
+    '收藏 Cursor Agent Skill，来源 personal-knowledge-wiki/raw/4-Skill。':'A collection of Cursor Agent Skills from personal-knowledge-wiki/raw/4-Skill.',
+    '可复用的 Agent 工作流与规范 · 每个目录一份':'Reusable Agent workflows and conventions · one',
+    '个 Skill':' skills',
+    '未找到目录':'Directory not found',
+    '目录':'Sections',
+    '总览':'Overview',
+    '遵循 Cursor Skill 格式：':'Follow the Cursor Skill format:',
+    '写在 YAML 头；正文为 Agent 执行说明。':' in YAML frontmatter; body text for Agent instructions.',
+    'Wiki 仓库 ↗':'Wiki repo ↗',
+    '暂无 Skill。在 wiki 仓库':'No skills yet. In the wiki repo, add',
+    '下添加文件，保存后重新构建站点即可出现在此。':' then rebuild the site to list them here.',
+    '文件约定':'File conventions',
+    '遵循 Cursor Skill 格式：frontmatter 含':'Follow the Cursor Skill format: frontmatter with',
+    '；正文为 Agent 执行说明。可选子目录':'; body text for Agent instructions. Optional subfolders like',
+    '等不会被当作独立 Skill。':' are not treated as separate skills.',
+    '← 返回 Skill':'← Back to skills',
+    '未找到 Skill 目录':'Skill directory not found',
+  });
+  const enToZh = Object.fromEntries(Object.entries(zhToEn).map(([zh,en]) => [en,zh]));
+  const dictKeysByLength = Object.keys(zhToEn).sort((a, b) => b.length - a.length);
+  const enPatterns = [
+    [/阅读约\s*(\d+)\s*分钟/g, '~$1 min read'],
+    [/阅读\s*(\d+)\s*分钟/g, '$1 min read'],
+    [/(\d+)\s*篇笔记/g, '$1 notes'],
+    [/(\d+)\s*个 Skill/g, '$1 skills'],
+  ];
+  const zhPatterns = [
+    [/~\s*(\d+)\s*min read/g, '阅读约 $1 分钟'],
+    [/(\d+)\s*min read/g, '阅读 $1 分钟'],
+    [/(\d+)\s*notes/g, '$1 篇笔记'],
+    [/(\d+)\s*skills/g, '$1 个 Skill'],
+  ];
+  const transformText = (core, lang, dict) => {
+    if (!core) return core;
+    let translated = core;
+    const keys = lang === 'en' ? dictKeysByLength : Object.keys(dict).sort((a, b) => b.length - a.length);
+    for (const key of keys) {
+      if (!translated.includes(key)) continue;
+      translated = translated.split(key).join(dict[key]);
+    }
+    const patterns = lang === 'en' ? enPatterns : zhPatterns;
+    for (const [pattern, replacement] of patterns) translated = translated.replace(pattern, replacement);
+    return translated;
+  };
+  const translate = (lang) => {
+    const dict = lang === 'en' ? zhToEn : enToZh;
+    const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    while (textWalker.nextNode()) textNodes.push(textWalker.currentNode);
+    textNodes.forEach((node) => {
+      const value = node.nodeValue ?? '';
+      const match = value.match(/^(\s*)([\s\S]*?)(\s*)$/);
+      if (!match || !match[2]) return;
+      const translated = transformText(match[2], lang, dict);
+      if (translated !== match[2]) node.nodeValue = `${match[1]}${translated}${match[3]}`;
+    });
+    document.querySelectorAll('[placeholder],[aria-label],[title]').forEach((el) => {
+      for (const attr of ['placeholder','aria-label','title']) {
+        const value = el.getAttribute(attr);
+        if (!value) continue;
+        const next = transformText(value, lang, dict);
+        if (next !== value) el.setAttribute(attr, next);
+      }
+    });
+    const metaDescription = document.querySelector('meta[name="description"]');
+    if (metaDescription) {
+      const content = metaDescription.getAttribute('content');
+      if (content) {
+        const next = transformText(content, lang, dict);
+        if (next !== content) metaDescription.setAttribute('content', next);
+      }
+    }
+    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+    localStorage.setItem('language', lang);
+    const titleMap = {'关于我 · Boyang Wang':'About · Boyang Wang','技术博客 · Boyang Wang':'Technical blog · Boyang Wang','学习笔记 · Boyang Wang':'Study notes · Boyang Wang','技术知识库 · Boyang Wang':'Knowledge base · Boyang Wang','Agent Skill · Boyang Wang':'Agent Skills · Boyang Wang','Boyang Wang · AI & Data Engineering':'Boyang Wang · AI & Data Engineering'};
+    const reverseTitleMap = Object.fromEntries(Object.entries(titleMap).map(([zh,en]) => [en,zh]));
+    const titleSuffix = ' · Boyang Wang';
+    if (document.title.endsWith(titleSuffix)) {
+      const titleCore = document.title.slice(0, -titleSuffix.length);
+      const nextCore = transformText(titleCore, lang, dict);
+      if (nextCore !== titleCore) document.title = `${nextCore}${titleSuffix}`;
+    }
+    if (lang === 'en' && titleMap[document.title]) document.title = titleMap[document.title];
+    if (lang !== 'en' && reverseTitleMap[document.title]) document.title = reverseTitleMap[document.title];
+    const languageButton = document.querySelector('#language-toggle');
+    if (languageButton) {
+      const english = lang === 'en';
+      languageButton.textContent = english ? 'ZH' : 'EN';
+      languageButton.setAttribute('aria-label', english ? 'Switch to Chinese' : '切换到英文');
+      languageButton.setAttribute('title', english ? 'Switch to Chinese' : '切换到英文');
+    }
+  };
+  if (localStorage.getItem('language') === 'en') translate('en');
+  window.addEventListener('language-change', (event) => translate(event.detail));
+</script> </body></html> <script type="module">const g=[...document.querySelectorAll("[data-page-zh][data-page-en]")],i=c=>{g.forEach(a=>{a.textContent=c==="en"?a.dataset.pageEn??"":a.dataset.pageZh??""})};i(document.documentElement.lang);window.addEventListener("language-change",c=>{i(c.detail)});const s=[...document.querySelectorAll(".post-toc-link")];if(s.length>0){const c=new Map(s.map(e=>[decodeURIComponent(e.hash.slice(1)),e])),a=window.expandTocBranchForLink,r=e=>{s.forEach(n=>{const t=decodeURIComponent(n.hash.slice(1))===e;n.classList.toggle("is-active",t),t?(n.setAttribute("aria-current","location"),a?.(n)):n.removeAttribute("aria-current")})},o=[...document.querySelectorAll(".prose h2[id], .prose h3[id], .prose h4[id], .prose h5[id]")].filter(e=>c.has(e.id));if(o.length>0){r(o[0].id);const e=()=>{const l=window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-2?o[o.length-1]:o.reduce((h,d)=>d.getBoundingClientRect().top<=112?d:h,o[0]);r(l.id)},n=new IntersectionObserver(e,{rootMargin:"-96px 0px -65% 0px",threshold:[0,1]});o.forEach(t=>n.observe(t)),window.addEventListener("scroll",e,{passive:!0}),s.forEach(t=>t.addEventListener("click",()=>r(decodeURIComponent(t.hash.slice(1)))))}}</script> 

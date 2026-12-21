@@ -1,0 +1,3166 @@
+<!DOCTYPE html><html lang="zh-CN"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="从一次只读代码审查出发，沿 Pi 源码追踪模型请求、工具执行、事件流与会话恢复，再用一次提交超时解释 Agent Runtime 和工作流引擎的职责边界。"><meta id="theme-color" name="theme-color" content="#f5f7fb"><script>
+      {
+        const LIGHT_THEME_COLOR = '#f5f7fb';
+        const DARK_THEME_COLOR = '#0d1422';
+        const syncThemeColor = (theme) => {
+          const themeColor = document.querySelector('#theme-color');
+          themeColor?.setAttribute('content', theme === 'dark' ? DARK_THEME_COLOR : LIGHT_THEME_COLOR);
+        };
+        const initialTheme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
+        document.documentElement.classList.toggle('dark', initialTheme === 'dark');
+        syncThemeColor(initialTheme);
+        window.addEventListener('theme-change', (event) => syncThemeColor(event.detail));
+      }
+    </script><title>深入理解 Pi：一个 Coding Agent 是如何运行的？ · Boyang Wang</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/_astro/about.t04Za6ld.css">
+<link rel="stylesheet" href="/_astro/_slug_.BBHBVTRi.css">
+<link rel="stylesheet" href="/_astro/_slug_.B3BXc7_W.css"></head> <body> <header class="site-header wrap" data-astro-cid-3ef6ksr2> <a class="brand" href="/" aria-label="返回首页" data-astro-cid-3ef6ksr2><span class="brand-mark" data-astro-cid-3ef6ksr2>B</span><span data-astro-cid-3ef6ksr2>Boyang Wang<span class="brand-sub" data-astro-cid-3ef6ksr2>PERSONAL TECH HUB</span></span></a> <nav id="primary-navigation" aria-label="主导航" data-astro-cid-3ef6ksr2> <a class="nav-link" href="/" data-astro-cid-3ef6ksr2>首页</a><a class="nav-link" href="/about/" data-astro-cid-3ef6ksr2>关于我</a><a class="nav-link active" href="/blog/" aria-current="page" data-astro-cid-3ef6ksr2>技术博客</a><a class="nav-link" href="/notes/" data-astro-cid-3ef6ksr2>笔记</a><a class="nav-link" href="/knowledge/" data-astro-cid-3ef6ksr2>知识库</a><a class="nav-link" href="/skills/" data-astro-cid-3ef6ksr2>Skill</a> </nav> <div class="header-actions" data-astro-cid-3ef6ksr2> <button class="language-button" id="language-toggle" aria-label="切换语言" title="切换语言" data-astro-cid-3ef6ksr2>EN</button> <button class="icon-button" id="theme-toggle" type="button" aria-label="切换深色模式" title="切换深色模式" aria-pressed="false" data-astro-cid-3ef6ksr2>◐</button> <a class="icon-button github-link" href="https://github.com/boyang167" target="_blank" rel="noopener noreferrer" aria-label="GitHub：boyang167" title="GitHub · boyang167" data-astro-cid-3ef6ksr2> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-astro-cid-3ef6ksr2> <path fill="currentColor" d="M12 0C5.37 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.565 22.092 24 17.592 24 12c0-6.627-5.373-12-12-12z" data-astro-cid-3ef6ksr2></path> </svg> </a> <div class="header-cta" aria-label="联系与社交" data-astro-cid-3ef6ksr2> <a class="contact-pill" href="/about/#contact" data-astro-cid-3ef6ksr2>联系我 <span aria-hidden="true" data-astro-cid-3ef6ksr2>↗</span></a> </div> <button class="menu-toggle" id="menu-toggle" aria-label="打开导航" aria-controls="primary-navigation" aria-expanded="false" data-astro-cid-3ef6ksr2>☰</button> </div> </header> <script type="module">const t=document.querySelector("#language-toggle"),a=document.querySelector("#theme-toggle"),s=document.querySelector("#menu-toggle"),i=(e=document.documentElement.lang)=>{const n=document.documentElement.classList.contains("dark"),l=e==="en"?n?"Switch to light mode":"Switch to dark mode":n?"切换浅色模式":"切换深色模式";a?.setAttribute("aria-pressed",String(n)),a?.setAttribute("aria-label",l),a?.setAttribute("title",l)};a?.addEventListener("click",()=>{const e=document.documentElement.classList.toggle("dark");localStorage.setItem("theme",e?"dark":"light"),i(),window.dispatchEvent(new CustomEvent("theme-change",{detail:e?"dark":"light"}))});i();const d=()=>{const e=document.documentElement.lang==="en";t&&(t.textContent=e?"ZH":"EN"),t&&t.setAttribute("aria-label",e?"Switch to Chinese":"切换到英文"),t&&t.setAttribute("title",e?"Switch to Chinese":"切换到英文")};t?.addEventListener("click",()=>{const e=document.documentElement.lang==="en"?"zh":"en";window.dispatchEvent(new CustomEvent("language-change",{detail:e})),d(),c(o?.classList.contains("menu-open")??!1)});window.addEventListener("language-change",e=>i(e.detail));d();const o=document.querySelector(".site-header"),c=e=>{o?.classList.toggle("menu-open",e),s?.setAttribute("aria-expanded",String(e));const n=document.documentElement.lang==="en";s?.setAttribute("aria-label",n?e?"Close navigation":"Open navigation":e?"关闭导航":"打开导航")},u=()=>c(!1);c(!1);s?.addEventListener("click",()=>{c(!o?.classList.contains("menu-open"))});o?.querySelectorAll("nav a").forEach(e=>e.addEventListener("click",u));document.addEventListener("keydown",e=>{e.key==="Escape"&&u()});</script>  <main> <article class="wrap post-page" data-astro-cid-7jjqptxk> <header class="post-top" data-astro-cid-7jjqptxk> <a class="text-link post-back" href="/blog/" data-astro-cid-7jjqptxk>← 返回技术博客</a> <div class="post-banner" data-astro-cid-7jjqptxk> <span class="post-banner-icon" aria-hidden="true" data-astro-cid-7jjqptxk>◎</span> </div> <div class="post-head" data-astro-cid-7jjqptxk> <div class="eyebrow" data-astro-cid-7jjqptxk>AI Agent</div> <h1 data-astro-cid-7jjqptxk>深入理解 Pi：一个 Coding Agent 是如何运行的？</h1> <p class="post-lead" data-astro-cid-7jjqptxk>从一次只读代码审查出发，沿 Pi 源码追踪模型请求、工具执行、事件流与会话恢复，再用一次提交超时解释 Agent Runtime 和工作流引擎的职责边界。</p> <p class="post-meta muted" data-astro-cid-7jjqptxk> <span data-astro-cid-7jjqptxk>Boyang Wang</span> <span class="post-meta-sep" data-astro-cid-7jjqptxk>·</span> <span data-astro-cid-7jjqptxk>2026-12-21</span> <span class="post-meta-sep" data-astro-cid-7jjqptxk>·</span> <span data-astro-cid-7jjqptxk>阅读 90 分钟</span> </p> </div> </header> <div class="post-layout" data-astro-cid-7jjqptxk> <aside class="post-toc article-toc-panel" aria-label="本文目录"> <div class="toc-panel-head"> <p class="post-toc-title">本文目录</p> <button type="button" class="toc-panel-hide" aria-expanded="true" aria-controls="article-toc-nav" data-i18n-label-zh="隐藏目录" data-i18n-label-en="Hide table of contents"> <span class="toc-panel-hide-icon" aria-hidden="true"></span> </button> </div> <nav id="article-toc-nav" class="post-toc-nav"> <div class="toc-branch"><a href="#目录" class="post-toc-link depth-2 toc-branch-leaf">目录</a></div><div class="toc-branch"><a href="#包结构" class="post-toc-link depth-2 toc-branch-leaf">包结构</a></div><div class="toc-branch"><a href="#Coding-Agent-需要解决的问题" class="post-toc-link depth-2 toc-branch-leaf">Coding Agent 需要解决的问题</a></div><div class="toc-branch"><a href="#Pi-mono-Architecture" class="post-toc-link depth-2 toc-branch-leaf">Pi-mono Architecture</a></div><div class="toc-branch toc-branch--parent"><script type="module">const n=t=>{document.querySelectorAll(".toc-branch-toggle").forEach(e=>{const c=e.getAttribute("aria-expanded")==="true",a=c?e.dataset.i18nAriaZh:e.dataset.i18nExpandZh,o=c?e.dataset.i18nAriaEn:e.dataset.i18nExpandEn;e.setAttribute("aria-label",t==="en"?o??"":a??"")})},r=()=>{document.querySelectorAll(".toc-branch-toggle").forEach(t=>{t.dataset.tocCollapseBound!=="1"&&(t.dataset.tocCollapseBound="1",t.addEventListener("click",()=>{const c=t.closest(".toc-branch")?.querySelector(":scope > .toc-branch-children"),a=t.getAttribute("aria-expanded")==="true";t.setAttribute("aria-expanded",String(!a)),c?.classList.toggle("is-collapsed",a),n(document.documentElement.lang)}))}),n(document.documentElement.lang)};r();window.addEventListener("language-change",t=>{n(t.detail)});window.expandTocBranchForLink=t=>{let e=t.closest(".toc-branch");for(;e;){const c=e.querySelector(":scope > .toc-branch-children"),a=e.querySelector(":scope > .toc-branch-head .toc-branch-toggle");c?.classList.remove("is-collapsed"),a?.setAttribute("aria-expanded","true"),e=e.parentElement?.closest(".toc-branch")??null}n(document.documentElement.lang)};</script><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#Agent-Loop" class="post-toc-link depth-2">Agent Loop</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#三种使用-LLM-的方式" class="post-toc-link depth-3 toc-branch-leaf">三种使用 LLM 的方式</a></div><div class="toc-branch"><a href="#Trace-amp-Turn" class="post-toc-link depth-3 toc-branch-leaf">Trace &amp;amp; Turn</a></div><div class="toc-branch"><a href="#stopReason" class="post-toc-link depth-3 toc-branch-leaf">stopReason</a></div><div class="toc-branch"><a href="#Loop" class="post-toc-link depth-3 toc-branch-leaf">Loop</a></div><div class="toc-branch"><a href="#Steering-和-Follow-up-双队列" class="post-toc-link depth-3 toc-branch-leaf">Steering 和 Follow-up 双队列</a></div><div class="toc-branch"><a href="#Tool-Execution" class="post-toc-link depth-3 toc-branch-leaf">Tool Execution</a></div><div class="toc-branch"><a href="#退出条件" class="post-toc-link depth-3 toc-branch-leaf">退出条件</a></div></div></div><div class="toc-branch"><a href="#Agent-Event-生命周期" class="post-toc-link depth-2 toc-branch-leaf">Agent Event 生命周期</a></div><div class="toc-branch"><a href="#Enterprise-Agent-Runtime" class="post-toc-link depth-2 toc-branch-leaf">Enterprise Agent Runtime</a></div><div class="toc-branch"><a href="#Pi-AI" class="post-toc-link depth-2 toc-branch-leaf">Pi-AI</a></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#Pi-Agent-core-Agent-Runtime" class="post-toc-link depth-2">Pi-Agent-core Agent Runtime</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#Agent-State" class="post-toc-link depth-3 toc-branch-leaf">Agent State</a></div><div class="toc-branch"><a href="#Agent-Loop-2" class="post-toc-link depth-3 toc-branch-leaf">Agent Loop</a></div><div class="toc-branch"><a href="#Tool-Calling" class="post-toc-link depth-3 toc-branch-leaf">Tool Calling</a></div><div class="toc-branch"><a href="#Tool-Call-生命周期" class="post-toc-link depth-3 toc-branch-leaf">Tool Call 生命周期</a></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#Agent-Harness" class="post-toc-link depth-2">Agent Harness</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#Session-Management" class="post-toc-link depth-3 toc-branch-leaf">Session Management</a></div><div class="toc-branch"><a href="#为什么-Pi-使用-JSONL-Session" class="post-toc-link depth-3 toc-branch-leaf">为什么 Pi 使用 JSONL Session？</a></div><div class="toc-branch"><a href="#Session-Branching非常值得研究的功能" class="post-toc-link depth-3 toc-branch-leaf">Session Branching：非常值得研究的功能</a></div><div class="toc-branch"><a href="#Session-Header" class="post-toc-link depth-3 toc-branch-leaf">Session Header</a></div><div class="toc-branch"><a href="#Message-Entry" class="post-toc-link depth-3 toc-branch-leaf">Message Entry</a></div><div class="toc-branch"><a href="#Metadata-Entry" class="post-toc-link depth-3 toc-branch-leaf">Metadata Entry</a></div><div class="toc-branch"><a href="#传统线性历史" class="post-toc-link depth-3 toc-branch-leaf">传统线性历史</a></div><div class="toc-branch"><a href="#Session-Tree" class="post-toc-link depth-3 toc-branch-leaf">Session Tree</a></div><div class="toc-branch"><a href="#Leaf当前分支指针" class="post-toc-link depth-3 toc-branch-leaf">Leaf：当前分支指针</a></div><div class="toc-branch"><a href="#Compaction-如何参与-Context-重建" class="post-toc-link depth-3 toc-branch-leaf">Compaction 如何参与 Context 重建</a></div><div class="toc-branch"><a href="#存储架构" class="post-toc-link depth-3 toc-branch-leaf">存储架构</a></div><div class="toc-branch"><a href="#生命周期" class="post-toc-link depth-3 toc-branch-leaf">生命周期</a></div><div class="toc-branch"><a href="#SessionManager-的主要-API" class="post-toc-link depth-3 toc-branch-leaf">SessionManager 的主要 API</a></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#Context-Management" class="post-toc-link depth-2">Context Management</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#Compaction" class="post-toc-link depth-3 toc-branch-leaf">Compaction</a></div><div class="toc-branch"><a href="#Skill教-Agent-如何完成任务" class="post-toc-link depth-3 toc-branch-leaf">Skill：教 Agent 如何完成任务</a></div><div class="toc-branch"><a href="#Extensions改变-Agent-的运行能力" class="post-toc-link depth-3 toc-branch-leaf">Extensions：改变 Agent 的运行能力</a></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#MCP连接外部工具和数据源" class="post-toc-link depth-3">MCP：连接外部工具和数据源</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#SkillExtensionMCP-的区别" class="post-toc-link depth-4 toc-branch-leaf">Skill、Extension、MCP 的区别</a></div><div class="toc-branch"><a href="#以抗体序列分析系统为例" class="post-toc-link depth-4 toc-branch-leaf">以抗体序列分析系统为例</a></div></div></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#SessionStateContextMemory-四者之间的区别" class="post-toc-link depth-2">Session、State、Context、Memory 四者之间的区别</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#1-SessionAgent-的持久化经历" class="post-toc-link depth-3 toc-branch-leaf">1. Session：Agent 的持久化经历</a></div><div class="toc-branch"><a href="#2-Agent-StateAgent-当前运行时状态" class="post-toc-link depth-3 toc-branch-leaf">2. Agent State：Agent 当前运行时状态</a></div><div class="toc-branch"><a href="#3-Context本轮-LLM-真正看到的信息" class="post-toc-link depth-3 toc-branch-leaf">3. Context：本轮 LLM 真正看到的信息</a></div><div class="toc-branch"><a href="#4-Memory值得跨时间保留的知识" class="post-toc-link depth-3 toc-branch-leaf">4. Memory：值得跨时间保留的知识</a></div><div class="toc-branch"><a href="#完整生命周期" class="post-toc-link depth-3 toc-branch-leaf">完整生命周期</a></div><div class="toc-branch"><a href="#四个概念一句话区分" class="post-toc-link depth-3 toc-branch-leaf">四个概念，一句话区分</a></div><div class="toc-branch"><a href="#第一步先分清楚两个核心类" class="post-toc-link depth-3 toc-branch-leaf">第一步：先分清楚两个核心类</a></div><div class="toc-branch"><a href="#第二步Session-如何恢复成-Agent-Messages" class="post-toc-link depth-3 toc-branch-leaf">第二步：Session 如何恢复成 Agent Messages？</a></div><div class="toc-branch"><a href="#第三步System-Prompt-是怎么构建的" class="post-toc-link depth-3 toc-branch-leaf">第三步：System Prompt 是怎么构建的？</a></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#第四步用户输入如何真正进入-Context" class="post-toc-link depth-3">第四步：用户输入如何真正进入 Context？</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#1-输入预处理" class="post-toc-link depth-4 toc-branch-leaf">1. 输入预处理</a></div><div class="toc-branch"><a href="#2-构建本次输入消息" class="post-toc-link depth-4 toc-branch-leaf">2. 构建本次输入消息</a></div></div></div><div class="toc-branch"><a href="#第五步Agent-Runtime-如何运行-Agent-Loop" class="post-toc-link depth-3 toc-branch-leaf">第五步：Agent Runtime 如何运行 Agent Loop？</a></div><div class="toc-branch"><a href="#第六步Agent-的消息如何写回-Session" class="post-toc-link depth-3 toc-branch-leaf">第六步：Agent 的消息如何写回 Session？</a></div><div class="toc-branch"><a href="#第七步把完整过程串起来一轮真实执行" class="post-toc-link depth-3 toc-branch-leaf">第七步：把完整过程串起来：一轮真实执行</a></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#Pi-Tool" class="post-toc-link depth-2">Pi-Tool</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#默认启用的-4-个工具" class="post-toc-link depth-3 toc-branch-leaf">默认启用的 4 个工具</a></div><div class="toc-branch"><a href="#另外-4-个内置工具" class="post-toc-link depth-3 toc-branch-leaf">另外 4 个内置工具</a></div><div class="toc-branch"><a href="#企业级-Tool-Security-Pipeline" class="post-toc-link depth-3 toc-branch-leaf">企业级 Tool Security Pipeline</a></div></div></div><div class="toc-branch"><a href="#Execution-Environment" class="post-toc-link depth-2 toc-branch-leaf">Execution Environment</a></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#Event-Stream" class="post-toc-link depth-2">Event Stream</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#Observer-Pattern-的解决方案" class="post-toc-link depth-3 toc-branch-leaf">Observer Pattern 的解决方案</a></div><div class="toc-branch"><a href="#1-Pi-的-Event-发布订阅架构" class="post-toc-link depth-3 toc-branch-leaf">1. Pi 的 Event 发布订阅架构</a></div><div class="toc-branch"><a href="#2-Listener-到底存在哪里是不是-Agent-State" class="post-toc-link depth-3 toc-branch-leaf">2. Listener 到底存在哪里？是不是 Agent State？</a></div><div class="toc-branch"><a href="#3-Pi-Event-的技术实现" class="post-toc-link depth-3 toc-branch-leaf">3. Pi Event 的技术实现</a></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#4-核心组成" class="post-toc-link depth-3">4. 核心组成</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#Listener-注册" class="post-toc-link depth-4 toc-branch-leaf">Listener 注册</a></div><div class="toc-branch"><a href="#Event-分发" class="post-toc-link depth-4 toc-branch-leaf">Event 分发</a></div></div></div><div class="toc-branch"><a href="#5-两种事件消费模式Push-vs-Pull" class="post-toc-link depth-3 toc-branch-leaf">5. 两种事件消费模式：Push vs Pull</a></div><div class="toc-branch"><a href="#6-Agent-与-AgentSession-的关系" class="post-toc-link depth-3 toc-branch-leaf">6. Agent 与 AgentSession 的关系</a></div><div class="toc-branch"><a href="#7-Pi-事件机制的设计特点" class="post-toc-link depth-3 toc-branch-leaf">7. Pi 事件机制的设计特点</a></div><div class="toc-branch"><a href="#8-Pi-没有解决什么问题" class="post-toc-link depth-3 toc-branch-leaf">8. Pi 没有解决什么问题？</a></div><div class="toc-branch"><a href="#9-最终知识框架" class="post-toc-link depth-3 toc-branch-leaf">9. 最终知识框架</a></div></div></div><div class="toc-branch"><a href="#Pi-Agent-Orchestrator" class="post-toc-link depth-2 toc-branch-leaf">Pi Agent Orchestrator</a></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#面试题" class="post-toc-link depth-2">面试题</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#Q为什么不直接在-Agent-中调用-OpenAI-API" class="post-toc-link depth-3 toc-branch-leaf">Q：为什么不直接在 Agent 中调用 OpenAI API？</a></div><div class="toc-branch"><a href="#Q如果面试官只给你-3-分钟介绍-Pi" class="post-toc-link depth-3 toc-branch-leaf">Q：如果面试官只给你 3 分钟介绍 Pi？</a></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#Q从数据库设计角度看Pi-为什么不使用-PostgreSQL" class="post-toc-link depth-3">Q：从数据库设计角度看，Pi 为什么不使用 PostgreSQL？</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#JSONL-vs-PostgreSQL" class="post-toc-link depth-4 toc-branch-leaf">JSONL vs PostgreSQL</a></div></div></div><div class="toc-branch"><a href="#QPi-Session-是如何设计的" class="post-toc-link depth-3 toc-branch-leaf">Q：Pi Session 是如何设计的？</a></div><div class="toc-branch"><a href="#QSession-和-Memory-有什么区别" class="post-toc-link depth-3 toc-branch-leaf">Q：Session 和 Memory 有什么区别？</a></div><div class="toc-branch"><a href="#QSession-和-Context-有什么区别" class="post-toc-link depth-3 toc-branch-leaf">Q：Session 和 Context 有什么区别？</a></div><div class="toc-branch"><a href="#QAgent-State-能不能直接持久化" class="post-toc-link depth-3 toc-branch-leaf">Q：Agent State 能不能直接持久化？</a></div><div class="toc-branch"><a href="#QCompaction-和-Memory-有什么区别" class="post-toc-link depth-3 toc-branch-leaf">Q：Compaction 和 Memory 有什么区别？</a></div><div class="toc-branch"><a href="#Q如果要给-Pi-增加长期-Memory你会怎么设计" class="post-toc-link depth-3 toc-branch-leaf">Q：如果要给 Pi 增加长期 Memory，你会怎么设计？</a></div><div class="toc-branch"><a href="#Q如何回答-Pi-的-Tool-架构" class="post-toc-link depth-3 toc-branch-leaf">Q：如何回答 Pi 的 Tool 架构？</a></div><div class="toc-branch"><a href="#QContext-Window-满了怎么办" class="post-toc-link depth-3 toc-branch-leaf">Q：Context Window 满了怎么办？</a></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#QPi-的架构有什么优缺点" class="post-toc-link depth-3">Q：Pi 的架构有什么优缺点？</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#1-优势" class="post-toc-link depth-4 toc-branch-leaf">1. 优势</a></div><div class="toc-branch"><a href="#2-局限性和企业级改造方向" class="post-toc-link depth-4 toc-branch-leaf">2. 局限性和企业级改造方向</a></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#Q为什么选择-Pi而不是-LangGraph" class="post-toc-link depth-3">Q：为什么选择 Pi，而不是 LangGraph？</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#核心维度对比" class="post-toc-link depth-4 toc-branch-leaf">核心维度对比</a></div></div></div><div class="toc-branch"><a href="#QPi-如何扩展成企业级-Agent-Platform" class="post-toc-link depth-3 toc-branch-leaf">Q：Pi 如何扩展成企业级 Agent Platform？</a></div><div class="toc-branch"><a href="#QPi-如何支持多个-Agent-协作" class="post-toc-link depth-3 toc-branch-leaf">Q：Pi 如何支持多个 Agent 协作？</a></div><div class="toc-branch"><a href="#Q面试时怎么总结-Pi-Orchestrator" class="post-toc-link depth-3 toc-branch-leaf">Q：面试时怎么总结 Pi Orchestrator？</a></div></div></div><div class="toc-branch"><a href="#Reference" class="post-toc-link depth-2 toc-branch-leaf">Reference</a></div> </nav> </aside> <script type="module">const u="portal-article-toc-hidden",y=()=>document.documentElement.lang,i=()=>{const t=y()!=="en";document.querySelectorAll(".toc-panel-hide").forEach(o=>{o.setAttribute("aria-label",t?o.dataset.i18nLabelZh??"":o.dataset.i18nLabelEn??"")}),document.querySelectorAll(".toc-panel-restore").forEach(o=>{o.textContent=t?o.dataset.i18nTextZh??"":o.dataset.i18nTextEn??"",o.setAttribute("aria-label",t?o.dataset.i18nAriaZh??"":o.dataset.i18nAriaEn??"")})},p=e=>e.closest(".detail-layout, .post-layout");let l=null;const d=e=>{l=e;let t=document.body.querySelector(".toc-panel-restore");return t||(t=document.createElement("button"),t.type="button",t.className="toc-panel-restore",t.hidden=!0,t.dataset.i18nTextZh="目录",t.dataset.i18nTextEn="TOC",t.dataset.i18nAriaZh="显示目录",t.dataset.i18nAriaEn="Show table of contents",t.textContent="目录",document.body.appendChild(t),t.addEventListener("click",()=>{l&&r(l,!1)})),t},r=(e,t)=>{const n=e.querySelector(".article-toc-panel")?.querySelector(".toc-panel-hide"),a=d(e);e.classList.toggle("layout--toc-hidden",t),e.classList.toggle("post-layout--solo",t&&e.classList.contains("post-layout")),e.classList.toggle("detail-layout--no-toc",t&&e.classList.contains("detail-layout")),n?.setAttribute("aria-expanded",String(!t)),a&&(a.hidden=!t);try{localStorage.setItem(u,t?"1":"0")}catch{}i()},g=()=>{document.querySelectorAll(".article-toc-panel").forEach(e=>{const t=p(e);if(!t||e.dataset.tocPanelBound==="1")return;e.dataset.tocPanelBound="1";const o=e.querySelector(".toc-panel-hide");d(t),o?.addEventListener("click",()=>r(t,!0));let n=!1;try{n=localStorage.getItem(u)==="1"}catch{n=!1}r(t,n)}),i()},s=()=>{const t=document.querySelector(".detail-layout:not(.layout--toc-hidden), .post-layout:not(.layout--toc-hidden)")?.querySelector(".article-toc-panel"),o=t?.querySelector(".toc-link.is-active, .post-toc-link.is-active");if(!t||!o||t.scrollHeight<=t.clientHeight+1)return;const n=t.getBoundingClientRect(),a=o.getBoundingClientRect(),c=12;a.top<n.top+c?t.scrollTop-=n.top+c-a.top:a.bottom>n.bottom-c&&(t.scrollTop+=a.bottom-n.bottom+c)},h=()=>{const t=document.querySelector(".detail-layout, .post-layout")?.querySelector(".toc-nav, .post-toc-nav");if(!t||t.dataset.tocAutoscrollBound==="1")return;t.dataset.tocAutoscrollBound="1",t.addEventListener("click",()=>requestAnimationFrame(s)),new MutationObserver(()=>s()).observe(t,{subtree:!0,attributes:!0,attributeFilter:["class"]});let n=0;window.addEventListener("scroll",()=>{n||(n=requestAnimationFrame(()=>{n=0,s()}))},{passive:!0})};g();h();window.addEventListener("language-change",()=>i());</script>  <div class="post-main" data-astro-cid-7jjqptxk> <div class="post-prose prose" data-astro-cid-7jjqptxk><h1 id="Pi">Pi</h1>
+<p>设计理念比较鲜明：</p>
+<ul>
+<li>尽量保持 Agent Runtime 简单。</li>
+<li>不把 Agent 的行为完全固化在 Workflow 中。</li>
+<li>通过工具调用让 LLM 自主决定下一步。</li>
+<li>通过 Extension、Skill、MCP 等机制扩展能力。</li>
+<li>让 Agent 的状态、消息和执行过程保持可观察性。</li>
+</ul>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#%E5%8C%85%E7%BB%93%E6%9E%84">包结构</a></li>
+<li><a href="#coding-agent-%E9%9C%80%E8%A6%81%E8%A7%A3%E5%86%B3%E7%9A%84%E9%97%AE%E9%A2%98">Coding Agent 需要解决的问题</a></li>
+<li><a href="#pi-mono-architecture">Pi-mono Architecture</a></li>
+<li><a href="#agent-loop">Agent Loop</a></li>
+<li><a href="#agent-event-%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F">Agent Event 生命周期</a></li>
+<li><a href="#enterprise-agent-runtime">Enterprise Agent Runtime</a></li>
+<li><a href="#pi-ai">Pi-AI</a></li>
+<li><a href="#pi-agent-core-agent-runtime">Pi-Agent-core Agent Runtime</a></li>
+<li><a href="#agent-harness">Agent Harness</a></li>
+<li><a href="#context-management">Context Management</a></li>
+<li><a href="#sessionstatecontextmemory-%E5%9B%9B%E8%80%85%E4%B9%8B%E9%97%B4%E7%9A%84%E5%8C%BA%E5%88%AB">Session、State、Context、Memory</a></li>
+<li><a href="#pi-tool">Pi-Tool</a></li>
+<li><a href="#execution-environment">Execution Environment</a></li>
+<li><a href="#event-stream">Event Stream</a></li>
+<li><a href="#pi-agent-orchestrator">Pi Agent Orchestrator</a></li>
+<li><a href="#%E9%9D%A2%E8%AF%95%E9%A2%98">面试题</a></li>
+<li><a href="#reference">Reference</a></li>
+</ul>
+<h2 id="包结构">包结构</h2>
+<table>
+<thead>
+<tr>
+<th>块</th>
+<th>核心职责</th>
+<th>面试重要程度</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>packages/agent</code></td>
+<td>Agent Loop、状态、工具调用</td>
+<td>最高</td>
+</tr>
+<tr>
+<td><code>packages/coding-agent</code></td>
+<td>面向编程任务的 Agent 应用</td>
+<td>最高</td>
+</tr>
+<tr>
+<td><code>packages/ai</code></td>
+<td>多模型 Provider、统一模型调用</td>
+<td>最高</td>
+</tr>
+<tr>
+<td><code>packages/tui</code></td>
+<td>终端用户交互界面</td>
+<td>中</td>
+</tr>
+<tr>
+<td><code>packages/web-ui</code></td>
+<td>Web 交互界面</td>
+<td>中</td>
+</tr>
+<tr>
+<td><code>packages/pods</code></td>
+<td>模型推理部署相关能力</td>
+<td>进阶</td>
+</tr>
+</tbody></table>
+<h2 id="Coding-Agent-需要解决的问题">Coding Agent 需要解决的问题</h2>
+<table>
+<thead>
+<tr>
+<th>问题</th>
+<th>Pi 对应能力</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>如何读取项目文件？</td>
+<td>Read Tool</td>
+</tr>
+<tr>
+<td>如何修改代码？</td>
+<td>Edit / Write Tool</td>
+</tr>
+<tr>
+<td>如何执行命令？</td>
+<td>Bash Tool</td>
+</tr>
+<tr>
+<td>如何搜索代码？</td>
+<td>Grep / Find</td>
+</tr>
+<tr>
+<td>如何记住项目约定？</td>
+<td>AGENTS.md / Context Files</td>
+</tr>
+<tr>
+<td>如何加载专业工作流？</td>
+<td>Skills</td>
+</tr>
+<tr>
+<td>如何扩展工具？</td>
+<td>Extensions</td>
+</tr>
+<tr>
+<td>如何恢复历史任务？</td>
+<td>Session</td>
+</tr>
+<tr>
+<td>如何处理上下文过长？</td>
+<td>Compaction</td>
+</tr>
+<tr>
+<td>如何让用户控制执行？</td>
+<td>Steering / Follow-up</td>
+</tr>
+</tbody></table>
+<h2 id="Pi-mono-Architecture">Pi-mono Architecture</h2>
+<p>浅蓝整行是界面和运行时。Coding Agent Application、AI Model Layer 下面是它们各自的模块。</p>
+<div class="mermaid-wrap"><pre class="mermaid">block-beta
+columns 6
+  ui[&quot;User Interface&lt;br/&gt;CLI / TUI / Web UI&quot;]:6
+  app[&quot;Coding Agent Application&quot;]:6
+  session[&quot;Session Manager&lt;br/&gt;会话管理&quot;]:3
+  ext[&quot;Extension System&lt;br/&gt;扩展系统&quot;]:3
+  skills[&quot;Skills&lt;br/&gt;能力定义&quot;]:3
+  mcp[&quot;MCP Integration&lt;br/&gt;外部工具接入&quot;]:3
+  runtime[&quot;Agent Runtime&lt;br/&gt;Agent State / Agent Loop / Tool Execution / Event Stream&quot;]:6
+  model[&quot;AI Model Layer&quot;]:6
+  openai[&quot;OpenAI&quot;]:2
+  anthropic[&quot;Anthropic&quot;]:2
+  other[&quot;Other Providers&quot;]:2
+  env[&quot;External Execution Environment&lt;br/&gt;Filesystem / Shell / MCP Servers / APIs&quot;]:6
+
+  style ui fill:#e8eef8,stroke:#d5deee,color:#111827
+  style runtime fill:#e8eef8,stroke:#d5deee,color:#111827
+  style app fill:#e8eef8,stroke:#d5deee,color:#111827
+  style model fill:#e8eef8,stroke:#d5deee,color:#111827
+  style session fill:#ffffff,stroke:#e5e7eb,color:#111827
+  style ext fill:#ffffff,stroke:#e5e7eb,color:#111827
+  style skills fill:#ffffff,stroke:#e5e7eb,color:#111827
+  style mcp fill:#ffffff,stroke:#e5e7eb,color:#111827
+  style openai fill:#ffffff,stroke:#e5e7eb,color:#111827
+  style anthropic fill:#ffffff,stroke:#e5e7eb,color:#111827
+  style other fill:#ffffff,stroke:#e5e7eb,color:#111827
+  style env fill:#ffffff,stroke:#e5e7eb,color:#111827</pre></div>
+<p>这里要理解一个核心区别：</p>
+<ul>
+<li><code>packages/ai</code> 解决模型如何统一调用。</li>
+<li><code>packages/agent</code> 解决如何持续运行 Agent。</li>
+<li><code>packages/coding-agent</code> 解决如何将 Agent 变成一个真正可用的编程产品。</li>
+</ul>
+<p>核心抽象包括：</p>
+<table>
+<thead>
+<tr>
+<th>抽象</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Model</td>
+<td>描述模型、Provider、能力和配置</td>
+</tr>
+<tr>
+<td>Message</td>
+<td>统一消息结构</td>
+</tr>
+<tr>
+<td>Tool</td>
+<td>统一工具定义和参数 Schema</td>
+</tr>
+<tr>
+<td>Stream</td>
+<td>统一流式响应</td>
+</tr>
+<tr>
+<td>Provider</td>
+<td>处理不同模型厂商的 API 差异</td>
+</tr>
+</tbody></table>
+<h2 id="Agent-Loop">Agent Loop</h2>
+<h3 id="三种使用-LLM-的方式">三种使用 LLM 的方式</h3>
+<ul>
+<li>LLM API Call</li>
+<li>Workflow</li>
+<li>Agent Loop</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>直接调用</th>
+<th>Workflow</th>
+<th>Agent Loop</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>决策者</td>
+<td>用户</td>
+<td>你的代码</td>
+<td>模型</td>
+</tr>
+<tr>
+<td>模型调用次数</td>
+<td>1 次</td>
+<td>N 次（代码控制）</td>
+<td>不确定（模型控制）</td>
+</tr>
+<tr>
+<td>核心工作</td>
+<td>写提示词</td>
+<td>设计流程</td>
+<td>定义工具和循环</td>
+</tr>
+<tr>
+<td>模型角色</td>
+<td>执行者</td>
+<td>流水线环节</td>
+<td>自主决策者</td>
+</tr>
+<tr>
+<td>典型场景</td>
+<td>翻译、摘要</td>
+<td>文档流水线、RAG</td>
+<td>编程助手、自动化任务</td>
+</tr>
+</tbody></table>
+<p>Agent 模式的关键区别：步骤之间的流转不再由你写死，而是由模型的输出内容驱动。代码只做两件事——把用户输入和工具结果喂给模型；如果输出里有工具调用请求就执行，没有就认为任务完成。</p>
+<h3 id="Trace-amp-Turn">Trace &amp; Turn</h3>
+<pre><code class="language-text">Trace（agent_start → agent_end）
+├── Turn 1：调模型 → 返回 toolUse（读文件）→ 执行 read
+├── Turn 2：带结果再调模型 → 返回 toolUse（改文件）→ 执行 edit
+└── Turn 3：带结果再调模型 → 返回 stop（无工具调用）→ 结束
+</code></pre>
+<h3 id="stopReason">stopReason</h3>
+<p>唯一的信号灯：循环下一步看这个值。模型 API 真正返回三种；<code>error</code> 和 <code>aborted</code> 由流式层注入。</p>
+<table>
+<thead>
+<tr>
+<th>stopReason</th>
+<th>含义</th>
+<th>来源</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>toolUse</code></td>
+<td>模型输出了工具调用 JSON，API 检测到后返回</td>
+<td>模型 API</td>
+</tr>
+<tr>
+<td><code>stop</code></td>
+<td>生成自然终止，没有工具调用</td>
+<td>模型 API</td>
+</tr>
+<tr>
+<td><code>length</code></td>
+<td>token 数达到 <code>maxTokens</code> 上限，被截断</td>
+<td>模型 API</td>
+</tr>
+<tr>
+<td><code>error</code></td>
+<td>调用过程异常（网络断了、API 报错）</td>
+<td>流式层 catch：<code>output.stopReason = &quot;error&quot;</code></td>
+</tr>
+<tr>
+<td><code>aborted</code></td>
+<td>用户主动中止（<code>AbortSignal</code> 触发）</td>
+<td>流式层 catch：<code>output.stopReason = &quot;aborted&quot;</code></td>
+</tr>
+</tbody></table>
+<h3 id="Loop">Loop</h3>
+<p>把它设计成一个持续运行、能够执行工具、接收反馈、修正方向并最终完成任务的循环系统。</p>
+<p>Pi 的底层 Loop 和上层 Coding Agent 的职责不同：底层负责执行状态机，上层 <code>AgentSession</code> 负责 Session 持久化、Compaction、扩展和应用级调度。</p>
+<p>Loop 实际上只看一件事——模型输出里有没有工具调用。</p>
+<p>它实际上是经典的 ReAct 模式：</p>
+<ol>
+<li>Think：理解任务，决定行动。</li>
+<li>Act：调用工具执行。</li>
+<li>Observe：观察工具返回结果。</li>
+<li>Think Again：根据结果继续决策。</li>
+</ol>
+<p>双层 While Loop：</p>
+<ul>
+<li>第一层：Outer Loop（任务继续机制），负责处理 Follow-up Message。</li>
+<li>第二层：Inner Loop（工具执行机制），负责处理 LLM 和 Tool 之间的循环。</li>
+</ul>
+<pre><code class="language-js">async function runLoop() {
+  // Outer Loop
+  while (true) {
+    // Inner Loop
+    while (hasMoreToolCalls || hasSteeringMessages) {
+      // 1. 注入用户干预消息
+      injectSteeringMessages();
+
+      // 2. 调用 LLM
+      const response = await callLLM();
+
+      // 3. 判断是否有工具调用
+      if (response.toolCalls.length &gt; 0) {
+        // 4. 执行工具
+        const results = await executeTools(response.toolCalls);
+
+        // 5. 将工具结果写入 Context
+        appendToolResults(results);
+
+        // 6. 继续 Inner Loop
+        continue;
+      }
+
+      // 没有工具调用，当前执行阶段结束
+      break;
+    }
+
+    // 7. 检查 Follow-up 队列
+    const followUps = drainFollowUpQueue();
+
+    if (followUps.length === 0) {
+      break;
+    }
+
+    appendMessages(followUps);
+  }
+}
+</code></pre>
+<h3 id="Steering-和-Follow-up-双队列">Steering 和 Follow-up 双队列</h3>
+<p><strong>Steering Queue</strong>：执行中干预。Agent 还在执行任务，用户临时改变方向或补充指令。例如：先别修改代码，先解释问题。</p>
+<p><strong>Follow-up Queue</strong>：任务后续。Agent 自然结束后，用户追加新的任务。例如：接着帮我写单元测试。</p>
+<table>
+<thead>
+<tr>
+<th>对比</th>
+<th>Steering</th>
+<th>Follow-up</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>触发时机</td>
+<td>Agent 执行期间</td>
+<td>Agent 自然停止后</td>
+</tr>
+<tr>
+<td>注入位置</td>
+<td>Inner Loop</td>
+<td>Outer Loop</td>
+</tr>
+<tr>
+<td>主要作用</td>
+<td>改变当前任务方向</td>
+<td>开始后续任务</td>
+</tr>
+<tr>
+<td>是否复用 Context</td>
+<td>是</td>
+<td>是</td>
+</tr>
+</tbody></table>
+<p><strong>场景</strong></p>
+<p>Agent 正在修改一个文件，用户突然说：</p>
+<blockquote>
+<p>停一下，不要修改这个文件，先分析一下对其他模块的影响。</p>
+</blockquote>
+<p>Steering 会把这条消息注入下一次 LLM 调用的上下文。它通常不会强行中断已经开始的工具调用，而是在当前工具批次结束后处理干预消息。这样 Agent 可以交互式控制，不必等整个任务跑完。</p>
+<p><img src="/blog-media/img/agent/pi-agent-runtime.png" alt="Agent.prompt、Agent State、Agent Loop 与事件"></p>
+<p><img src="/blog-media/img/agent/pi-agent-loop-layers.png" alt="Pi Agent Loop 分层设计"></p>
+<p>额外增加三个企业级能力：</p>
+<ol>
+<li>Execution Guard：最大执行时间、最大工具调用次数、Token Budget、成本限制。</li>
+<li>Permission Engine：工具白名单、读写权限、危险操作人工确认。</li>
+<li>Recovery Engine：工具超时、失败重试、任务恢复、幂等控制。</li>
+</ol>
+<p>Pi Agent Loop 最值得学习的是下面四点：</p>
+<table>
+<thead>
+<tr>
+<th>设计</th>
+<th>解决的问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>双层 While Loop</td>
+<td>区分工具执行和任务续接</td>
+</tr>
+<tr>
+<td>Steering / Follow-up</td>
+<td>用户可以在任务执行过程中干预</td>
+</tr>
+<tr>
+<td>Sequential / Parallel</td>
+<td>平衡执行安全性与效率</td>
+</tr>
+<tr>
+<td>Event-driven Architecture</td>
+<td>解耦 Agent Runtime 和前端 UI</td>
+</tr>
+</tbody></table>
+<h3 id="Tool-Execution">Tool Execution</h3>
+<p>Pi 支持两种执行策略。</p>
+<p><strong>1. Sequential（串行执行）</strong></p>
+<pre><code class="language-text">Tool A → Tool B → Tool C
+</code></pre>
+<p>A 完成后执行 B，B 完成后执行 C。</p>
+<p>适用场景：</p>
+<ul>
+<li>修改文件</li>
+<li>执行命令</li>
+<li>数据库写入</li>
+<li>存在依赖关系的操作</li>
+</ul>
+<p><strong>2. Parallel（并行执行）</strong></p>
+<pre><code class="language-text">LLM
+├── Read A
+├── Read B
+└── Read C
+        ↓
+汇总 Tool Results → LLM
+</code></pre>
+<p>独立工具同时执行，结果汇总后交给 LLM。</p>
+<p>适用场景：</p>
+<ul>
+<li>同时读取多个文件</li>
+<li>查询多个独立数据源</li>
+<li>并行检索文档</li>
+</ul>
+<h3 id="退出条件">退出条件</h3>
+<p>Pi 并不是无限执行，它有明确的退出条件。</p>
+<table>
+<thead>
+<tr>
+<th>条件</th>
+<th>处理方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>LLM 返回 <code>end_turn</code></td>
+<td>当前任务自然结束</td>
+</tr>
+<tr>
+<td>LLM 返回 <code>error</code></td>
+<td>异常退出</td>
+</tr>
+<tr>
+<td>LLM 返回 <code>aborted</code></td>
+<td>中止执行</td>
+</tr>
+<tr>
+<td>用户调用 <code>agent.stop()</code></td>
+<td>主动停止</td>
+</tr>
+<tr>
+<td>工具批次全部返回 <code>terminate: true</code></td>
+<td>结束当前循环</td>
+</tr>
+</tbody></table>
+<h2 id="Agent-Event-生命周期">Agent Event 生命周期</h2>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>前端可以展示什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>agent_start</code></td>
+<td>Agent 开始工作</td>
+</tr>
+<tr>
+<td><code>turn_start</code></td>
+<td>新一轮推理开始</td>
+</tr>
+<tr>
+<td><code>message_start</code></td>
+<td>开始接收模型响应</td>
+</tr>
+<tr>
+<td><code>message_update</code></td>
+<td>实时展示文本、Thinking、Tool Call</td>
+</tr>
+<tr>
+<td><code>message_end</code></td>
+<td>模型响应完成</td>
+</tr>
+<tr>
+<td><code>tool_execution_start</code></td>
+<td>工具开始执行</td>
+</tr>
+<tr>
+<td><code>tool_execution_update</code></td>
+<td>工具执行进度</td>
+</tr>
+<tr>
+<td><code>tool_execution_end</code></td>
+<td>工具执行完成</td>
+</tr>
+<tr>
+<td><code>turn_end</code></td>
+<td>当前 Turn 结束</td>
+</tr>
+<tr>
+<td><code>agent_end</code></td>
+<td>整个 Agent 运行结束</td>
+</tr>
+</tbody></table>
+<p>这样，前端不需要自己推断 Agent 在干什么，只需要订阅 Event Stream 即可。</p>
+<h2 id="Enterprise-Agent-Runtime">Enterprise Agent Runtime</h2>
+<p>浅蓝整行是入口和循环。</p>
+<div class="mermaid-wrap"><pre class="mermaid">block-beta
+columns 6
+  api[&quot;Agent API / Session Manager&lt;br/&gt;创建任务、会话管理、用户交互&quot;]:6
+  state[&quot;Agent State&lt;br/&gt;Messages / Context&quot;]:3
+  queue[&quot;Queue Manager&lt;br/&gt;Steering / Follow-up&quot;]:3
+  loop[&quot;Agent Loop Engine&lt;br/&gt;LLM → Decision → Tool Calls → Observation → Continue&quot;]:6
+  tool[&quot;Tool Runtime&lt;br/&gt;MCP / Skills / API / Python&quot;]:3
+  ctx[&quot;Context Manager&lt;br/&gt;Memory / RAG / Compaction&quot;]:3
+  bus[&quot;Event Bus + Persistence&lt;br/&gt;Event Stream / Session JSONL / Audit Log&quot;]:6
+
+  style api fill:#e8eef8,stroke:#d5deee,color:#111827
+  style loop fill:#e8eef8,stroke:#d5deee,color:#111827
+  style state fill:#ffffff,stroke:#e5e7eb,color:#111827
+  style queue fill:#ffffff,stroke:#e5e7eb,color:#111827
+  style tool fill:#ffffff,stroke:#e5e7eb,color:#111827
+  style ctx fill:#ffffff,stroke:#e5e7eb,color:#111827
+  style bus fill:#ffffff,stroke:#e5e7eb,color:#111827</pre></div>
+<p>建议额外增加三个企业级能力：</p>
+<ol>
+<li><strong>Execution Guard</strong>：最大执行时间、最大工具调用次数、Token Budget、成本限制。</li>
+<li><strong>Permission Engine</strong>：工具白名单、读写权限、危险操作人工确认。</li>
+<li><strong>Recovery Engine</strong>：工具超时、失败重试、任务恢复、幂等控制。</li>
+</ol>
+<h2 id="Pi-AI">Pi-AI</h2>
+<p>Pi 的解决思路：统一 LLM API。</p>
+<table>
+<thead>
+<tr>
+<th>抽象</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Model</td>
+<td>描述模型、Provider、能力和配置</td>
+</tr>
+<tr>
+<td>Message</td>
+<td>统一消息结构</td>
+</tr>
+<tr>
+<td>Tool</td>
+<td>统一工具定义和参数 Schema</td>
+</tr>
+<tr>
+<td>Stream</td>
+<td>统一流式响应</td>
+</tr>
+<tr>
+<td>Provider</td>
+<td>处理不同模型厂商的 API 差异</td>
+</tr>
+</tbody></table>
+<h2 id="Pi-Agent-core-Agent-Runtime">Pi-Agent-core Agent Runtime</h2>
+<p>先区分两个概念：</p>
+<ul>
+<li><strong>Agent</strong>：管理状态、工具、消息和执行。</li>
+<li><strong>Agent Loop</strong>：实际执行 LLM → Tool → Observation 的循环。</li>
+</ul>
+<h3 id="Agent-State">Agent State</h3>
+<pre><code class="language-ts">interface AgentState {
+  systemPrompt: string;
+  model: Model;
+  thinkingLevel: ThinkingLevel;
+  tools: AgentTool[];
+  messages: AgentMessage[];
+  isStreaming: boolean;
+  streamMessage?: AssistantMessage;
+}
+</code></pre>
+<p>Agent State 是 Agent 决策的基础，而不是单纯的聊天历史。</p>
+<h3 id="Agent-Loop-2">Agent Loop</h3>
+<p>Agent Loop 理解为一个状态机，而不是一个简单的函数。Agent 与传统 Chatbot 最大的区别之一就是能够执行外部动作。</p>
+<h3 id="Tool-Calling">Tool Calling</h3>
+<p>一个 Tool 通常包括：</p>
+<pre><code class="language-ts">interface AgentTool {
+  name: string;
+  description: string;
+  parameters: JSONSchema;
+
+  execute(
+    toolCallId: string,
+    params: unknown,
+    signal?: AbortSignal
+  ): Promise&lt;ToolResult&gt;;
+}
+</code></pre>
+<p>三个工程问题：</p>
+<ol>
+<li><strong>参数验证</strong>：LLM 生成的 JSON 不一定合法。</li>
+<li><strong>权限控制</strong>：不能允许 LLM 随意读写所有文件。</li>
+<li><strong>执行隔离</strong>：Shell、Python 等工具需要安全边界。</li>
+</ol>
+<h3 id="Tool-Call-生命周期">Tool Call 生命周期</h3>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>LLM 生成 Tool Call</td>
+<td>模型决定调用工具，生成工具名称和参数</td>
+</tr>
+<tr>
+<td>参数解析和校验</td>
+<td>检查 JSON、Schema 和工具是否存在</td>
+</tr>
+<tr>
+<td>Before Tool Hook</td>
+<td>权限检查、操作拦截、人工确认</td>
+</tr>
+<tr>
+<td>Tool Execution</td>
+<td>执行工具，支持取消和超时控制</td>
+</tr>
+<tr>
+<td>After Tool Hook</td>
+<td>记录审计、处理执行结果</td>
+</tr>
+<tr>
+<td>Tool Result 写入 Context</td>
+<td>模型下一轮能够观察工具执行结果</td>
+</tr>
+</tbody></table>
+<p>Tool Call 与 Tool Result 必须通过 Tool Call ID 关联。模型可能一次返回多个工具调用，工具结果必须对应正确的调用，否则消息历史就会混乱。</p>
+<h2 id="Agent-Harness">Agent Harness</h2>
+<p>Agent Core 只负责运行 Agent，真实产品还要处理：</p>
+<ul>
+<li>Session 持久化</li>
+<li>工具和资源管理</li>
+<li>上下文压缩</li>
+<li>模型切换</li>
+<li>生命周期管理</li>
+<li>执行环境抽象</li>
+<li>错误恢复</li>
+</ul>
+<p>这些逻辑如果都塞进 Agent Loop，Agent Core 会越来越复杂。因此在 Runtime 外面加一层 Orchestration / Harness。</p>
+<p>Agent Core 是发动机。Agent Harness 负责管理发动机、燃料、运行环境和任务生命周期。</p>
+<table>
+<thead>
+<tr>
+<th>对比</th>
+<th>Agent Core</th>
+<th>Agent Harness</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>职责</td>
+<td>负责执行</td>
+<td>负责运行管理</td>
+</tr>
+<tr>
+<td>包含</td>
+<td>LLM 调用、Tool Calling、消息状态、Agent Loop、Streaming Events</td>
+<td>Session 生命周期、Context 管理、Resource Loader、Execution Environment、持久化和恢复、生命周期协调</td>
+</tr>
+</tbody></table>
+<h3 id="Session-Management">Session Management</h3>
+<p>Pi 的 Session 设计主要解决三个问题：</p>
+<table>
+<thead>
+<tr>
+<th>能力</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Persistence</td>
+<td>持久化对话和执行记录</td>
+</tr>
+<tr>
+<td>Resume</td>
+<td>恢复之前的工作</td>
+</tr>
+<tr>
+<td>Branching</td>
+<td>从历史节点创建新的执行分支</td>
+</tr>
+</tbody></table>
+<p>同一个项目的多个 Agent Session 可以集中管理，而不同项目的会话相互隔离。</p>
+<h3 id="为什么-Pi-使用-JSONL-Session">为什么 Pi 使用 JSONL Session？</h3>
+<p>JSONL 是 JSON Lines，每一行是一条独立 JSON 记录。Pi 的 Session 文件并不是一个完整的大 JSON 对象，而是一行一条 JSON Entry。</p>
+<p>采用追加式记录的优点：</p>
+<ul>
+<li>可以持续追加消息。</li>
+<li>不需要每次重写完整 Session。</li>
+<li>能够保留完整执行轨迹。</li>
+<li>容易实现历史恢复和分支导航。</li>
+<li>便于排查 Agent 的错误。</li>
+</ul>
+<h3 id="Session-Branching非常值得研究的功能">Session Branching：非常值得研究的功能</h3>
+<p>Pi Session 对话与 Chat History 有什么区别？</p>
+<p>Session 不应该只被设计为一张聊天记录表。对于 Agent 系统，Session 还应该承载执行状态、工具调用轨迹、上下文快照和分支关系。这样才能支持恢复、审计、回放和不同执行方案的比较。</p>
+<h3 id="Session-Header">Session Header</h3>
+<p>每个 Session 文件第一行是 Header。</p>
+<pre><code class="language-ts">interface SessionHeader {
+  type: &quot;session&quot;;
+  version: number;
+  id: string;
+  timestamp: string;
+  cwd: string;
+  parentSession?: string;
+}
+</code></pre>
+<p>字段解释：</p>
+<ul>
+<li><code>version</code>：文件格式版本。</li>
+<li><code>id</code>：Session 唯一 ID。</li>
+<li><code>timestamp</code>：创建时间。</li>
+<li><code>cwd</code>：工作目录。</li>
+<li><code>parentSession</code>：如果由其他 Session Fork 而来，记录来源。</li>
+</ul>
+<p>Header 不参与 Session Tree，不具有 <code>parentId</code>。</p>
+<h3 id="Message-Entry">Message Entry</h3>
+<p>这是最核心的数据类型。</p>
+<p>Pi 不仅保存普通的 User / Assistant Message，也保存 Tool Call 和 Tool Result。其内部的 AgentMessage 包含：</p>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>存储内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>user</code></td>
+<td>用户输入</td>
+</tr>
+<tr>
+<td><code>assistant</code></td>
+<td>AI 回复、Thinking、Tool Call</td>
+</tr>
+<tr>
+<td><code>toolResult</code></td>
+<td>工具执行结果</td>
+</tr>
+<tr>
+<td><code>bashExecution</code></td>
+<td>Bash 命令及执行输出</td>
+</tr>
+<tr>
+<td><code>custom</code></td>
+<td>Extension 自定义消息</td>
+</tr>
+<tr>
+<td><code>branchSummary</code></td>
+<td>分支切换时生成的摘要</td>
+</tr>
+<tr>
+<td><code>compactionSummary</code></td>
+<td>上下文压缩摘要</td>
+</tr>
+</tbody></table>
+<pre><code class="language-ts">interface AssistantMessage {
+  role: &quot;assistant&quot;;
+  content: ContentBlock[];
+  provider: string;
+  model: string;
+  api: string;
+  usage: {
+    input: number;
+    output: number;
+    cacheRead: number;
+    cacheWrite: number;
+    totalTokens: number;
+    cost: {
+      input: number;
+      output: number;
+      cacheRead: number;
+      cacheWrite: number;
+      total: number;
+    };
+  };
+  stopReason: string;
+  timestamp: number;
+}
+</code></pre>
+<h3 id="Metadata-Entry">Metadata Entry</h3>
+<p>Pi 还保存一些不属于普通对话的状态信息。</p>
+<table>
+<thead>
+<tr>
+<th>Entry Type</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>model_change</code></td>
+<td>记录模型切换</td>
+</tr>
+<tr>
+<td><code>thinking_level_change</code></td>
+<td>记录推理级别变化</td>
+</tr>
+<tr>
+<td><code>compaction</code></td>
+<td>记录上下文压缩</td>
+</tr>
+<tr>
+<td><code>branch_summary</code></td>
+<td>记录分支摘要</td>
+</tr>
+<tr>
+<td><code>custom</code></td>
+<td>Extension 持久化状态</td>
+</tr>
+<tr>
+<td><code>custom_message</code></td>
+<td>Extension 注入上下文</td>
+</tr>
+<tr>
+<td><code>label</code></td>
+<td>给历史节点打标签</td>
+</tr>
+<tr>
+<td><code>session_info</code></td>
+<td>Session 名称等元数据</td>
+</tr>
+</tbody></table>
+<p>为什么不直接把这些内容放在一个 Session Metadata JSON 中？因为这些信息也可能随着对话不断变化。</p>
+<p>通过 Entry 记录，可以知道：</p>
+<ul>
+<li>什么时候切换模型</li>
+<li>什么时候改变 Thinking Level</li>
+<li>什么时候压缩上下文</li>
+<li>在哪个历史节点添加了标签</li>
+</ul>
+<p>这种设计让 Session 不只是当前状态，也保留了状态演变过程。</p>
+<h3 id="传统线性历史">传统线性历史</h3>
+<p>传统聊天记录里，所有消息只有一条线性历史：</p>
+<ol>
+<li>User：方案 A</li>
+<li>Assistant：建议使用 PostgreSQL</li>
+<li>User：继续开发</li>
+<li>Assistant：完成 PostgreSQL 实现</li>
+<li>User：改成 MongoDB</li>
+<li>Assistant：完成 MongoDB 实现</li>
+</ol>
+<p>如果要回到第 3 条，换一种技术方案重来，线性 List 只有两种做法：</p>
+<ol>
+<li>删掉后面的消息。原来的 PostgreSQL 实现记录就没了。</li>
+<li>新建一个 Session。前面的上下文要再复制一份，两条历史还连不起来。</li>
+</ol>
+<h3 id="Session-Tree">Session Tree</h3>
+<p>每条 Entry 都有三个核心字段：</p>
+<pre><code class="language-ts">interface SessionEntryBase {
+  type: string;
+  id: string;
+  parentId: string | null;
+  timestamp: string;
+}
+</code></pre>
+<p>其中最重要的是：</p>
+<ul>
+<li><code>id</code>：当前节点 ID。</li>
+<li><code>parentId</code>：父节点 ID。</li>
+<li><code>timestamp</code>：创建时间。</li>
+</ul>
+<p>同一个 Session 可以长成下面这样。D 的父节点是 C，E 的父节点是 B，所以从 B 分出两条支路：</p>
+<table>
+<thead>
+<tr>
+<th>Entry</th>
+<th>id</th>
+<th>parentId</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>User A</td>
+<td>A</td>
+<td>null</td>
+<td>检查项目代码</td>
+</tr>
+<tr>
+<td>Assistant A</td>
+<td>B</td>
+<td>A</td>
+<td>分析项目结构</td>
+</tr>
+<tr>
+<td>User B</td>
+<td>C</td>
+<td>B</td>
+<td>方案 A：PostgreSQL</td>
+</tr>
+<tr>
+<td>Assistant B</td>
+<td>D</td>
+<td>C</td>
+<td>Branch A</td>
+</tr>
+<tr>
+<td>User C</td>
+<td>E</td>
+<td>B</td>
+<td>方案 B：MongoDB</td>
+</tr>
+<tr>
+<td>Assistant C</td>
+<td>F</td>
+<td>E</td>
+<td>Branch B</td>
+</tr>
+</tbody></table>
+<pre><code class="language-text">A · User A          检查项目代码
+└── B · Assistant A  分析项目结构
+    ├── C · User B          方案 A：PostgreSQL
+    │   └── D · Assistant B  Branch A
+    └── E · User C          方案 B：MongoDB
+        └── F · Assistant C  Branch B
+</code></pre>
+<p><img src="/blog-media/img/agent/pi-session-tree.png" alt="Session Tree：同一文件里的两条分支"></p>
+<p>Pi 不需要复制整份历史记录，就能在同一个 Session 文件里保存多个分支。每条记录只保存自己的父节点 ID。从某个节点重放时，沿着 <code>parentId</code> 走到根，就是那一条分支的上下文。</p>
+<h3 id="Leaf当前分支指针">Leaf：当前分支指针</h3>
+<p>Tree 有很多分支，但 Agent 必须知道当前应该从哪里继续，因此需要 <code>leafId</code>。</p>
+<p>两个容易混在一起的指针：</p>
+<ul>
+<li><code>parentSession</code>：Session 与另一个 Session 文件之间的来源关系。</li>
+<li><code>parentId</code>：同一个 Session 文件内部 Entry 之间的树形关系。</li>
+</ul>
+<p>文件里有很多分支。恢复时，Agent 怎么知道该把哪些消息发给 LLM？从当前 Leaf 开始，沿着 <code>parentId</code> 一直向上回溯，得到的就是当前分支的历史路径。</p>
+<h3 id="Compaction-如何参与-Context-重建">Compaction 如何参与 Context 重建</h3>
+<p>假设原来的历史是：</p>
+<pre><code class="language-text">A → B → C → D → E → F → G
+</code></pre>
+<p>上下文过长时，Pi 会插入一个 Compaction Entry。H 挂在 E 下面，摘要替换更早的一段历史：</p>
+<pre><code class="language-text">A → B → C → D → E → H → F → G
+                    │
+                    Compaction Summary
+</code></pre>
+<p>H 记录成：</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;compaction&quot;,
+  &quot;id&quot;: &quot;H&quot;,
+  &quot;parentId&quot;: &quot;E&quot;,
+  &quot;summary&quot;: &quot;之前完成了项目初始化、数据库设计和接口开发&quot;,
+  &quot;firstKeptEntryId&quot;: &quot;C&quot;,
+  &quot;tokensBefore&quot;: 50000
+}
+</code></pre>
+<p><code>firstKeptEntryId</code> 告诉 Context Builder 三件事：</p>
+<ul>
+<li>压缩摘要代表更早的历史。</li>
+<li>从指定节点开始保留原始消息。</li>
+<li>这个节点之后的消息继续按原样加入上下文。</li>
+</ul>
+<p>恢复后发给 LLM 的内容，是按 Compaction 规则重新拼出来的，不是把 Session 文件里的每一条都送进去。原始 Session 文件仍然留着：Compaction 改变的是模型看到的上下文，不是删掉历史。</p>
+<p>Pi 不只是保存用户和 AI 的对话，而是把 Agent 的执行过程保存成一棵可以恢复、回溯和分支的 Session Tree。</p>
+<p>Pi 的 Session 更接近一个追加式事件日志（Append-only Event Log）加上树形导航结构，而不是传统的 Chat History 表。</p>
+<h3 id="存储架构">存储架构</h3>
+<p><img src="/blog-media/img/agent/pi-session-lifecycle.png" alt="一个 Session Lifecycle"></p>
+<p>这套设计有三个核心特征：</p>
+<ol>
+<li><strong>JSONL</strong>：记录以追加方式持久化。</li>
+<li><strong>Tree</strong>：通过父子关系组织历史节点。</li>
+<li><strong>Replay</strong>：通过历史记录重建当前 Agent Context。</li>
+</ol>
+<h3 id="生命周期">生命周期</h3>
+<p><strong>1. 创建一个新的 Session</strong></p>
+<p>初始化时：</p>
+<ol>
+<li>生成 Session ID。</li>
+<li>创建 JSONL 文件。</li>
+<li>写入 Session Header。</li>
+<li>初始化 Entry Tree。</li>
+<li>初始化当前 Leaf。</li>
+</ol>
+<p><strong>2. 用户发送消息</strong></p>
+<pre><code class="language-text">User Message
+    ↓
+Create Entry
+    ↓
+Generate Entry ID
+    ↓
+Set parentId = current leaf
+    ↓
+Append JSONL
+    ↓
+Update leaf
+</code></pre>
+<p><strong>3. Agent 执行 Tool</strong></p>
+<pre><code class="language-text">Assistant Tool Call
+    ↓
+Tool Execution
+    ↓
+Tool Result
+</code></pre>
+<p>Tool Call 和 Tool Result 都会追加到 Session。Agent 退出后，之前的工具执行轨迹还在。</p>
+<p><strong>4. 用户重新打开 Session</strong></p>
+<p>从当前 Leaf 沿着 <code>parentId</code> 回溯，按 Compaction 规则重建发给 LLM 的上下文。</p>
+<h3 id="SessionManager-的主要-API">SessionManager 的主要 API</h3>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>create()</code></td>
+<td>创建 Session</td>
+</tr>
+<tr>
+<td><code>open()</code></td>
+<td>打开已有 Session</td>
+</tr>
+<tr>
+<td><code>continueRecent()</code></td>
+<td>恢复最近 Session</td>
+</tr>
+<tr>
+<td><code>inMemory()</code></td>
+<td>创建内存 Session</td>
+</tr>
+<tr>
+<td><code>appendMessage()</code></td>
+<td>添加消息</td>
+</tr>
+<tr>
+<td><code>appendCompaction()</code></td>
+<td>添加压缩记录</td>
+</tr>
+<tr>
+<td><code>getBranch()</code></td>
+<td>获取某个节点的祖先路径</td>
+</tr>
+<tr>
+<td><code>getTree()</code></td>
+<td>获取完整树结构</td>
+</tr>
+<tr>
+<td><code>branch()</code></td>
+<td>切换当前历史分支</td>
+</tr>
+<tr>
+<td><code>buildSessionContext()</code></td>
+<td>重建 LLM Context</td>
+</tr>
+<tr>
+<td><code>createBranchedSession()</code></td>
+<td>从分支创建新 Session</td>
+</tr>
+</tbody></table>
+<h2 id="Context-Management">Context Management</h2>
+<p>如何解决上下文爆炸？Context Window 通常包含：</p>
+<ul>
+<li>System Prompt</li>
+<li>Tool definitions</li>
+<li>Result</li>
+<li>Skills</li>
+<li>MCP &amp; Dynamic tools</li>
+<li>Subagent Definitions</li>
+<li>History chat</li>
+<li>Tool Result</li>
+<li>当前任务预留空间</li>
+</ul>
+<p>一旦超过模型限制，Agent 就无法继续正常调用模型。</p>
+<h3 id="Compaction">Compaction</h3>
+<p>把历史消息压缩成摘要，同时保留最近的消息，使 Agent 可以继续工作。</p>
+<p>Compaction 执行流程：</p>
+<p><img src="/blog-media/img/agent/pi-compaction-flow.png" alt="Compaction 执行流程"></p>
+<p>Compaction 是有损的。如果把重要的错误日志、文件路径、用户约束压缩掉，Agent 可能会遗忘关键事实。</p>
+<p>所以企业级 Agent 最好同时采用：</p>
+<ul>
+<li>最近消息保留。</li>
+<li>任务摘要。</li>
+<li>关键决策持久化。</li>
+<li>文件和工具结果按需重新读取。</li>
+<li>长期 Memory 与短期 Context 分离。</li>
+</ul>
+<p>Pi 的 Session JSONL 保留历史数据，压缩并不意味着把原始历史全部删除；可以通过 Session Tree 回看之前的分支和记录。</p>
+<h3 id="Skill教-Agent-如何完成任务">Skill：教 Agent 如何完成任务</h3>
+<p>Skill 更像是一份可按需加载的专业知识和工作流程说明。</p>
+<pre><code class="language-text">skills/
+  antibody-analysis/
+    SKILL.md
+    references/
+      imgt-numbering.md
+    scripts/
+      sequence_qc.py
+</code></pre>
+<pre><code class="language-markdown">---
+name: antibody-analysis
+description: Analyze antibody sequences.
+---
+
+When analyzing antibody sequences:
+
+1. Identify heavy and light chains.
+2. Perform sequence numbering.
+3. Annotate CDR regions.
+4. Check conserved cysteine residues.
+5. Generate QC results.
+</code></pre>
+<p>Pi 可以根据 Skill 的名称和描述判断是否需要使用它，再加载完整指令。这是一种按需加载机制，可以减少 System Prompt 的负担。</p>
+<h3 id="Extensions改变-Agent-的运行能力">Extensions：改变 Agent 的运行能力</h3>
+<p>它比 Skill 更强大，因为它能够直接介入 Agent 生命周期。Extensions 可以实现：</p>
+<ul>
+<li>注册自定义工具。</li>
+<li>修改 System Prompt。</li>
+<li>监听 Agent 生命周期事件。</li>
+<li>实现工具权限控制。</li>
+<li>自定义 UI。</li>
+<li>实现 Subagent。</li>
+<li>接入外部系统。</li>
+</ul>
+<h3 id="MCP连接外部工具和数据源">MCP：连接外部工具和数据源</h3>
+<p>MCP 主要解决 Agent 与外部工具服务之间的标准化连接问题。MCP 不负责 Agent 的自主推理，也不负责完整的任务编排。它主要负责标准化地发现和调用外部能力。</p>
+<h4 id="SkillExtensionMCP-的区别">Skill、Extension、MCP 的区别</h4>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>Skill</th>
+<th>Extension</th>
+<th>MCP</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>本质</td>
+<td>指令和资源</td>
+<td>运行时插件</td>
+<td>工具通信协议</td>
+</tr>
+<tr>
+<td>是否包含代码</td>
+<td>可以包含脚本</td>
+<td>TypeScript 代码</td>
+<td>Server 可实现业务代码</td>
+</tr>
+<tr>
+<td>是否直接注册工具</td>
+<td>否，通常不直接注册</td>
+<td>可以</td>
+<td>Server 暴露工具</td>
+</tr>
+<tr>
+<td>是否干预生命周期</td>
+<td>否</td>
+<td>是</td>
+<td>否</td>
+</tr>
+<tr>
+<td>是否适合复用</td>
+<td>高</td>
+<td>高</td>
+<td>高</td>
+</tr>
+<tr>
+<td>典型用途</td>
+<td>专业工作流程</td>
+<td>扩展 Agent 行为</td>
+<td>接入外部系统</td>
+</tr>
+</tbody></table>
+<h4 id="以抗体序列分析系统为例">以抗体序列分析系统为例</h4>
+<table>
+<thead>
+<tr>
+<th>机制</th>
+<th>名称</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Skill</td>
+<td>Antibody Analysis</td>
+<td>告诉 Agent 如何执行抗体序列注释、CDR 分析、QC</td>
+</tr>
+<tr>
+<td>Extension</td>
+<td>Antibody Tool Registration</td>
+<td>注册 <code>analyze_sequence</code> 工具，拦截不符合规范的参数</td>
+</tr>
+<tr>
+<td>MCP</td>
+<td>Bioinformatics Server</td>
+<td>对接内部序列数据库、Benchmark Dataset 和实验数据系统</td>
+</tr>
+</tbody></table>
+<p>这三个概念组合起来，就能构建一个具有专业知识、可执行能力和外部连接能力的 Agent。</p>
+<h2 id="SessionStateContextMemory-四者之间的区别">Session、State、Context、Memory 四者之间的区别</h2>
+<ul>
+<li><strong>Session</strong>：一次交互过程的持久化记录，回答“发生过什么？”</li>
+<li><strong>Agent State</strong>：Agent 当前运行时的状态，回答“现在处于什么状态？”</li>
+<li><strong>Context</strong>：当前这一次模型调用实际能看到的信息，回答“模型现在知道什么？”</li>
+<li><strong>Memory</strong>：从历史中提取、整理并在未来重新使用的信息，回答“哪些过去的信息值得长期保留？”</li>
+</ul>
+<p>Pi 理解为一个从“持久化历史”到“模型输入”的分层系统。Memory 是长期知识层。</p>
+<p><img src="/blog-media/img/agent/pi-session-state-context-memory.png" alt="Memory、Session、Context 与 Agent State"></p>
+<h3 id="1-SessionAgent-的持久化经历">1. Session：Agent 的持久化经历</h3>
+<p>Session 解决的问题是：如果程序退出了，明天重新打开 Pi，能不能知道昨天发生了什么，并从某个历史节点继续？</p>
+<h3 id="2-Agent-StateAgent-当前运行时状态">2. Agent State：Agent 当前运行时状态</h3>
+<p>Agent State 解决的问题是：Agent 此刻运行到哪里了？正在使用哪个模型？有哪些工具？是否正在生成？有没有待处理的 Tool Call？</p>
+<p>可以分成三类：</p>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>字段</th>
+<th>意义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>配置状态</td>
+<td><code>model</code>、<code>thinkingLevel</code>、<code>tools</code></td>
+<td>当前使用什么模型、思考等级和工具</td>
+</tr>
+<tr>
+<td>执行状态</td>
+<td><code>isStreaming</code>、<code>streamingMessage</code>、<code>pendingToolCalls</code>、<code>errorMessage</code></td>
+<td>当前是否正在运行、执行到哪里、是否报错</td>
+</tr>
+<tr>
+<td>消息状态</td>
+<td><code>messages</code>、<code>systemPrompt</code></td>
+<td>Agent 当前消息与系统提示</td>
+</tr>
+</tbody></table>
+<h3 id="3-Context本轮-LLM-真正看到的信息">3. Context：本轮 LLM 真正看到的信息</h3>
+<p>Context 解决的问题是：Agent 有很多历史，但这一次调用模型时，究竟把哪些内容交给了 LLM？</p>
+<p>Pi 会从当前活跃分支构建 Session Context，并处理 Compaction。它还会组合系统提示和工具声明等内容，形成模型请求所需的消息结构。</p>
+<pre><code class="language-text">LLM Context
+│
+├── System Prompt
+│   ├── Agent 基础指令
+│   ├── 项目规则
+│   ├── 用户配置
+│   └── Skills / Tool Guidelines
+│
+├── Conversation Messages
+│   ├── 历史摘要
+│   ├── 保留的历史消息
+│   ├── 当前用户消息
+│   └── 当前 Agent 消息
+│
+└── Tool Definitions
+    ├── read_file
+    ├── write_file
+    ├── bash
+    └── 其他可用工具
+</code></pre>
+<p>Context 是一次模型调用的输入视图，而不是一份独立的长期存储。</p>
+<h3 id="4-Memory值得跨时间保留的知识">4. Memory：值得跨时间保留的知识</h3>
+<p>Memory 解决的问题是：哪些信息在当前对话结束以后，仍然值得 Agent 在下次对话中记住？</p>
+<h3 id="完整生命周期">完整生命周期</h3>
+<ol>
+<li><strong>用户输入</strong><br>创建或继续 Session，追加用户消息。</li>
+<li><strong>Agent 初始化 / 更新 State</strong><br>载入模型、工具、消息及执行状态。</li>
+<li><strong>Context 构建</strong><br>从 Session 选择活跃分支，应用压缩策略，结合当前资源。</li>
+<li><strong>LLM 推理和 Tool Execution</strong><br>更新 Agent State，产生 Assistant 消息、Tool Call 和 Tool Result。</li>
+<li><strong>Session 持久化</strong><br>记录最终消息和相关元数据。</li>
+<li><strong>Memory 提取与更新（可选扩展）</strong><br>将值得复用的事实、偏好和经验写入长期存储。</li>
+<li><strong>下一次 Session</strong><br>按任务检索 Memory，将相关知识重新注入 Context。</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>Session</th>
+<th>Agent State</th>
+<th>Context</th>
+<th>Memory</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>本质</td>
+<td>历史记录</td>
+<td>运行时状态</td>
+<td>模型输入视图</td>
+<td>可复用知识</td>
+</tr>
+<tr>
+<td>生命周期</td>
+<td>跨重启</td>
+<td>当前运行实例</td>
+<td>单次或多次模型请求</td>
+<td>跨 Session</td>
+</tr>
+<tr>
+<td>主要存储</td>
+<td>JSONL / 内存</td>
+<td>内存</td>
+<td>请求消息结构</td>
+<td>文件 / DB / 向量库</td>
+</tr>
+<tr>
+<td>是否完整</td>
+<td>记录历史轨迹</td>
+<td>当前状态</td>
+<td>有选择的内容</td>
+<td>精选信息</td>
+</tr>
+<tr>
+<td>是否直接给 LLM</td>
+<td>不直接</td>
+<td>不直接</td>
+<td>是</td>
+<td>需检索后注入</td>
+</tr>
+<tr>
+<td>典型功能</td>
+<td>Resume、Fork、Tree</td>
+<td>Streaming、Tool Call</td>
+<td>Token 管理、Prompt 构建</td>
+<td>用户偏好、项目知识</td>
+</tr>
+</tbody></table>
+<p>四个概念最重要的边界：</p>
+<ol>
+<li>Session 保存的是经历，不保证每一段经历都进入 Context。</li>
+<li>Agent State 保存的是运行时状态，不保证程序退出后还存在。</li>
+<li>Context 是当前模型输入，不保证它会被长期保存。</li>
+<li>Memory 保存的是可复用信息，不应该等同于完整对话历史。</li>
+</ol>
+<h3 id="四个概念一句话区分">四个概念，一句话区分</h3>
+<table>
+<thead>
+<tr>
+<th>概念</th>
+<th>一句话</th>
+<th>要回答的问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Session</td>
+<td>What happened?</td>
+<td>发生过什么，历史如何保存和恢复？</td>
+</tr>
+<tr>
+<td>Agent State</td>
+<td>What is happening now?</td>
+<td>Agent 当前正在做什么，运行状态如何？</td>
+</tr>
+<tr>
+<td>Context</td>
+<td>What does the model see now?</td>
+<td>当前这一次推理，模型能够看到什么？</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>What should be remembered?</td>
+<td>哪些知识值得保留，供未来任务使用？</td>
+</tr>
+</tbody></table>
+<pre><code class="language-text">用户输入 → Session 记录 → Context 重建 → Agent State 更新 → LLM 请求 → Tool Call → Tool Result → 新 Context
+</code></pre>
+<p>Pi 并不是把 JSONL 文件直接发送给模型，而是先从 Session 中选出当前有效的历史路径，再转换成 Agent 消息，最后由 Agent Runtime 组织模型请求。</p>
+<p>中间至少存在三个不同的数据形态：</p>
+<ol>
+<li>持久化的 Session Entries。</li>
+<li>Agent Runtime 中的 <code>AgentMessage[]</code>。</li>
+<li>发给模型提供商的请求消息及工具定义。</li>
+</ol>
+<h3 id="第一步先分清楚两个核心类">第一步：先分清楚两个核心类</h3>
+<p>在 <code>packages/coding-agent</code> 中，最重要的两个类是：</p>
+<table>
+<thead>
+<tr>
+<th>类</th>
+<th>职责</th>
+<th>你可以把它理解为</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>SessionManager</code></td>
+<td>Session 文件、Entry Tree、分支、历史消息重建</td>
+<td>历史数据库管理器</td>
+</tr>
+<tr>
+<td><code>AgentSession</code></td>
+<td>Agent 生命周期、Prompt、工具配置、事件监听、Compaction、Session 同步</td>
+<td>Agent 应用层控制器</td>
+</tr>
+</tbody></table>
+<p><code>AgentSession</code> 的构造函数接收 <code>agent</code>、<code>sessionManager</code>、<code>settingsManager</code>、<code>resourceLoader</code>、<code>modelRegistry</code> 等对象。它会订阅 Agent 事件，并构建运行环境。也就是说，<code>AgentSession</code> 是把底层 Agent Runtime 与上层 Coding Agent 能力连接起来的协调层。</p>
+<pre><code class="language-text">Coding Agent Application
+        │
+        ▼
+    AgentSession
+        │
+        ├── Agent
+        │     └── Agent Runtime
+        │
+        ├── SessionManager
+        │     └── JSONL Session
+        │
+        ├── ResourceLoader
+        │     ├── AGENTS.md
+        │     ├── Skills
+        │     └── System Prompt Resources
+        │
+        ├── ExtensionRunner
+        │
+        ├── SettingsManager
+        │
+        └── ModelRegistry
+</code></pre>
+<h3 id="第二步Session-如何恢复成-Agent-Messages">第二步：Session 如何恢复成 Agent Messages？</h3>
+<p>假设你退出 Pi 后，第二天重新打开昨天的 Session。在 <code>AgentSession.switchSession()</code> 中，可以看到以下过程：</p>
+<ol>
+<li>断开当前 Agent 事件订阅。</li>
+<li>Abort 正在执行的任务，并等待 Agent 空闲。</li>
+<li>清理 steering / follow-up 等待队列。</li>
+<li>切换 Session 文件。</li>
+<li>调用 <code>buildSessionContext()</code>。</li>
+<li>调用 <code>agent.replaceMessages()</code> 恢复消息。</li>
+<li>根据 Session 中的记录恢复模型。</li>
+<li>恢复 Thinking Level。</li>
+<li>重新连接 Agent 事件订阅。</li>
+</ol>
+<p>这是源码中的实际恢复逻辑，而不是简单地重新读取 JSONL 文件后直接传给模型。</p>
+<p>为什么要有 <code>buildSessionContext()</code>？因为 Session JSONL 中的内容并不全是模型消息。</p>
+<pre><code class="language-text">Session Entries
+│
+├── session header
+├── user message
+├── assistant message
+├── model change
+├── tool result
+├── custom entry
+├── compaction
+├── branch summary
+└── label
+</code></pre>
+<p>其中有些内容需要参与模型上下文，有些只是 Session 管理元数据。</p>
+<p><img src="/blog-media/img/agent/pi-session-context-build.png" alt="Session 到 Agent Messages 的转换"></p>
+<p><code>buildSessionContext()</code> 返回的 messages 是 Agent 消息历史，不是最终发给模型的完整请求。System Prompt、当前用户输入和工具定义仍有各自的构建过程。</p>
+<h3 id="第三步System-Prompt-是怎么构建的">第三步：System Prompt 是怎么构建的？</h3>
+<p>Pi 的 <code>AgentSession</code> 使用 <code>ResourceLoader</code> 加载资源，再通过 <code>buildSystemPrompt()</code> 构建基础 System Prompt。</p>
+<pre><code class="language-ts">const loaderSystemPrompt =
+  this._resourceLoader.getSystemPrompt();
+
+const loaderAppendSystemPrompt =
+  this._resourceLoader.getAppendSystemPrompt();
+
+const loadedSkills =
+  this._resourceLoader.getSkills().skills;
+
+const loadedContextFiles =
+  this._resourceLoader.getAgentsFiles().agentsFiles;
+
+return buildSystemPrompt({
+  cwd: this._cwd,
+  skills: loadedSkills,
+  contextFiles: loadedContextFiles,
+  customPrompt: loaderSystemPrompt,
+  appendSystemPrompt,
+  selectedTools: validToolNames,
+  toolSnippets,
+  promptGuidelines,
+});
+</code></pre>
+<p>这段逻辑很值得研究。它说明 Pi 的 System Prompt 并非只有一段固定字符串，而是组合多个资源生成的。</p>
+<p>可以拆成五类：</p>
+<table>
+<thead>
+<tr>
+<th>组成</th>
+<th>来源</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Base Prompt</td>
+<td>Pi 默认提示词</td>
+<td>Agent 基础行为</td>
+</tr>
+<tr>
+<td>Context Files</td>
+<td>AGENTS.md 等</td>
+<td>项目约束和规则</td>
+</tr>
+<tr>
+<td>Skills</td>
+<td>Skill 资源</td>
+<td>可调用的专业任务知识</td>
+</tr>
+<tr>
+<td>Custom Prompt</td>
+<td>用户自定义 System Prompt</td>
+<td>自定义 Agent 行为</td>
+</tr>
+<tr>
+<td>Tool Guidelines</td>
+<td>工具配置和提示片段</td>
+<td>指导模型如何使用工具</td>
+</tr>
+</tbody></table>
+<p>例如：</p>
+<pre><code class="language-text">System Prompt
+│
+├── You are a coding agent.
+│
+├── Project Context
+│   ├── Use TypeScript
+│   ├── Follow project conventions
+│   └── Do not modify protected files
+│
+├── Skills
+│   └── Database migration instructions
+│
+└── Tool Guidelines
+    ├── read_file usage
+    ├── edit_file usage
+    └── bash usage
+</code></pre>
+<p>这里最重要的区别是：Context Files 和 Skills 不属于 Session 对话历史。它们是由资源加载机制提供的外部上下文资源。它们可以影响模型行为，但不应该被误认为是历史消息。</p>
+<h3 id="第四步用户输入如何真正进入-Context">第四步：用户输入如何真正进入 Context？</h3>
+<p>现在看 <code>AgentSession.prompt()</code>，它是一次用户请求进入 Agent Runtime 的重要入口。</p>
+<pre><code class="language-ts">async prompt(
+  text: string,
+  options?: PromptOptions
+): Promise&lt;void&gt;
+</code></pre>
+<p>它不是收到文本就直接调用 LLM，而是先经过一系列处理。</p>
+<h4 id="1-输入预处理">1. 输入预处理</h4>
+<p>主要流程：</p>
+<pre><code class="language-text">User Input
+    │
+    ▼
+Extension Command Interception
+    │
+    ▼
+Extension Input Handler
+    │
+    ▼
+Skill Command Expansion
+    │
+    ▼
+Prompt Template Expansion
+    │
+    ▼
+Streaming Queue Check
+    │
+    ▼
+Context Overflow / Compaction Check
+</code></pre>
+<p>具体来看：</p>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Extension Command</td>
+<td>检查是否是扩展命令</td>
+</tr>
+<tr>
+<td>Input Handler</td>
+<td>允许 Extension 拦截或转换用户输入</td>
+</tr>
+<tr>
+<td>Skill Expansion</td>
+<td>将 <code>/skill:name</code> 展开为 Skill 内容</td>
+</tr>
+<tr>
+<td>Prompt Template</td>
+<td>展开文件模板</td>
+</tr>
+<tr>
+<td>Streaming Queue</td>
+<td>判断 Agent 是否正在运行</td>
+</tr>
+<tr>
+<td>Compaction Check</td>
+<td>必要时压缩历史上下文</td>
+</tr>
+</tbody></table>
+<p>这里有个有意思的设计：如果 Agent 正在 Streaming，Pi 不一定立刻把新消息加入当前模型请求，而是根据 <code>streamingBehavior</code> 将其放入 steer 或 followUp 队列。这说明 Agent State 中除了消息，还有调度状态。</p>
+<h4 id="2-构建本次输入消息">2. 构建本次输入消息</h4>
+<p>完成预处理后，Pi 会构建：</p>
+<pre><code class="language-ts">const messages: AgentMessage[] = [];
+
+messages.push({
+  role: &quot;user&quot;,
+  content: userContent,
+  timestamp: Date.now(),
+});
+</code></pre>
+<p>接下来会将待处理的 next-turn 消息加入本次输入：</p>
+<pre><code class="language-ts">for (const msg of this._pendingNextTurnMessages) {
+  messages.push(msg);
+}
+
+this._pendingNextTurnMessages = [];
+</code></pre>
+<p>然后触发 Extension 的 <code>before_agent_start</code> 事件。Extension 可以：</p>
+<ul>
+<li>添加自定义消息；</li>
+<li>修改本轮 System Prompt；</li>
+<li>向本轮请求注入额外上下文。</li>
+</ul>
+<p>最后：</p>
+<pre><code class="language-ts">await this.agent.prompt(messages);
+await this.waitForRetry();
+</code></pre>
+<p>Coding Agent 层进入底层 Agent Runtime 的边界：</p>
+<p><img src="/blog-media/img/agent/pi-coding-agent-runtime-boundary.png" alt="AgentSession.prompt 进入 Agent Runtime 的流程"></p>
+<p><code>AgentSession.prompt()</code> 中创建的 messages 是本轮新增消息，不是全部历史。此前恢复或持续维护的消息已经在 Agent Runtime 中。</p>
+<pre><code class="language-text">AgentMessages_t = AgentMessages_{t-1} + NewMessages_t
+</code></pre>
+<h3 id="第五步Agent-Runtime-如何运行-Agent-Loop">第五步：Agent Runtime 如何运行 Agent Loop？</h3>
+<p>到这里，我们已经从 Coding Agent 层进入 <code>packages/agent</code>。这一层负责真正的 Agent 执行。</p>
+<p>核心逻辑可以抽象成：</p>
+<pre><code class="language-text">Agent.prompt()
+    │
+    ▼
+Append User Message
+    │
+    ▼
+LLM Request
+    │
+    ▼
+Assistant Response
+    │
+    ├── Text Response
+    │       └── End
+    │
+    └── Tool Calls
+            │
+            ▼
+        Execute Tools
+            │
+            ▼
+        Append Tool Results
+            │
+            ▼
+        LLM Request Again
+            │
+            ▼
+        Final Response
+</code></pre>
+<p>为什么 Tool Call 会触发下一轮 LLM？</p>
+<pre><code class="language-text">LLM → Tool → LLM → Tool → LLM → Final
+</code></pre>
+<p>Agent State 在这里如何变化？可以这样理解：</p>
+<table>
+<thead>
+<tr>
+<th>时刻</th>
+<th>messages</th>
+<th>isStreaming</th>
+<th>pendingToolCalls</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初始</td>
+<td>历史消息</td>
+<td><code>false</code></td>
+<td>空</td>
+</tr>
+<tr>
+<td>用户输入</td>
+<td>新增 User Message</td>
+<td><code>true</code></td>
+<td>空</td>
+</tr>
+<tr>
+<td>模型返回 Tool Call</td>
+<td>新增 Assistant Message</td>
+<td><code>true</code></td>
+<td>包含 Tool Call ID</td>
+</tr>
+<tr>
+<td>工具执行中</td>
+<td>保留调用消息</td>
+<td><code>true</code></td>
+<td>待完成</td>
+</tr>
+<tr>
+<td>工具执行完成</td>
+<td>新增 Tool Result</td>
+<td><code>true</code></td>
+<td>清理已完成调用</td>
+</tr>
+<tr>
+<td>最终回复</td>
+<td>新增 Assistant Message</td>
+<td><code>false</code></td>
+<td>空</td>
+</tr>
+</tbody></table>
+<p>这些字段是 Agent Runtime 的运行时状态，不是每个状态变化都会成为独立的 Session Entry。</p>
+<h3 id="第六步Agent-的消息如何写回-Session">第六步：Agent 的消息如何写回 Session？</h3>
+<p>这是 Pi 设计中非常值得学习的地方。<code>AgentSession</code> 在构造时会订阅 Agent 事件：</p>
+<pre><code class="language-ts">this._unsubscribeAgent =
+  this.agent.subscribe(this._handleAgentEvent);
+</code></pre>
+<p>随后 <code>_handleAgentEvent()</code> 将事件放入一个 Promise 队列，交给 <code>_processAgentEvent()</code> 顺序处理。其中，消息持久化主要发生在 <code>message_end</code> 事件。</p>
+<pre><code class="language-ts">if (event.type === &quot;message_end&quot;) {
+  if (event.message.role === &quot;custom&quot;) {
+    this.sessionManager.appendCustomMessageEntry(...);
+  } else if (
+    event.message.role === &quot;user&quot; ||
+    event.message.role === &quot;assistant&quot; ||
+    event.message.role === &quot;toolResult&quot;
+  ) {
+    this.sessionManager.appendMessage(event.message);
+  }
+}
+</code></pre>
+<p>其他类型，例如 <code>bashExecution</code>、<code>compactionSummary</code> 和 <code>branchSummary</code>，由相应的专门逻辑持久化。</p>
+<p><img src="/blog-media/img/agent/pi-event-driven-persistence.png" alt="Event-driven Persistence：Agent 消息写回 Session"></p>
+<ol>
+<li>Agent Runtime 负责产生执行事件，<code>AgentSession</code> 负责监听并协调持久化。</li>
+<li><code>message_end</code> 是普通消息写入 Session 的关键事件，而不是每一个 Token 或 Streaming Delta 都作为一条完整消息写入 Session。</li>
+</ol>
+<h3 id="第七步把完整过程串起来一轮真实执行">第七步：把完整过程串起来：一轮真实执行</h3>
+<p>假设用户问：</p>
+<blockquote>
+<p>分析 model.py，如果模型使用 XGBoost，请解释为什么选择它。</p>
+</blockquote>
+<p>整个链路如下：</p>
+<pre><code class="language-text">            User
+             │
+             ▼
+    AgentSession.prompt()
+             │
+             ▼
+      Input Processing
+             │
+             ▼
+      Compaction Check
+             │
+             ▼
+     Build New Messages
+             │
+             ▼
+      Extension Hook
+             │
+             ▼
+       Agent.prompt()
+             │
+             ▼
+        Agent Loop
+             │
+             ▼
+         LLM Call
+             │
+             ▼
+       Tool Call
+             │
+             ▼
+       read_file()
+             │
+             ▼
+       Tool Result
+             │
+             ▼
+        LLM Call
+             │
+             ▼
+       Final Answer
+             │
+             ▼
+       Agent Events
+             │
+             ▼
+    AgentSession Handler
+             │
+             ▼
+      SessionManager
+             │
+             ▼
+         JSONL
+</code></pre>
+<p>Pi 最值得学习的不是 JSONL，而是以下五个设计思想。</p>
+<table>
+<thead>
+<tr>
+<th>设计思想</th>
+<th>Pi 的实现</th>
+<th>架构价值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>分层解耦</td>
+<td>Agent / AgentSession / SessionManager</td>
+<td>Runtime 不承担全部业务职责</td>
+</tr>
+<tr>
+<td>状态恢复</td>
+<td><code>buildSessionContext()</code> + <code>replaceMessages()</code></td>
+<td>持久化历史可以重建运行时消息</td>
+</tr>
+<tr>
+<td>事件驱动</td>
+<td><code>agent.subscribe()</code></td>
+<td>执行与持久化解耦</td>
+</tr>
+<tr>
+<td>上下文动态构建</td>
+<td>ResourceLoader + Prompt + Compaction</td>
+<td>不把所有资源都塞进历史消息</td>
+</tr>
+<tr>
+<td>扩展生命周期</td>
+<td>Extension Hooks</td>
+<td>可以介入输入、Prompt、工具和 Session 生命周期</td>
+</tr>
+</tbody></table>
+<p>Pi 的持久化不等于强一致性执行恢复。企业级系统必须额外考虑：</p>
+<ul>
+<li>Tool Execution ID</li>
+<li>幂等键</li>
+<li>执行状态机</li>
+<li>Checkpoint</li>
+<li>外部副作用确认</li>
+<li>人工审批与补偿操作</li>
+</ul>
+<p>这也是为什么 Session History 和 Workflow Checkpoint 必须分开设计。</p>
+<h2 id="Pi-Tool">Pi-Tool</h2>
+<p>Pi 的 Tool 系统采用的是“工具定义 + Agent Runtime 调度 + 工具执行 + 结果回填”的设计。</p>
+<p>Pi Coding Agent 默认提供的工具主要围绕代码开发和终端操作设计：</p>
+<ul>
+<li><p>文件读取与搜索</p>
+</li>
+<li><p>文件创建和编辑</p>
+</li>
+<li><p>Shell 命令执行</p>
+</li>
+<li><p>任务执行过程中的工具状态反馈</p>
+</li>
+<li><p><strong>Built-in Tools</strong>：Pi Coding Agent 自带的工具。</p>
+</li>
+<li><p><strong>Default Enabled Tools</strong>：启动时默认启用的工具。</p>
+</li>
+</ul>
+<h3 id="默认启用的-4-个工具">默认启用的 4 个工具</h3>
+<ul>
+<li><code>read</code> — 文件读取</li>
+<li><code>bash</code> — Shell 命令执行</li>
+<li><code>edit</code> — 精确文本修改</li>
+<li><code>write</code> — 文件创建和覆盖</li>
+</ul>
+<h3 id="另外-4-个内置工具">另外 4 个内置工具</h3>
+<p>这几个主要用于文件发现和代码搜索。</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>作用</th>
+<th>典型场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>grep</code></td>
+<td>搜索文件内容</td>
+<td>搜索某个函数、变量</td>
+</tr>
+<tr>
+<td><code>find</code></td>
+<td>按 Glob 模式查找文件</td>
+<td>查找所有 Python 文件</td>
+</tr>
+<tr>
+<td><code>ls</code></td>
+<td>列出目录内容</td>
+<td>浏览项目结构</td>
+</tr>
+<tr>
+<td><code>powershell</code></td>
+<td>执行 Windows PowerShell 命令</td>
+<td>Windows 环境替代 Bash</td>
+</tr>
+</tbody></table>
+<h3 id="企业级-Tool-Security-Pipeline">企业级 Tool Security Pipeline</h3>
+<ol>
+<li><strong>Authentication</strong>：当前用户是谁？</li>
+<li><strong>Authorization</strong>：用户是否有权访问该批次、项目或资源？</li>
+<li><strong>Input Validation</strong>：参数是否合法，是否存在 SQL 注入、路径穿越等风险？</li>
+<li><strong>Policy Check</strong>：当前操作是否属于高风险操作？</li>
+<li><strong>Human Approval</strong>：是否需要人工审批？</li>
+<li><strong>Execution</strong>：执行工具并检查结果。</li>
+<li><strong>Audit</strong>：记录调用人、参数、执行结果、耗时和关联任务。</li>
+</ol>
+<p>还要注意几个具体风险：</p>
+<ul>
+<li><code>bash</code>：命令注入、任意代码执行、文件系统访问。</li>
+<li><code>read</code>：越权读取、路径穿越、敏感文件泄露。</li>
+<li><code>write</code> / <code>edit</code>：覆盖重要文件、并发写入冲突。</li>
+<li>数据库 Tool：越权查询、SQL 注入、大范围数据导出。</li>
+<li>外部 API Tool：重复提交、幂等性和副作用。</li>
+</ul>
+<p>Pi Extension 文档还特别提醒：多个工具可能并行执行。如果自定义工具会修改同一文件，应使用 <code>withFileMutationQueue()</code> 参与文件修改队列，避免竞争覆盖。</p>
+<h2 id="Execution-Environment">Execution Environment</h2>
+<p>Execution Environment Abstraction 可以把 Agent 的决策逻辑和具体执行基础设施解耦。</p>
+<h2 id="Event-Stream">Event Stream</h2>
+<p>假设有一个 Agent 正在运行：</p>
+<ul>
+<li>UI 想知道 Agent 输出了什么。</li>
+<li>Logger 想知道 Agent 什么时候开始和结束。</li>
+<li>SessionManager 想知道什么时候需要保存消息。</li>
+<li>Extension 想知道什么时候工具执行完成。</li>
+</ul>
+<h3 id="Observer-Pattern-的解决方案">Observer Pattern 的解决方案</h3>
+<p>让 Agent 只负责发布事件。其他模块自己注册监听器。</p>
+<p><img src="/blog-media/img/agent/pi-observer-pattern.png" alt="Observer Pattern：Agent 发布事件，订阅者自行监听"></p>
+<p>这样，Agent 不需要知道有多少个订阅者，也不需要知道订阅者具体做什么。</p>
+<p>Pi Agent 的核心 Event 发布订阅机制，主要是基于内存中的 Listener 集合实现的，不是基于 Middleware，也不是 Redis、Kafka 这类消息队列。</p>
+<p>它采用的是一种轻量级的、进程内（In-process）的事件分发模式：</p>
+<ul>
+<li>发布：Agent 内部产生事件，调用 <code>processEvents(event)</code>。</li>
+<li>注册：通过 <code>Agent.subscribe(listener)</code> 注册监听器。</li>
+<li>存储：使用内存中的 <code>Set</code> 保存 Listener。</li>
+<li>分发：遍历 Listener，依次执行回调。</li>
+<li>同步：通过 <code>await</code> 等待异步 Listener 完成。</li>
+<li>取消订阅：通过 <code>unsubscribe()</code> 从 <code>Set</code> 删除监听器。</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>机制</th>
+<th>Pi Agent 是否使用</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Middleware</td>
+<td>不是核心 Event 发布订阅机制</td>
+<td>在执行流程中拦截、修改或扩展行为</td>
+</tr>
+<tr>
+<td>In-memory Event Dispatcher</td>
+<td>是</td>
+<td>保存订阅者、分发事件</td>
+</tr>
+<tr>
+<td>Message Queue</td>
+<td>核心机制不是</td>
+<td>异步解耦、持久化、跨进程传递</td>
+</tr>
+</tbody></table>
+<p>Pi 的核心事件机制理解为一个内存中的 Event Dispatcher。</p>
+<h3 id="1-Pi-的-Event-发布订阅架构">1. Pi 的 Event 发布订阅架构</h3>
+<p><img src="/blog-media/img/agent/pi-event-dispatcher.png" alt="Agent Event Dispatcher：内存中的事件分发"></p>
+<p>这里的 B、C、D 是说明订阅机制可以支持多个消费者的示意，不代表 Pi 默认一定注册了这些监听器。</p>
+<h3 id="2-Listener-到底存在哪里是不是-Agent-State">2. Listener 到底存在哪里？是不是 Agent State？</h3>
+<p>Listener 存在 Agent 对象的内存属性中，不存在 <code>AgentState.messages</code>，也不属于 LLM Context 或 Memory。</p>
+<pre><code class="language-ts">class Agent {
+  // Agent 运行状态
+  private _state: AgentState;
+
+  // 事件订阅者
+  private listeners = new Set&lt;AgentEventListener&gt;();
+
+  subscribe(listener: AgentEventListener) {
+    this.listeners.add(listener);
+
+    return () =&gt; {
+      this.listeners.delete(listener);
+    };
+  }
+}
+</code></pre>
+<pre><code class="language-ts">Agent._state = {
+  messages: [],
+  streamingMessage: undefined,
+  isStreaming: false,
+  pendingToolCalls: new Set(),
+};
+</code></pre>
+<p><code>Agent._state</code> 记录 Agent 当前执行状态和对话上下文。<code>SessionManager</code> 把 <code>session.jsonl</code> 保存为对话消息及 Session 结构化记录。</p>
+<table>
+<thead>
+<tr>
+<th>问题</th>
+<th>答案</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Listener 是否在内存？</td>
+<td>是</td>
+</tr>
+<tr>
+<td>Listener 是否在 AgentState？</td>
+<td>不是</td>
+</tr>
+<tr>
+<td>Listener 是否保存到 JSONL？</td>
+<td>不保存订阅关系</td>
+</tr>
+<tr>
+<td>重启进程后 Listener 是否还在？</td>
+<td>不在，需要重新注册</td>
+</tr>
+<tr>
+<td>Event 是否自动保存？</td>
+<td>不会，除非业务消费者主动持久化</td>
+</tr>
+<tr>
+<td>是否支持历史 Event Replay？</td>
+<td>核心 Dispatcher 不提供</td>
+</tr>
+</tbody></table>
+<p>Pi 的 Event 是内存中的观察者模式（Observer Pattern），而不是一个完整的分布式消息系统。</p>
+<p>这套机制实际上涉及四个核心概念：</p>
+<ol>
+<li>Publisher（发布者）：产生事件的对象。</li>
+<li>Subscriber（订阅者）：注册自己，希望接收事件的对象。</li>
+<li>Dispatcher（分发器）：负责把事件交给订阅者。</li>
+<li>Event（事件）：发布者与订阅者之间传递的数据。</li>
+</ol>
+<h3 id="3-Pi-Event-的技术实现">3. Pi Event 的技术实现</h3>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>实现</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>设计模式</td>
+<td>Observer Pattern</td>
+</tr>
+<tr>
+<td>订阅者存储</td>
+<td>JavaScript Set</td>
+</tr>
+<tr>
+<td>事件分发</td>
+<td><code>for...of</code> + <code>await</code></td>
+</tr>
+<tr>
+<td>执行模型</td>
+<td>In-process</td>
+</tr>
+<tr>
+<td>事件缓冲</td>
+<td>subscribe 路径没有独立队列</td>
+</tr>
+<tr>
+<td>持久化</td>
+<td>不自动持久化 Event</td>
+</tr>
+</tbody></table>
+<p>Pi 的事件机制是一个轻量级、进程内、基于 Observer Pattern 的 Agent Runtime 事件分发系统。它通过 <code>AgentEvent</code> 描述运行状态变化，通过 <code>subscribe()</code> 注册监听器，通过 <code>processEvents()</code> 更新状态并按顺序通知订阅者，再由 <code>AgentSession</code> 将 Runtime 事件桥接到应用层。</p>
+<p>它的核心优势是简单、低延迟、易扩展；核心局限是缺少分布式消息系统的持久化、重试和回放能力。</p>
+<p>Pi 的事件机制本质上是一个以 Agent Runtime 为核心、基于内存观察者模式（Observer Pattern）的事件分发系统。它负责将 Agent Loop 执行过程中产生的事件，分发给 UI、Session、Extension 和其他业务模块。</p>
+<p>核心设计思想是：</p>
+<pre><code class="language-text">Agent Loop 产生事件 → Agent 更新内部状态 → Event Dispatcher 分发事件 → 各个 Listener 响应
+</code></pre>
+<p><img src="/blog-media/img/agent/pi-event-architecture.png" alt="Pi Event 整体架构：Agent Loop 产生事件并分发给 Listener"></p>
+<h3 id="4-核心组成">4. 核心组成</h3>
+<table>
+<thead>
+<tr>
+<th>组成</th>
+<th>核心职责</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>AgentEvent</code></td>
+<td>定义 Agent 运行过程中发生的事件</td>
+</tr>
+<tr>
+<td>Agent Loop</td>
+<td>产生事件</td>
+</tr>
+<tr>
+<td><code>AgentState</code></td>
+<td>保存 Agent 当前运行状态</td>
+</tr>
+<tr>
+<td><code>listeners</code></td>
+<td>保存事件订阅者</td>
+</tr>
+<tr>
+<td><code>subscribe()</code></td>
+<td>注册事件监听器</td>
+</tr>
+<tr>
+<td><code>unsubscribe()</code></td>
+<td>取消订阅</td>
+</tr>
+<tr>
+<td><code>processEvents()</code></td>
+<td>更新状态并分发事件</td>
+</tr>
+<tr>
+<td><code>AgentSession</code></td>
+<td>连接 Agent Runtime 与应用层</td>
+</tr>
+<tr>
+<td>Extension</td>
+<td>扩展 Agent 生命周期行为</td>
+</tr>
+</tbody></table>
+<h4 id="Listener-注册">Listener 注册</h4>
+<p>Pi 使用 JavaScript <code>Set</code> 保存监听器。特点：</p>
+<ul>
+<li>进程内存管理。</li>
+<li>函数引用去重。</li>
+<li>按注册顺序遍历。</li>
+<li>支持主动取消订阅。</li>
+<li>订阅关系不持久化。</li>
+</ul>
+<h4 id="Event-分发">Event 分发</h4>
+<p>核心逻辑可以抽象为：</p>
+<pre><code class="language-js">async function processEvents(event) {
+  // 1. 更新 Agent State
+  updateAgentState(event);
+
+  // 2. 通知所有 Listener
+  for (const listener of listeners) {
+    await listener(event, signal);
+  }
+}
+</code></pre>
+<p>执行顺序：</p>
+<pre><code class="language-text">Event 产生
+   ↓
+更新 Agent State
+   ↓
+遍历 Listener
+   ↓
+Listener A 执行完成
+   ↓
+Listener B 执行完成
+   ↓
+Listener C 执行完成
+   ↓
+继续事件处理流程
+</code></pre>
+<p>这里最重要的设计是 <code>await</code>：Pi 的 <code>Agent.subscribe()</code> 使用串行异步通知，而不是默认并行广播。因此，慢 Listener 可能影响 Agent Loop 的事件推进。</p>
+<h3 id="5-两种事件消费模式Push-vs-Pull">5. 两种事件消费模式：Push vs Pull</h3>
+<p>这是理解 Pi 事件系统最重要的知识点之一。</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th><code>Agent.subscribe()</code></th>
+<th><code>agentLoop()</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>模式</td>
+<td>Push</td>
+<td>Pull</td>
+</tr>
+<tr>
+<td>实现</td>
+<td>Observer</td>
+<td>EventStream</td>
+</tr>
+<tr>
+<td>消费方式</td>
+<td>主动调用 Listener</td>
+<td><code>for await</code> 消费</td>
+</tr>
+<tr>
+<td>消费者</td>
+<td>回调函数</td>
+<td>异步迭代器</td>
+</tr>
+<tr>
+<td>是否等待异步 Listener</td>
+<td>是</td>
+<td>不以 Listener 为处理屏障</td>
+</tr>
+<tr>
+<td>典型用途</td>
+<td>Agent 状态通知、Session 集成</td>
+<td>直接观察 Loop 事件</td>
+</tr>
+</tbody></table>
+<pre><code class="language-js">// Push
+agent.subscribe(async (event) =&gt; {
+  await handleEvent(event);
+});
+
+// Pull
+for await (const event of agentLoop(...)) {
+  handleEvent(event);
+}
+</code></pre>
+<h3 id="6-Agent-与-AgentSession-的关系">6. Agent 与 AgentSession 的关系</h3>
+<p>这是 Pi 事件机制中的另一个关键设计。</p>
+<pre><code class="language-text">          Agent Loop
+              |
+              ▼
+         Agent Core
+              |
+       Agent.subscribe()
+              |
+              ▼
+      AgentSession 内部监听器
+       _handleAgentEvent()
+              |
+       ┌──────┼────────┐
+       ▼      ▼        ▼
+   Extension Session  Persistence
+     Hooks   Events    JSONL
+       |
+       ▼
+   Application / UI
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th><code>Agent.subscribe</code></th>
+<th><code>AgentSession.subscribe</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>所属层</td>
+<td>Agent Core</td>
+<td>Session / Application</td>
+</tr>
+<tr>
+<td>监听对象</td>
+<td><code>AgentEvent</code></td>
+<td><code>SessionEvent</code></td>
+</tr>
+<tr>
+<td>主要用途</td>
+<td>Runtime 事件分发</td>
+<td>应用层事件通知</td>
+</tr>
+<tr>
+<td>异步语义</td>
+<td>Listener 可以返回 Promise，分发时 await</td>
+<td>通常为同步回调，不等待异步返回值</td>
+</tr>
+</tbody></table>
+<p><code>_handleAgentEvent()</code> 是重要的桥接点：负责把底层 Agent 事件转化为 Session 层需要处理的生命周期行为。</p>
+<h3 id="7-Pi-事件机制的设计特点">7. Pi 事件机制的设计特点</h3>
+<table>
+<thead>
+<tr>
+<th>设计维度</th>
+<th>Pi 的设计</th>
+<th>带来的影响</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>事件模型</td>
+<td>Observer Pattern</td>
+<td>实现简单</td>
+</tr>
+<tr>
+<td>Listener 容器</td>
+<td>Set</td>
+<td>注册和删除方便</td>
+</tr>
+<tr>
+<td>通信范围</td>
+<td>进程内</td>
+<td>不支持天然跨进程通信</td>
+</tr>
+<tr>
+<td>调度方式</td>
+<td>串行 await</td>
+<td>有序，但可能被慢监听器拖慢</td>
+</tr>
+<tr>
+<td>状态管理</td>
+<td>先更新 State，再通知</td>
+<td>Listener 能观察到更新后的状态</td>
+</tr>
+<tr>
+<td>生命周期</td>
+<td>subscribe / unsubscribe</td>
+<td>需要管理监听器生命周期</td>
+</tr>
+<tr>
+<td>持久化</td>
+<td>Session 持久化与事件通知分离</td>
+<td>不等于完整 Event Store</td>
+</tr>
+<tr>
+<td>扩展机制</td>
+<td>Session / Extension</td>
+<td>支持应用层扩展</td>
+</tr>
+</tbody></table>
+<h3 id="8-Pi-没有解决什么问题">8. Pi 没有解决什么问题？</h3>
+<p>理解一个架构，不仅要知道它做了什么，也要知道它没有做什么。</p>
+<p>Pi 的 <code>Agent.subscribe()</code> 本身不是完整的消息中间件，不直接提供：</p>
+<ul>
+<li>跨进程事件通信。</li>
+<li>消息持久化和 ACK。</li>
+<li>消费者组。</li>
+<li>自动重试和死信队列。</li>
+<li>事件 Replay。</li>
+<li>分布式事件顺序保证。</li>
+</ul>
+<p>如果要构建企业级 Agent 平台，可以在 Pi 的基础上增加三层：</p>
+<ol>
+<li><strong>Runtime Event Bus（实时事件）</strong><br>内存 Observer：处理 Token、Tool、Agent State 等事件。</li>
+<li><strong>Application Event Bus（异步任务）</strong><br>Queue / Worker：处理 Memory、Embedding、Workflow 等任务。</li>
+<li><strong>Durable Event Store（事件持久化）</strong><br>数据库 / Event Log：负责审计、追踪、Replay 和故障恢复。</li>
+</ol>
+<h3 id="9-最终知识框架">9. 最终知识框架</h3>
+<p>建议把 Pi Event System 记成下面这张知识图：</p>
+<pre><code class="language-text">Pi Event System
+│
+├── 1. Event Model
+│   ├── AgentEvent
+│   ├── Event Types
+│   └── Event Lifecycle
+│
+├── 2. Event Producer
+│   ├── Agent Loop
+│   └── EventStream
+│
+├── 3. Event Dispatcher
+│   ├── subscribe()
+│   ├── unsubscribe()
+│   ├── listeners: Set
+│   └── processEvents()
+│
+├── 4. Event Consumer
+│   ├── UI
+│   ├── AgentSession
+│   └── Extension
+│
+├── 5. Execution Semantics
+│   ├── Push / Pull
+│   ├── Serial await
+│   ├── AbortSignal
+│   └── Error Handling
+│
+└── 6. Persistence
+    ├── Session Persistence
+    ├── Event Log
+    └── Event Replay（扩展能力）
+</code></pre>
+<p><strong>一句话总结：</strong></p>
+<p>Pi 的事件机制是一个轻量级、进程内、基于 Observer Pattern 的 Agent Runtime 事件分发系统。它通过 <code>AgentEvent</code> 描述运行状态变化，通过 <code>subscribe()</code> 注册监听器，通过 <code>processEvents()</code> 更新状态并按顺序通知订阅者，再由 <code>AgentSession</code> 将 Runtime 事件桥接到应用层。</p>
+<p>它的核心优势是简单、低延迟、易扩展；核心局限是缺少分布式消息系统的持久化、重试和回放能力。</p>
+<h2 id="Pi-Agent-Orchestrator">Pi Agent Orchestrator</h2>
+<p>在 Pi 中，这个协调职责主要由两层承担：</p>
+<ul>
+<li><strong>Agent</strong>（<code>packages/agent</code>）：负责底层 Agent Runtime，包括消息上下文、Agent Loop、Tool 执行、事件和队列。</li>
+<li><strong>AgentSession</strong>（<code>packages/coding-agent</code>）：负责 Coding Agent 产品层的会话协调，包括 Session 管理、Prompt 处理、Extension、资源加载、Compaction 和底层 Agent 的生命周期。</li>
+</ul>
+<p>Pi 的 Orchestrator 理解为一个分层协调器，而不是一个单独的 Planner。</p>
+<p><img src="/blog-media/img/agent/pi-orchestration-architecture.png" alt="Pi Orchestration Architecture"></p>
+<p>这个分层有两个重点：</p>
+<ol>
+<li><code>AgentSession</code> 管理的是一次完整的 Coding Agent 使用体验。</li>
+<li><code>Agent</code> 管理的是一次或多次 Agent 执行所需的运行时状态。</li>
+</ol>
+<p>Pi 的基础模式是 LLM-driven orchestration（模型驱动的编排）。模型根据当前上下文动态决定下一步，而 Agent Runtime 负责执行和控制。</p>
+<table>
+<thead>
+<tr>
+<th>对比</th>
+<th>Pi 基础模式</th>
+<th>传统 Planner + Executor</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>任务规划</td>
+<td>LLM 每轮动态决策</td>
+<td>独立 Planner 预先规划</td>
+</tr>
+<tr>
+<td>执行路径</td>
+<td>根据工具结果动态变化</td>
+<td>根据任务 DAG 执行</td>
+</tr>
+<tr>
+<td>Tool 选择</td>
+<td>模型选择</td>
+<td>Planner 分配</td>
+</tr>
+<tr>
+<td>流程控制</td>
+<td>Agent Loop</td>
+<td>Workflow Engine</td>
+</tr>
+<tr>
+<td>动态调整</td>
+<td>Steering / Follow-up</td>
+<td>修改任务计划</td>
+</tr>
+<tr>
+<td>适用场景</td>
+<td>开放式任务、交互式 Agent</td>
+<td>固定流程、可审计业务流程</td>
+</tr>
+</tbody></table>
+<p>这并不意味着 Pi 不能实现 Planner。你完全可以通过 Extension、Custom Tool 或更上层的应用逻辑，在 Pi Runtime 之上增加 Planner、Workflow 或 Multi-Agent Supervisor。</p>
+<h2 id="面试题">面试题</h2>
+<h3 id="Q为什么不直接在-Agent-中调用-OpenAI-API">Q：为什么不直接在 Agent 中调用 OpenAI API？</h3>
+<p>因为 Agent Runtime 和模型供应商应该解耦。通过统一的 Model Provider Abstraction，可以支持多模型切换、统一消息格式、流式输出以及不同模型能力的适配。同时，Runtime 不需要关心每个厂商底层 API 的具体差异。</p>
+<h3 id="Q如果面试官只给你-3-分钟介绍-Pi">Q：如果面试官只给你 3 分钟介绍 Pi？</h3>
+<p>Pi-mono 是一个模块化的 AI Agent 工具链。我认为它最值得学习的地方不是 Coding Agent 的功能，而是它对 Agent Runtime 的抽象。</p>
+<p>第一，它将模型调用层与 Agent Runtime 分离，通过统一的 Provider 接口支持多模型。<br>第二，Agent Core 使用循环执行机制，将 LLM Reasoning、Tool Calling 和 Observation 连接起来，并通过事件机制暴露执行生命周期。<br>第三，Coding Agent 在 Runtime 之上增加 Session、Context Management、Skills 和 Extensions，使 Agent 具备持续工作的能力。<br>第四，Pi 通过 Steering、Follow-up、Session Branching 和 Compaction 处理用户干预、任务续接、历史管理和上下文限制。</p>
+<p>如果进一步将它扩展到企业环境，我会在 Runtime 之外增加 Workflow Orchestration、RBAC、Sandbox、分布式任务执行、Checkpoint 和 Observability。</p>
+<h3 id="Q从数据库设计角度看Pi-为什么不使用-PostgreSQL">Q：从数据库设计角度看，Pi 为什么不使用 PostgreSQL？</h3>
+<p>Pi 选择 JSONL，而不是 PostgreSQL、MySQL 或 MongoDB。我认为主要是因为它的目标是一个轻量、可嵌入的本地 Agent Runtime。</p>
+<h4 id="JSONL-vs-PostgreSQL">JSONL vs PostgreSQL</h4>
+<table>
+<thead>
+<tr>
+<th>对比维度</th>
+<th>Pi JSONL</th>
+<th>PostgreSQL</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>存储单位</td>
+<td>文件</td>
+<td>数据库记录</td>
+</tr>
+<tr>
+<td>写入</td>
+<td>追加记录</td>
+<td>INSERT / UPDATE</td>
+</tr>
+<tr>
+<td>历史追踪</td>
+<td>天然追加式</td>
+<td>需要设计</td>
+</tr>
+<tr>
+<td>Tree Branching</td>
+<td><code>parentId</code></td>
+<td>需要关系模型</td>
+</tr>
+<tr>
+<td>恢复</td>
+<td>读取和解析文件</td>
+<td>查询数据库</td>
+</tr>
+<tr>
+<td>多用户并发</td>
+<td>不适合直接共享写入</td>
+<td>支持</td>
+</tr>
+<tr>
+<td>复杂查询</td>
+<td>需要额外索引</td>
+<td>SQL</td>
+</tr>
+<tr>
+<td>事务</td>
+<td>没有数据库级事务</td>
+<td>ACID</td>
+</tr>
+<tr>
+<td>分布式部署</td>
+<td>需要额外方案</td>
+<td>更容易扩展</td>
+</tr>
+</tbody></table>
+<p>Pi 的 Session 设计实际上解决了三个不同的问题：</p>
+<ol>
+<li><strong>Persistence</strong>：如何保存 Agent 的执行过程？</li>
+<li><strong>Navigation</strong>：如何在不同历史分支之间切换？</li>
+<li><strong>Reconstruction</strong>：如何从历史记录恢复 LLM 所需要的上下文？</li>
+</ol>
+<h3 id="QPi-Session-是如何设计的">Q：Pi Session 是如何设计的？</h3>
+<p>Pi 的 Session 采用本地 JSONL 文件作为持久化载体，整体设计可以理解为 Append-only Event Log 加 Tree Structure。每个 Session 对应一个独立 JSONL 文件，每一行存储一条 Entry，包括 User Message、Assistant Message、Tool Call、Tool Result、Model Change 和 Compaction 等。每条 Entry 都有唯一 ID 和 Parent ID，通过 Parent ID 构建树形结构。Pi 使用 Leaf 指向当前活跃分支。恢复 Session 时，从 Leaf 沿 Parent ID 回溯，重建当前分支的消息上下文，并结合 Compaction Entry 恢复压缩后的 Context。Session Manager 提供创建、恢复、追加、分支导航和上下文重建 API。企业级扩展可采用 PostgreSQL + Object Storage + Redis，并增加租户隔离、事务、Checkpoint、分布式锁和审计能力。</p>
+<h3 id="QSession-和-Memory-有什么区别">Q：Session 和 Memory 有什么区别？</h3>
+<p><strong>推荐回答：</strong></p>
+<p>Session 是完整的交互事件历史，主要解决历史保存、恢复和分支管理。Memory 是从历史中筛选、提炼出的可复用知识，主要解决跨 Session 的信息复用。</p>
+<p>Session 可以包含大量临时信息，而 Memory 应该更关注长期价值。</p>
+<h3 id="QSession-和-Context-有什么区别">Q：Session 和 Context 有什么区别？</h3>
+<p><strong>推荐回答：</strong></p>
+<p>Session 是持久化的历史数据，Context 是当前模型调用所使用的信息集合。</p>
+<p>Context 通常由 Session 的活跃分支、Compaction 结果、System Prompt、工具定义以及其他相关资源共同构建。Context 是 Session 的一种投影，而不是 Session 的完整副本。</p>
+<h3 id="QAgent-State-能不能直接持久化">Q：Agent State 能不能直接持久化？</h3>
+<p><strong>推荐回答：</strong></p>
+<p>可以，但不能简单地将运行时对象序列化后就认为完成了恢复。</p>
+<p>Agent State 包含模型配置、消息、流式状态和待执行工具调用等内容。真正的恢复还需要考虑工具执行是否完成、外部副作用是否已经发生、运行任务是否可以安全重试。</p>
+<p>因此需要区分持久化历史、运行时状态和执行 Checkpoint。</p>
+<h3 id="QCompaction-和-Memory-有什么区别">Q：Compaction 和 Memory 有什么区别？</h3>
+<p><strong>推荐回答：</strong></p>
+<p>Compaction 是针对当前 Session 的上下文压缩，主要目的是减少 Token 消耗。</p>
+<p>Memory 是跨 Session 的知识复用，主要目的是提高 Agent 的长期连续性。</p>
+<p>Compaction Summary 不应该未经判断就直接变成长期 Memory。</p>
+<h3 id="Q如果要给-Pi-增加长期-Memory你会怎么设计">Q：如果要给 Pi 增加长期 Memory，你会怎么设计？</h3>
+<p><strong>推荐回答：</strong></p>
+<p>我会在 Session 和 Context Builder 之间增加 Memory Service。</p>
+<ol>
+<li>在任务结束或关键事件发生时，提取候选 Memory。</li>
+<li>识别用户偏好、项目事实、任务经验和流程知识。</li>
+<li>保存 Memory 的来源、时间、置信度、权限和版本。</li>
+<li>新 Session 开始时，根据用户、项目和当前任务检索相关 Memory。</li>
+<li>将检索结果经过权限过滤和 Token Budget 控制后注入 Context。</li>
+<li>通过反馈、冲突检测和过期策略持续维护 Memory。</li>
+</ol>
+<h3 id="Q如何回答-Pi-的-Tool-架构">Q：如何回答 Pi 的 Tool 架构？</h3>
+<p>可以直接使用下面这段回答：</p>
+<p><strong>面试回答参考</strong></p>
+<p>Pi 的 Tool 系统采用统一的 <code>AgentTool</code> 抽象，将工具定义与实际执行解耦。一个 Tool 包含 <code>name</code>、<code>description</code>、<code>parameters</code>、<code>execute</code> 等核心字段。参数使用 Schema 描述，既用于向 LLM 暴露工具定义，也用于 Runtime 参数验证。</p>
+<p>在执行阶段，Agent Loop 根据模型返回的 Tool Call 找到对应工具，完成参数预处理和校验，然后执行工具，并将 Tool Result 重新加入消息历史，继续下一轮模型推理。</p>
+<p>在扩展性方面，Pi 支持 Built-in Tools、Extension Tools 和 SDK Custom Tools。工具还支持并行或串行执行、AbortSignal、执行过程更新，以及自定义 UI 渲染。</p>
+<p>如果用于企业场景，我会在 Tool Execution 层增加 RBAC、Policy Engine、Human Approval、Audit Log 和幂等控制，并通过 Tool Search 或类似机制实现工具按需发现，避免将大量工具定义全部暴露给 LLM。</p>
+<p>最后一个关键问题值得继续研究：Pi 的 Tool、MCP Server、Skill 三者到底有什么区别？</p>
+<p>这是 Agent 面试中很容易混淆的三个概念：</p>
+<ul>
+<li><strong>Tool</strong> 是可执行的能力接口。</li>
+<li><strong>MCP</strong> 是跨进程、跨系统暴露工具和资源的协议。</li>
+<li><strong>Skill</strong> 是告诉 Agent 如何完成某类任务的知识与操作指南。</li>
+</ul>
+<h3 id="QContext-Window-满了怎么办">Q：Context Window 满了怎么办？</h3>
+<p><strong>推荐回答：</strong></p>
+<p>首先监控模型的 Token 使用量，提前预留输出和工具调用空间。当接近限制时触发 Compaction，对较早的交互记录进行摘要，保留近期消息以及关键任务状态。如果发生 Context Overflow，则需要进行恢复和重试。同时，原始 Session 记录应该保留，避免摘要过程丢失可追溯性。</p>
+<h3 id="QPi-的架构有什么优缺点">Q：Pi 的架构有什么优缺点？</h3>
+<h4 id="1-优势">1. 优势</h4>
+<table>
+<thead>
+<tr>
+<th>设计</th>
+<th>优势</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Minimal Agent Core</td>
+<td>核心逻辑简单，容易理解和扩展</td>
+</tr>
+<tr>
+<td>Model Abstraction</td>
+<td>支持不同模型 Provider</td>
+</tr>
+<tr>
+<td>Tool-based Architecture</td>
+<td>能力可以通过工具扩展</td>
+</tr>
+<tr>
+<td>Event-driven</td>
+<td>UI 和 Runtime 解耦</td>
+</tr>
+<tr>
+<td>Session Tree</td>
+<td>支持历史回溯和分支</td>
+</tr>
+<tr>
+<td>Extensions</td>
+<td>能够高度定制</td>
+</tr>
+<tr>
+<td>Skills</td>
+<td>降低专业知识加载成本</td>
+</tr>
+</tbody></table>
+<h4 id="2-局限性和企业级改造方向">2. 局限性和企业级改造方向</h4>
+<ul>
+<li><strong>单 Agent Loop 不等于复杂 Workflow</strong><br>Pi 的基础 Loop 擅长动态工具调用，但涉及审批、长时间任务、跨 Agent 协作时，需要额外的编排层。<br>改进：引入 Workflow Engine、状态持久化和任务调度。</li>
+<li><strong>Context Compaction 存在信息损失</strong><br>摘要不能保证所有重要信息都保留。<br>改进：结构化 Task State + Memory + RAG + 原始 Session。</li>
+<li><strong>本地插件安全边界不等于企业安全边界</strong><br>Extension 可以执行任意代码，不能直接把可信任本地环境的安全模型用于多租户 SaaS。<br>改进：Sandbox、RBAC、Tool Permission、租户隔离。</li>
+<li><strong>长任务需要更可靠的恢复机制</strong><br>单纯保存对话记录，并不等于能从任意工具执行中断点安全恢复。<br>改进：Checkpoint、任务状态机、幂等 Tool、重试策略。</li>
+<li><strong>缺少完整的企业级可观测性体系</strong><br>需要关注 Token、成本、延迟、工具失败率和模型质量。<br>改进：OpenTelemetry、Tracing、Metrics、Evaluation。</li>
+</ul>
+<p>Pi 的 Session 持久化主要解决历史记录和恢复工作上下文的问题；企业级 Workflow Checkpoint 则还需要保证业务步骤、外部副作用和执行状态的一致性。</p>
+<h3 id="Q为什么选择-Pi而不是-LangGraph">Q：为什么选择 Pi，而不是 LangGraph？</h3>
+<p>如果我要构建一个轻量、可扩展的 Coding Agent，Pi 的 Agent Runtime 和 Harness 设计非常值得借鉴。它把模型抽象、工具执行、消息状态和会话管理做了比较清晰的分层。</p>
+<p>如果任务涉及复杂的业务状态流转，例如审批、人工确认、长时间运行和多个分支，我更倾向于使用 LangGraph 或在 Pi Runtime 外面增加 Workflow Engine。</p>
+<p>我不会认为这两个方案互相替代。它们解决的是不同层次的问题。</p>
+<h4 id="核心维度对比">核心维度对比</h4>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>Pi</th>
+<th>LangGraph</th>
+<th>CrewAI</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>核心抽象</td>
+<td>Agent Loop</td>
+<td>Graph</td>
+<td>Crew / Task</td>
+</tr>
+<tr>
+<td>流程控制</td>
+<td>LLM 驱动</td>
+<td>显式节点和边</td>
+<td>Agent / Process</td>
+</tr>
+<tr>
+<td>工具执行</td>
+<td>Tool Calling</td>
+<td>Tool / Node</td>
+<td>Tool</td>
+</tr>
+<tr>
+<td>多 Agent</td>
+<td>可扩展实现</td>
+<td>支持</td>
+<td>核心能力</td>
+</tr>
+<tr>
+<td>状态管理</td>
+<td>Agent State / Session</td>
+<td>Graph State</td>
+<td>Task / Crew State</td>
+</tr>
+<tr>
+<td>人工干预</td>
+<td>消息队列 / Extensions</td>
+<td>Interrupt</td>
+<td>Human Input</td>
+</tr>
+<tr>
+<td>持久化</td>
+<td>Session</td>
+<td>Checkpointer</td>
+<td>依具体实现</td>
+</tr>
+<tr>
+<td>典型用途</td>
+<td>Coding Agent</td>
+<td>复杂 Agent Workflow</td>
+<td>角色协作任务</td>
+</tr>
+</tbody></table>
+<h3 id="QPi-如何扩展成企业级-Agent-Platform">Q：Pi 如何扩展成企业级 Agent Platform？</h3>
+<p>增加租户隔离、身份权限、Workflow Engine、任务队列、分布式执行、Checkpoint、审计和可观测性。</p>
+<h3 id="QPi-如何支持多个-Agent-协作">Q：Pi 如何支持多个 Agent 协作？</h3>
+<p>增加 Supervisor 或 Orchestrator，定义 Agent 间的任务契约、消息协议、共享状态、结果验证和失败处理。</p>
+<h3 id="Q面试时怎么总结-Pi-Orchestrator">Q：面试时怎么总结 Pi Orchestrator？</h3>
+<p>可以用下面这段回答：</p>
+<p>Pi 并没有独立的 <code>AgentOrchestrator</code> 类，它采用分层协调设计。上层 <code>AgentSession</code> 负责 Prompt 生命周期、Session 管理、模型配置、资源加载、Extension、Compaction 和 Retry；底层 <code>Agent</code> 负责 Agent State、消息管理、Tool Registry、Queue、Abort 和 Agent Loop。</p>
+<p><code>AgentSession</code> 通过订阅 Agent Events 与底层 Runtime 解耦。用户输入经过 Prompt Pipeline 预处理后，进入 Agent Runtime。Runtime 再通过 Agent Loop 驱动 LLM 和 Tool 交替执行，最终由事件机制将执行状态反馈给 Session、UI 和 Extension。</p>
+<p>这是一种以 Agent Runtime 为核心、以事件驱动为纽带的分层架构，而不是一个必须先生成完整任务 DAG 的传统 Workflow Orchestrator。</p>
+<h2 id="Reference">Reference</h2>
+<p>[1] <a href="https://pistudy.com.cn/questions/">https://pistudy.com.cn/questions/</a></p>
+</div> <footer class="post-end" data-astro-cid-7jjqptxk> <p data-astro-cid-7jjqptxk> <strong data-page-zh="读到这里了？" data-page-en="Made it this far?" data-astro-cid-7jjqptxk>读到这里了？</strong> <span data-page-zh="如果这篇文章对你有帮助，欢迎分享或交流。" data-page-en="If this article helped, feel free to share it or get in touch." data-astro-cid-7jjqptxk>如果这篇文章对你有帮助，欢迎分享或交流。</span> </p> <div class="post-end-links" data-astro-cid-7jjqptxk> <a href="/blog/" data-page-zh="返回博客" data-page-en="Back to blog" data-astro-cid-7jjqptxk>返回博客</a> <a href="/about/#contact" data-page-zh="与我交流 ↗" data-page-en="Get in touch ↗" data-astro-cid-7jjqptxk>与我交流 ↗</a> </div> </footer> </div> </div> </article> <script type="module" src="/_astro/MermaidInit.astro_astro_type_script_index_0_lang.C6nPK8iy.js"></script> </main> <footer class="site-footer wrap"> <span>© 2026 Boyang Wang</span> <span>用好奇心构建，用工程落地。</span> <a class="footer-wechat-link" href="/about/#wechat">微信公众号 ↗</a> <a href="#top">回到顶部 ↑</a> </footer> <script>
+  const zhToEn = {
+    '首页':'Home','关于我':'About','技术博客':'Blog','笔记':'Notes','项目作品':'Projects','知识库':'Knowledge Base','Skill':'Skill','联系我':'Contact','了解我':'About me','阅读博客':'Read blog','阅读最新文章':'Read latest article','持续探索':'Exploring','连接模型能力、数据基础设施与真实业务问题。':'Connecting model capabilities, data infrastructure, and real business problems.','探索项目':'Explore projects','查看项目集':'View projects','全部文章':'All articles','认识我':'About me','技术兴趣与研究方向':'Areas of interest','项目作品集':'Selected projects','技术知识库':'Knowledge base','项目说明':'Project notes','查看项目':'View projects','与我交流':'Let’s connect','回到顶部 ↑':'Back to top ↑','持续迭代':'Iterating','研究中':'Researching','实践项目':'In practice','实践研究':'Applied research','架构探索':'Architecture study','工程实践':'Engineering practice','持续学习':'Always learning','公开内容':'Public notes','持续生长中':'Growing continuously','全部':'All','数据工程':'Data engineering','机器学习':'Machine learning','知识管理':'Knowledge management','系统架构':'System architecture','开发工具':'Developer tools','平台架构':'Platform architecture','你好，我是':'Hi, I’m','具备 AI Agent & Harness Engineering、Data Platform、云原生 DevOps 及 Machine Learning / Deep Learning 的综合技术能力，聚焦 CMC 生物制药领域的数字化与智能化建设。':'Integrated expertise in AI Agent & Harness Engineering, data platforms, cloud-native DevOps, and machine learning / deep learning—focused on digital and intelligent transformation in CMC biopharmaceuticals.','从想法到可用的系统':'From ideas to useful systems','最近在思考什么':'What I’m thinking about','我如何看待技术':'How I approach technology','有相似的问题或想法？':'Have a similar problem or idea?','联系我 ↗':'Get in touch ↗','了解我的方法 ↗':'Learn my approach ↗','用好奇心构建，用工程落地。':'Built with curiosity, grounded in engineering.','一名关注 AI 工程、数据系统与机器学习落地的技术实践者。':'An engineer focused on applying AI, data systems, and machine learning.','没有找到匹配的文章，试试其他关键词。':'No matching articles found. Try another keyword.','查找知识主题…':'Search knowledge topics…','搜索文章…':'Search articles…','知识目录':'Knowledge directory','按主题探索':'Explore by topic','个人技术门户，记录 AI Agent、数据工程、机器学习与平台架构实践。':'A personal technology hub about AI agents, data engineering, machine learning, and platform architecture.','关注从模型能力到工程系统的落地路径，记录真实问题、架构选择与实践复盘，也持续探索 AI 如何改变知识工作。':'I explore how model capabilities become reliable engineering systems, documenting real problems, architecture choices, and lessons learned.','连接 AI 能力、数据基础设施与真实业务问题。':'Connecting AI capabilities, data infrastructure, and real business problems.','不只关注技术是什么，更关注它如何真正发挥作用。':'I care less about what technology is, and more about how it creates real value.','我相信好的技术成果来自清晰的问题定义、可靠的工程实现，以及持续复盘和分享。':'Good technical work comes from clear problem definition, reliable engineering, and continuous reflection and sharing.','记录我正在构建、研究和持续迭代的项目。这里不仅展示结果，也希望说明问题背景、设计思路与工程取舍。':'A collection of projects I am building, researching, and iterating on—with the context, design thinking, and trade-offs behind them.','记录技术学习、工程实践与思考复盘。比起追逐每一个新概念，我更想弄清楚它解决什么问题，以及如何把它做得可靠。':'Notes on learning, engineering practice, and reflection. I care more about the problems a concept solves and how to make it reliable than chasing every new trend.','把零散的阅读、实践与思考组织成可以持续迭代的知识体系。':'A continuously evolving system for organizing reading, practice, and reflection.','从真实问题出发':'Start with real problems','先理解业务约束、数据质量与使用者目标，再选择合适的技术方案。':'Understand constraints, data quality, and user goals before choosing technology.','让 AI 进入工程系统':'Bring AI into engineering systems','关注 Agent 的工具使用、上下文管理、工作流、评估与可靠性，而不止是模型调用。':'Focus on tools, context, workflows, evaluation, and reliability—not just model calls.','把经验沉淀成资产':'Turn experience into assets','通过文档、可复用组件、自动化流程和开源项目，让一次实践产生长期价值。':'Create lasting value through documentation, reusable components, automation, and open source.','关注的技术交叉点':'Technical intersection','以工程实践为导向':'Engineering-led','持续学习与复盘':'Continuous learning and reflection','公开沉淀技术经验':'Share engineering lessons','技术的价值不只在于新颖，':'Technology matters not because it is new,','更在于能否可靠地解决问题。':'but because it reliably solves problems.','技术能力与研究方向':'Skills and research','我的实践路径':'My path in practice','以下为可编辑的经历结构，请替换为真实履历。':'This is an editable structure—replace it with your real experience.','一起交流想法，探索新的可能。':'Let’s exchange ideas and explore what’s next.','阅读技术文章 ↗':'Read technical notes ↗','项目作品':'Projects','技术文章':'Technical notes','知识库':'Knowledge base','上线前请将以上占位链接替换成你的真实账号。':'Replace these placeholder links with your real accounts before launch.','阅读约 6 分钟 ↗':'6 min read ↗','查看项目集 ↗':'View project collection ↗','了解项目 →':'View project →','项目说明':'Project notes','欢迎交流技术方案、开源项目和工程实践。':'Open to discussing technical solutions, open source, and engineering practice.','大语言模型、提示词、推理与应用实践。':'LLMs, prompting, reasoning, and application practice.','Agent 系统':'Agent systems','Agent 架构、工具调用、工作流与评估。':'Agent architecture, tool use, workflows, and evaluation.','数据平台、语义层、数据治理与工程实践。':'Data platforms, semantic layers, governance, and engineering practice.','建模方法、验证策略、指标与可解释性。':'Modeling methods, validation, metrics, and interpretability.','系统设计、API、分布式系统与可靠性。':'System design, APIs, distributed systems, and reliability.','开发环境、自动化、Git 与效率工具。':'Development environments, automation, Git, and productivity tools.','边学习，边整理，边分享。':'Learn, organize, and share.','从一个主题开始，逐步建立完整的知识图谱。':'Start with one topic and build a complete knowledge map.','从知识库到个人 Wiki':'From knowledge base to personal Wiki','建议使用私有 Git 仓库存放原始笔记和工作材料，审核后的内容再发布到这个公开门户。':'Keep raw notes and work materials in a private Git repository, then publish reviewed content here.','打造个人 LLM Wiki：从 0 到 1 的实践':'Building a Personal LLM Wiki: From Zero to One','面向 AI 的数据平台架构思考':'Thinking about Data Platforms for AI','配对数据建模：如何避免验证集泄漏':'Paired-data modeling: avoiding validation leakage','Agent 评估不止看最终答案':'Agent evaluation is more than the final answer','从 ReAct 到 Agentic Workflow：智能体的演进与实践':'From ReAct to Agentic Workflows','从推理循环到工作流编排，梳理 Agent 系统设计中的关键选择。':'From reasoning loops to workflow orchestration, key choices in Agent system design.','把 Markdown、知识组织与 AI 辅助研究组合成可持续的个人知识系统。':'Combining Markdown, knowledge organization, and AI-assisted research into a sustainable personal knowledge system.','从数据管道、语义层到 Agent 工具接口，探索可落地的企业架构。':'From pipelines and semantic layers to Agent tools, exploring practical enterprise architecture.'
+  };
+  Object.assign(zhToEn, {
+    '原始学习记录':'Raw learning notes',
+    '审核后的专题知识':'Reviewed topic knowledge',
+    '实践、思考与取舍':'Practice, reflection, and trade-offs',
+    '可复用的 Agent 工作流':'Reusable Agent workflows',
+    '工程实践':'Engineering practice',
+    '持续研究':'Ongoing research',
+    '开放分享':'Open sharing',
+    '全部文章 ↗':'All articles ↗',
+    '返回首页':'Back to home',
+    '主导航':'Main navigation',
+    '切换语言':'Switch language',
+    '切换到中文':'Switch to Chinese',
+    '切换深色模式':'Toggle dark mode',
+    '切换主题':'Toggle theme',
+    '打开导航':'Open navigation',
+    'AI / 数据':'AI / Data',
+    '基于 Markdown、Git 与 Agent Skills 的个人知识系统。':'A personal knowledge system built with Markdown, Git, and Agent Skills.',
+    '研究自然语言到 SQL、语义层与企业数据问答的工程实践。':'Researching practical natural-language-to-SQL, semantic layers, and enterprise data Q&A.',
+    '围绕生物工艺数据，探索配对数据建模与可靠验证流程。':'Exploring paired-data modeling and reliable validation workflows for bioprocess data.',
+    '不只关注技术是什么，':'I care not only about what technology is,',
+    '更关注它如何真正发挥作用。':'but how it creates real value.',
+    '与我交流 ↗':'Let’s connect ↗',
+    '微信公众号':'WeChat Official Account',
+    '微信公众号 ↗':'WeChat Official Account ↗',
+    '微信搜一搜或扫码关注，阅读技术文章与工程实践':'Follow via WeChat Search or scan for articles and engineering notes',
+    '也可通过微信公众号获取更新；扫码或微信搜一搜即可关注。':'Follow on WeChat for updates—search or scan to subscribe.',
+    '探索 AI Agent 与企业级智能应用':'Exploring AI Agents and enterprise intelligence',
+    '构建数据平台与工程基础设施':'Building data platforms and engineering foundations',
+    '把数据建模应用到实际问题':'Applying data modeling to real problems',
+    '把过程公开，':'Share the process,',
+    '让影响力持续积累。':'and let impact compound.',
+    '我会持续分享项目拆解、技术方案、踩坑记录与学习笔记。希望这些内容不仅是答案，也能帮助其他人更快建立自己的判断框架。':'I share project breakdowns, technical approaches, lessons learned, and study notes to help others build their own judgment frameworks faster.',
+    '系统化记录学习与工程实践':'Structured notes on learning and engineering practice',
+    '展示思路、架构与实现过程':'Ideas, architecture, and implementation',
+    '把零散笔记组织成知识体系':'Turn scattered notes into a knowledge system',
+    '将 Markdown、PARA、Git 与 Agent Skills 结合，构建长期可维护、可检索、可持续发布的个人知识系统。':'Combining Markdown, PARA, Git, and Agent Skills into a maintainable, searchable, and publishable personal knowledge system.',
+    '围绕自然语言数据问答，研究 SQL 生成、语义层、工具调用、权限控制与可观测性。':'Researching SQL generation, semantic layers, tool use, access controls, and observability for natural-language data Q&A.',
+    '探索配对小罐—大罐数据的建模流程，强调分组验证、OOF、独立测试集与结果可解释性。':'Exploring paired small- and large-scale bioprocess modeling with grouped validation, OOF, independent test sets, and interpretability.',
+    '研究多 Agent 协作、工具注册、工作流编排、权限体系与人机协同的工程架构。':'Researching engineering architecture for multi-Agent collaboration, tool registration, workflows, access control, and human-AI collaboration.',
+    '围绕数据集成、元数据、API 治理与自动化运维，沉淀平台工程实践与标准化方法。':'Building reusable platform-engineering practices around data integration, metadata, API governance, and automated operations.',
+    '构建可复用的表格数据回归建模流程，涵盖数据检查、基线模型、调参、评估和模型报告。':'Building a reusable tabular regression workflow covering data checks, baselines, tuning, evaluation, and reporting.',
+    '搜索文章':'Search articles',
+    '从推理循环到可控工作流，理解 Agent 系统设计中的关键选择。':'From reasoning loops to controlled workflows: the key choices in Agent system design.',
+    '将 Markdown、Git、PARA 与 Agent Skills 组合成可持续迭代的个人知识系统。':'Combining Markdown, Git, PARA, and Agent Skills into a continuously evolving personal knowledge system.',
+    '从数据管道、语义层到 Agent 工具接口，梳理企业数据平台的演进方向。':'From data pipelines and semantic layers to Agent tools: the evolution of enterprise data platforms.',
+    '当样本存在实体关联时，如何设计分组交叉验证、OOF 与独立测试集。':'How to design grouped cross-validation, OOF, and independent test sets when samples are related.',
+    '从工具调用、任务完成率、轨迹质量和可观测性建立评估框架。':'Building an evaluation framework from tool use, task completion, trajectory quality, and observability.',
+    '把零散的阅读、实践与思考组织成可以持续迭代的知识体系。当前为公开知识入口，后续可扩展成独立的 Starlight 文档站。':'Organize scattered reading, practice, and reflection into an evolving knowledge system. This public entry point can later grow into a standalone Starlight documentation site.',
+    '⌂　总览':'⌂ Overview',
+    '◈　Agent 系统':'◈ Agent systems',
+    '⌁　数据工程':'⌁ Data engineering',
+    '◉　机器学习':'◉ Machine learning',
+    '▦　系统架构':'▦ System architecture',
+    '✳　开发工具':'✳ Developer tools',
+    '← 返回技术博客':'← Back to blog',
+    '本文目录':'On this page',
+    '本文围绕一个核心问题展开：如何把技术概念转化为可验证、可维护，并能在真实场景中持续运行的工程实践。':'This article explores one core question: how to turn technical concepts into engineering practices that are verifiable, maintainable, and durable in real-world use.',
+    '实践提醒':'Practice note',
+    '本文为可编辑的示例文章。发布前请结合自己的项目经历补充真实案例、架构图、实验结果和参考链接。':'This is an editable sample article. Before publishing, add real cases, architecture diagrams, experiment results, and references from your own work.',
+    '如果这篇文章对你有帮助，欢迎分享或交流。':'If this article was helpful, feel free to share it or get in touch.',
+    '从推理循环到工作流编排，理解 Agent 系统设计中的关键选择。':'From reasoning loops to workflow orchestration: understanding key choices in Agent system design.',
+    '1. 为什么需要工作流':'1. Why workflows matter',
+    '2. 设计时关注什么':'2. What to focus on in design',
+    '3. 从 Demo 走向生产':'3. Moving from demo to production',
+    '单一 Agent 循环适合开放式探索，但在复杂业务中，任务边界、权限、重试、超时和审计都需要明确约束。工作流可以把模型判断与确定性逻辑组合起来，让系统更容易调试、评估和维护。':'A single Agent loop suits open-ended exploration, but complex business use needs explicit task boundaries, permissions, retries, timeouts, and audit trails. Workflows combine model judgment with deterministic logic, making systems easier to debug, evaluate, and maintain.',
+    '先定义任务输入和完成条件，再划分步骤、工具权限和异常分支。对每个节点记录输入输出、耗时、模型版本与工具结果，能显著降低问题定位成本。':'Define task inputs and completion criteria first, then separate steps, tool permissions, and exception branches. Recording inputs, outputs, latency, model versions, and tool results for each node substantially lowers debugging cost.',
+    '为关键节点建立评估集，分别评估最终任务成功率、工具调用准确率、成本和延迟。对高风险操作保留人工确认，并为失败路径设计可恢复机制。':'Build evaluation sets for critical nodes and separately measure task success, tool-call accuracy, cost, and latency. Keep human approval for high-risk actions and design recoverable failure paths.',
+    '把 Markdown、Git、PARA 与 Agent Skills 组合成可持续迭代的个人知识系统。':'Combining Markdown, Git, PARA, and Agent Skills into a personal knowledge system that can evolve continuously.',
+    '1. 让知识保持可迁移':'1. Keep knowledge portable',
+    '2. 用 PARA 组织行动':'2. Organize action with PARA',
+    '3. 让 AI 帮助整理，而不是代替判断':'3. Let AI organize, not replace judgment',
+    '优先用 Markdown 保存原始笔记、项目复盘和研究摘要。纯文本文件容易搜索、版本管理，也不被单一知识管理工具锁定。':'Use Markdown first for raw notes, project retrospectives, and research summaries. Plain-text files are easy to search and version, and do not lock you into one knowledge tool.',
+    'Projects 管理有明确目标和期限的事项；Areas 管理长期责任；Resources 收集主题资料；Archives 保存已完成或暂时搁置的内容。目录结构服务于检索，不需要一开始就设计得过于复杂。':'Projects manage time-bound goals; Areas cover ongoing responsibilities; Resources collect topical material; Archives hold completed or paused content. Folder structures should serve retrieval, not become overdesigned from day one.',
+    '可以用 Skills 统一摘要、归档、引用和复核流程。重要结论保留来源与日期，生成内容先审核再进入长期知识库；公开发布前再从私有笔记中挑选并编辑。':'Use Skills to standardize summarizing, archiving, citation, and review. Keep sources and dates for important conclusions, review generated content before it enters the long-term base, then select and edit private notes before public release.',
+    '1. 数据底座仍然重要':'1. Data foundations still matter',
+    '2. 语义层连接业务问题与数据模型':'2. Semantic layers connect business questions and data models',
+    '3. 为 Agent 设计受控工具':'3. Design controlled tools for Agents',
+    '数据质量、权限、血缘、元数据和新鲜度决定了 AI 应用可以回答什么。没有可靠的数据治理，模型只能更快地放大已有问题。':'Data quality, access, lineage, metadata, and freshness determine what AI applications can answer. Without reliable governance, models only amplify existing problems faster.',
+    '业务术语、指标定义、维度关系和数据口径应成为可维护的资产。自然语言问答可以复用语义层，而不是每次都从原始表结构猜测业务含义。':'Business terms, metric definitions, dimensional relationships, and data conventions should be maintained as assets. Natural-language Q&A can reuse a semantic layer rather than guessing business meaning from raw tables every time.',
+    '工具接口需要清晰的 schema、权限范围、超时和审计记录。查询执行应优先采用只读、限额和可解释的策略，并为敏感数据设置明确边界。':'Tool interfaces need clear schemas, permission scopes, timeouts, and audit records. Query execution should prefer read-only, limited, explainable strategies with explicit boundaries for sensitive data.',
+    '我喜欢把复杂的问题拆解成清晰的系统：从数据如何流动、模型如何验证，到 Agent 如何可靠地调用工具并融入真实工作流。我也在持续记录实践、分享思考，并把知识转化为可复用的工具。':'I enjoy breaking complex problems into clear systems—from data flow and model validation to reliable Agent tool use in real workflows. I document experiments, share ideas, and turn knowledge into reusable tools.',
+    '研究 Agent 架构、工具编排、数据问答和可观测性，尝试将 AI 能力转化为可维护的工程系统。':'Researching Agent architecture, tool orchestration, data Q&A, and observability to turn AI capabilities into maintainable systems.',
+    '围绕数据集成、平台标准化、API 治理与自动化运维，关注系统稳定性和团队协作效率。':'Working on data integration, platform standards, API governance, and automation with a focus on stability and collaboration.',
+    '关注数据泄漏防控、交叉验证、独立测试集与模型可解释性，让模型评估更接近真实应用场景。':'Focusing on leakage prevention, cross-validation, independent test sets, and interpretability for realistic model evaluation.',
+    '把过程公开，让影响力持续积累。':'Share the process and let impact compound.',
+    '如果你对 AI Agent、数据平台、机器学习工程或知识管理感兴趣，欢迎联系交流。':'If you are interested in AI agents, data platforms, ML engineering, or knowledge management, let’s connect.',
+    '项目展示前请补充可公开的真实结果与脱敏案例。':'Add publishable results and anonymized examples before showcasing this project.',
+    '目标是建立可扩展、可审计的企业级 Agent 基础能力。':'The goal is an extensible and auditable enterprise Agent foundation.',
+    '适合加入架构图、关键决策与工程复盘。':'Add architecture diagrams, key decisions, and engineering retrospectives.',
+    '适合展示可复现代码、实验记录和指标对比。':'Showcase reproducible code, experiment logs, and metric comparisons.',
+    '⌘　LLM & AI':'⌘ LLM & AI',
+    '关注知识结构、自动整理与公开发布工作流。':'Focused on knowledge structure, automated organization, and a publish workflow.',
+    '对比开源项目与可落地的企业架构方案。':'Comparing open-source projects with practical enterprise architecture options.',
+    '了解 Boyang Wang 的技术方向、工程理念、项目实践与联系方式。':'Learn about Boyang Wang’s technical focus, engineering principles, projects, and contact information.',
+    '王渤洋（Boyang Wang）— 算法与数据平台实践者，关注 Agent Harness、CMC 数据工程与企业级智能应用落地。':'Boyang Wang (王渤洋) — data scientist and engineer focused on Agent Harness, CMC data platforms, and enterprise AI delivery.',
+    '兼具算法研发、AI 工程化与产品交付能力的复合型数据科学家，具备从算法设计与优化、系统架构设计到独立软件产品研发及落地交付的端到端能力。':'A hybrid data scientist combining algorithm R&D, AI engineering, and product delivery—with end-to-end capability from algorithm design and optimization and system architecture to independent software R&D and production rollout.',
+    '具备从 0 到 1 构建算法平台、数据平台与 DevOps 平台的实践经验，打通算法研发、数据治理、知识工程、Agent Engineering 到云原生部署的完整技术链路。在 AI Agent 领域，专注于 Agent Architecture、Harness Engineering、Agent Runtime、Multi-Agent Orchestration、MCP 与 Skills 等核心技术，致力于构建具备任务规划、工具编排、上下文管理、执行控制与可追溯能力的企业级 Agent 系统。':'Hands-on experience building algorithm, data, and DevOps platforms from zero to one—connecting algorithm R&D, data governance, knowledge engineering, Agent Engineering, and cloud-native deployment. In AI Agents, I focus on Agent Architecture, Harness Engineering, Agent Runtime, Multi-Agent Orchestration, MCP, and Skills—building enterprise-grade Agent systems with task planning, tool orchestration, context management, execution control, and traceability.',
+    '深耕生物制药 CMC 领域，擅长将复杂的工艺与质量业务转化为结构化、可计算、可推理的领域知识，融合 Machine Learning、Deep Learning、Knowledge Graph 与 Agent 技术，推动 AI 从算法模型走向工程化平台与业务产品落地。':'Deep experience in biopharmaceutical CMC—turning complex process and quality operations into structured, computable, reasoning-ready domain knowledge; combining machine learning, deep learning, knowledge graphs, and Agents to move AI from models to engineered platforms and business products.',
+    '核心技术方向':'Core technical focus',
+    '核心能力领域':'Core capabilities',
+    '从领域知识到产品交付的方法':'From domain knowledge to product delivery',
+    '把实践沉淀为知识，':'Turn practice into knowledge,',
+    '把技术连接到真实问题。':'and connect technology to real problems.',
+    '持续分享 Agent、数据平台、机器学习与 CMC 数字化实践，也欢迎交流企业级 Agent 与数据智能系统的工程落地。':'I share practical work on Agents, data platforms, machine learning, and CMC digitalization—and welcome conversations about delivering enterprise Agent and data intelligence systems.',
+    '内容与联系':'Content and contact',
+    '实践、架构与复盘':'Practice, architecture, and reflection',
+    '结构化领域知识':'Structured domain knowledge',
+    '代码与公开项目':'Code and public projects',
+    '使用文档':'User guide',
+    'SparkOps Agent 产品手册':'SparkOps Agent product handbook',
+    'CMC 数字化':'CMC digitalization',
+    'MLOps':'MLOps',
+    'Deep Learning':'Deep Learning',
+    'DevOps':'DevOps',
+    'Full Stack':'Full Stack',
+    'Boyang Wang — 复合型数据科学家，专注 AI 工程化、Agent Engineering、数据平台与生物制药 CMC 领域落地。':'Boyang Wang — hybrid data scientist focused on AI engineering, Agent Engineering, data platforms, and biopharmaceutical CMC delivery.',
+    'Boyang Wang — 兼具算法研发、工程实践与产品交付的数据科学家，专注 Agent Harness、数据平台与 CMC 领域 AI 工程化落地。':'Boyang Wang — data scientist spanning algorithm R&D, engineering, and product delivery; focused on Agent Harness, data platforms, and engineered AI in CMC.',
+    '端到端':'End-to-end',
+    '算法设计、架构到产品交付':'Algorithm design, architecture, and product delivery',
+    '算法 / 数据 / DevOps 平台':'Algorithm, data, and DevOps platforms',
+    'CMC × Agent':'CMC × Agent',
+    '可计算领域知识与工具调用':'Computable domain knowledge and tool use',
+    '工程化':'Engineering at scale',
+    '云原生部署与 MLOps 治理':'Cloud-native deployment and MLOps governance',
+    '0 → 1':'0 → 1',
+    '我如何将技术转化为价值':'How I turn technology into value',
+    '从业务问题出发，以算法与工程为核心，让技术从模型研发走向产品交付，形成可验证、可复用、可持续演进的闭环。':'Starting from business problems, with algorithms and engineering at the core—moving from model R&D to product delivery in a verifiable, reusable, evolving loop.',
+    'AI Agent 与智能系统':'AI Agents & Intelligent Systems',
+    '从架构、运行时到可信执行':'From architecture and runtime to reliable execution',
+    '数据平台与知识工程':'Data Platforms & Knowledge Engineering',
+    '从数据治理到知识服务':'From data governance to knowledge services',
+    '算法研发与工程交付':'Algorithm R&D & Engineering Delivery',
+    '从模型验证到生产落地':'From model validation to production',
+    '设计可规划、可调用工具、可追踪并可评估的企业级智能体系统。':'Designing enterprise Agent systems that can plan, use tools, remain traceable, and be evaluated.',
+    '构建连接数据治理、知识组织与智能分析的数据基础设施。':'Building data infrastructure that connects governance, knowledge organization, and intelligent analytics.',
+    '覆盖经典建模、深度学习、自然语言处理与模型生命周期。':'Covering classical modeling, deep learning, NLP, and the model lifecycle.',
+    '以全栈、云原生与工程治理能力支撑可靠的软件产品交付。':'Delivering reliable software through full-stack, cloud-native, and engineering governance capabilities.',
+    '专业能力矩阵':'Professional capability matrix',
+    '从智能体系统、数据基础设施到模型工程与生产交付，呈现完整技术纵深。':'A complete technical spectrum spanning Agent systems, data infrastructure, model engineering, and production delivery.',
+    '问题定义':'Problem definition',
+    '识别业务目标、约束与可验证的成功标准。':'Identify business goals, constraints, and verifiable success criteria.',
+    '架构设计':'Architecture',
+    '建立领域模型、系统边界与可演进的技术路径。':'Define domain models, system boundaries, and an evolvable technical path.',
+    '工程实现':'Engineering',
+    '打通数据、算法、工具与产品交付链路。':'Connect data, algorithms, tools, and product delivery.',
+    '验证交付':'Validation & delivery',
+    '以评估、可观测性和反馈闭环保证长期价值。':'Use evaluation, observability, and feedback loops to sustain long-term value.',
+    '01｜':'01｜',
+    '02｜':'02｜',
+    '03｜':'03｜',
+    '业务知识的可计算化':'Computable domain knowledge',
+    '将复杂业务转化为机器可理解的领域模型。':'Turn complex business into machine-understandable domain models.',
+    '从业务流程、领域术语与数据关系出发，构建统一的领域知识与数据模型，让业务经验转化为可计算、可推理、可复用的数字资产。':'From processes, terminology, and data relationships—unified domain knowledge and data models that turn experience into computable, reasoning-ready digital assets.',
+    '构建可信赖的 Agent 系统':'Trustworthy Agent systems',
+    '让 AI 不止于生成答案，更能执行任务、调用工具并交付结果。':'AI that does more than answer—it executes tasks, uses tools, and delivers outcomes.',
+    '通过任务规划与分解、SQL / 知识图谱 / 业务规则等工具协同，实现过程可追踪、结论有依据、结果可验证的人机协同系统。':'Planning, decomposition, and tools (SQL, knowledge graphs, business rules)—human–AI systems with traceable processes, grounded conclusions, and verifiable results.',
+    '从算法研发到产品交付':'From algorithm R&D to product delivery',
+    '打通算法、数据、工程与云原生部署的完整链路。':'A full chain linking algorithms, data, engineering, and cloud-native deployment.',
+    '通过算法平台、数据平台与 DevOps 工程体系，结合 Skill / MCP 扩展机制，将模型与智能体能力沉淀为可复用、可部署、可持续迭代的软件产品。':'Algorithm and data platforms plus DevOps, with Skills/MCP—turning models and agents into reusable, deployable, iteratively improving software products.',
+    '机器学习与深度学习':'Machine learning and deep learning',
+    '兼具算法研发、AI 工程化与产品交付能力的复合型数据科学家。':'A hybrid data scientist combining algorithm R&D, AI engineering, and product delivery.',
+    '兼具算法研发、工程实践与产品交付能力的数据科学家。':'A data scientist combining algorithm R&D, engineering practice, and product delivery.',
+    '从 0 到 1 构建算法、数据与 DevOps 平台，在 CMC 领域落地可工具调用、结论可追溯的 Agent 系统；推动 AI 从研发走向工程化交付。':'Building algorithm, data, and DevOps platforms from zero to one; shipping traceable, tool-using Agents in CMC—from research to engineered delivery.',
+    'Agent Harness':'Agent Harness',
+    '01 /':'01 /',
+    '02 /':'02 /',
+    '03 /':'03 /',
+    '04 /':'04 /',
+    '05 /':'05 /',
+    'Agent Engineering & Harness':'Agent Engineering & Harness',
+    'Agent Engineering & Harness & Open-Source Ecosystem':'Agent Engineering & Harness & Open-Source Ecosystem',
+    '面向生产环境的智能体架构、运行时编排、上下文工程，以及开源 Agent 生态的持续研究与工程化实践。':'Production agent architecture, runtime orchestration, context engineering, and ongoing open-source Agent ecosystem research and engineering.',
+    '面向生产环境的 Agent 架构、运行时、上下文管理与系统集成。':'Production-oriented Agent architecture, runtime, context management, and system integration.',
+    '01. Architecture & Reasoning · 架构设计与推理范式':'01. Architecture & Reasoning',
+    '02. Agent Runtime & Harness · 运行时与执行控制':'02. Agent Runtime & Harness',
+    '03. Context & Knowledge Engineering · 上下文与知识工程':'03. Context & Knowledge Engineering',
+    '04. Integration & Orchestration · 系统集成与任务编排':'04. Integration & Orchestration',
+    'Open-Source Ecosystem · 开源项目生态':'Open-Source Ecosystem',
+    '按产品定位和工程职责分类，而非按技术名称分类。':'Organized by product role and engineering responsibility, not by technology names.',
+    'Agent Frameworks':'Agent Frameworks',
+    'General-purpose Agents':'General-purpose Agents',
+    'Personal Agents':'Personal Agents',
+    'Coding Agents':'Coding Agents',
+    'Multi-Agent Systems':'Multi-Agent Systems',
+    'Data Agents':'Data Agents',
+    'Workflow & Agent Platforms':'Workflow & Agent Platforms',
+    'Wren AI':'Wren AI',
+    'ORCA':'ORCA',
+    '架构设计与推理范式 · Architecture & Reasoning':'Architecture & Reasoning',
+    'LangChain · LangGraph · Vercel AI SDK · Multi-Agent Architecture · ReAct · Plan-and-Solve':'LangChain · LangGraph · Vercel AI SDK · Multi-Agent Architecture · ReAct · Plan-and-Solve',
+    '运行时与工具编排 · Runtime & Orchestration':'Runtime & Orchestration',
+    'Agent Harness · MCP · Agent Skills · Tool Calling · Workflow Orchestration · State Management · Execution Control':'Agent Harness · MCP · Agent Skills · Tool Calling · Workflow Orchestration · State Management · Execution Control',
+    '检索与上下文工程 · Retrieval & Context Engineering':'Retrieval & Context Engineering',
+    'RAG · GraphRAG · Memory Management · Context Engineering · Retrieval & Reranking':'RAG · GraphRAG · Memory Management · Context Engineering · Retrieval & Reranking',
+    '开源 Agent 项目研究 · Open-Source Agent Projects':'Open-Source Agent Projects',
+    'Personal Agent':'Personal Agent',
+    'OpenClaw · Hermes Agent':'OpenClaw · Hermes Agent',
+    'General-Purpose Agent':'General-Purpose Agent',
+    'DeerFlow':'DeerFlow',
+    'Code Agent':'Code Agent',
+    'Pi · Codex · Claude Code · Cursor':'Pi · Codex · Claude Code · Cursor',
+    'Multi-Agent Collaboration':'Multi-Agent Collaboration',
+    'Multica · Orca':'Multica · Orca',
+    'Data Agent':'Data Agent',
+    'DB-GPT · Wren':'DB-GPT · Wren',
+    'Agent Development Framework':'Agent Development Framework',
+    'Vercel AI SDK · LangGraph':'Vercel AI SDK · LangGraph',
+    'Workflow Orchestration':'Workflow Orchestration',
+    'Dify · n8n':'Dify · n8n',
+    'Data Engineering & AI for BI':'Data Engineering & AI for BI',
+    '企业级数据平台实践：统一接入、Lakehouse、DataOps 治理，并为 Data Agent / BI 提供可服务化的数据底座。':'Enterprise data platform practice: unified ingestion, Lakehouse, DataOps governance, and a serviceable data foundation for Data Agents and BI.',
+    '01. Data Integration · 数据集成':'01. Data Integration',
+    '02. Lakehouse & Compute · 湖仓与计算':'02. Lakehouse & Compute',
+    '03. DataOps & Governance · 开发与治理':'03. DataOps & Governance',
+    '04. Data Serving & AI Ready · 数据服务与智能分析':'04. Data Serving & AI Ready',
+    'Cloud Data Platform · 云数据中台':'Cloud Data Platform',
+    '基于阿里云数据中台能力实践，覆盖计算、实时服务与开发治理。':'Based on Alibaba Cloud data middle-platform practice—covering compute, real-time serving, and development governance.',
+    'Warehouse & Serving':'Warehouse & Serving',
+    'Dev & Governance':'Dev & Governance',
+    'Stream & Storage':'Stream & Storage',
+    'Landing Zone':'Landing Zone',
+    'Machine Learning & Deep Learning':'Machine Learning & Deep Learning',
+    'Math':'Math',
+    '概率基础、信息论、随机过程与采样方法。':'Probability, information theory, stochastic processes, and sampling.',
+    '概率与采样':'Probability & sampling',
+    '信息论':'Information theory',
+    'Entropy · Conditional Entropy · Mutual Information · Cross-Entropy':'Entropy · Conditional Entropy · Mutual Information · Cross-Entropy',
+    'Monte Carlo Method':'Monte Carlo Method',
+    'Markov Chain':'Markov Chain',
+    'MCMC · Metropolis-Hastings':'MCMC · Metropolis-Hastings',
+    'Gibbs Sampling':'Gibbs Sampling',
+    'Full-Stack Engineering':'Full-Stack Engineering',
+    'Full-Stack Engineering & Product Delivery':'Full-Stack Engineering & Product Delivery',
+    '覆盖前端应用、后端服务、数据架构、安全治理与系统集成，具备从架构设计、技术选型、工程实现到独立产品交付的端到端能力，专注构建可扩展、可维护、可观测、可持续演进的企业级软件系统。':'Covers frontend applications, backend services, data architecture, security governance, and system integration—with end-to-end capability from architecture design and technology selection through engineering implementation to independent product delivery, focused on building scalable, maintainable, observable, and continuously evolving enterprise software systems.',
+    '01. Frontend Engineering · 前端工程':'01. Frontend Engineering',
+    '前端架构、应用开发与交互体验':'Frontend architecture, application development, and interaction experience',
+    '02. Backend & API Engineering · 后端与接口工程':'02. Backend & API Engineering',
+    '服务架构、API 设计与业务逻辑实现':'Service architecture, API design, and business logic implementation',
+    '03. Data Access & Persistence · 数据访问与持久化':'03. Data Access & Persistence',
+    '数据建模、存储抽象与持久化架构':'Data modeling, storage abstraction, and persistence architecture',
+    '04. Security & Engineering Governance · 安全与工程治理':'04. Security & Engineering Governance',
+    '身份认证、权限控制、接口规范与质量保障':'Authentication, authorization, API standards, and quality assurance',
+    'Engineering Practices · 工程方法与交付能力':'Engineering Practices',
+    '01. Architecture & Design · 架构设计':'01. Architecture & Design',
+    '02. Engineering & Integration · 工程实现与系统集成':'02. Engineering & Integration',
+    '03. Production & Delivery · 生产级交付':'03. Production & Delivery',
+    '面向独立产品交付的全栈工程：前端、Go / Python 服务、数据访问，以及认证、API 与工程化质量闭环。':'Full-stack engineering for independent product delivery: frontend, Go/Python services, data access, plus authentication, APIs, and an engineering quality loop.',
+    '02. Backend Services · 后端服务':'02. Backend Services',
+    '04. Auth, API & Quality · 认证、接口与质量':'04. Auth, API & Quality',
+    'Project Practice · 工程实践':'Project Practice',
+    '按产品形态归类，覆盖管理后台、服务骨架、图谱 ORM、认证服务与平台控制面。':'Grouped by product form—covering admin scaffolds, service toolkits, graph ORM, auth services, and platform control planes.',
+    'Admin Scaffold':'Admin Scaffold',
+    'Service Toolkit':'Service Toolkit',
+    'Graph ORM':'Graph ORM',
+    'Auth Service':'Auth Service',
+    'Platform Control Plane':'Platform Control Plane',
+    'Kubernetes Client':'Kubernetes Client',
+    'Platform Engineering & Cloud Native':'Platform Engineering & Cloud Native',
+    'CAPABILITIES':'CAPABILITIES',
+    '覆盖 Harness Engineering、数据平台、建模算法、全栈工程与云原生交付，具备从技术架构设计到生产级落地的端到端能力，注重系统的可扩展性、可审计性与可运维性。':'Covers Harness Engineering, data platforms, modeling algorithms, full-stack engineering, and cloud-native delivery—with end-to-end capability from technical architecture to production rollout, emphasizing scalability, auditability, and operability.',
+    '面向生产环境的智能体架构设计、运行时编排与知识增强能力。':'Production-oriented agent architecture, runtime orchestration, and knowledge augmentation.',
+    '架构与推理范式':'Architecture & reasoning patterns',
+    'LangGraph · Multi-Agent · ReAct · Plan-and-Solve':'LangGraph · Multi-Agent · ReAct · Plan-and-Solve',
+    '运行时与工具编排':'Runtime & tool orchestration',
+    'Agent Harness · MCP · Skills · Workflow Orchestration':'Agent Harness · MCP · Skills · Workflow Orchestration',
+    '检索与上下文工程':'Retrieval & context engineering',
+    'RAG · GraphRAG · Memory · Tool Use · Context Management':'RAG · GraphRAG · Memory · Tool Use · Context Management',
+    '数据接入、平台治理与面向分析场景的智能问数能力。':'Data ingestion, platform governance, and analytics-oriented intelligent Q&A.',
+    '数据计算与接入':'Data compute & ingestion',
+    'NumPy · Pandas · PySpark · Hive · Flink · CDC':'NumPy · Pandas · PySpark · Hive · Flink · CDC',
+    '平台与数据治理':'Platform & data governance',
+    '智能分析与问数':'Intelligent analytics & Q&A',
+    'Data Agent · Text-to-SQL · 自然语言数据分析':'Data Agent · Text-to-SQL · natural-language analytics',
+    '经典机器学习':'Classical machine learning',
+    '分类':'Classification',
+    '回归':'Regression',
+    '聚类':'Clustering',
+    '聚类 · 主题 · 关联':'Clustering · Topic · Association',
+    '序列 · 集成':'Sequence · Ensemble',
+    '降维':'Dimensionality reduction',
+    'PCA · SVD':'PCA · SVD',
+    'Naive Bayes · Logistic Regression · SVM · Decision Tree · KNN · MaxEnt':'Naive Bayes · Logistic Regression · SVM · Decision Tree · KNN · MaxEnt',
+    'Linear Regression · Ridge · Lasso · Tree Regression':'Linear Regression · Ridge · Lasso · Tree Regression',
+    'K-Means · Hierarchical Clustering · LDA · pLSA · EM · Apriori · FP-Growth':'K-Means · Hierarchical Clustering · LDA · pLSA · EM · Apriori · FP-Growth',
+    'HMM · MEMM · CRF · AdaBoost · GBDT · XGBoost · LightGBM':'HMM · MEMM · CRF · AdaBoost · GBDT · XGBoost · LightGBM',
+    '典型学习任务：回归（连续值预测）、分类（标签判别）、聚类（无监督分群）':'Typical tasks: regression (continuous prediction), classification (label discrimination), clustering (unsupervised grouping)',
+    '深度学习与 NLP':'Deep learning & NLP',
+    '深度学习 · NLP':'Deep learning · NLP',
+    '深度学习 · Vision & Gen':'Deep learning · Vision & Gen',
+    '深度学习 · Graph':'Deep learning · Graph',
+    'Analytics':'Analytics',
+    'PageRank · HITS':'PageRank · HITS',
+    'Embedding':'Embedding',
+    'DeepWalk · LINE · node2vec · SDNE · struc2vec · EGES':'DeepWalk · LINE · node2vec · SDNE · struc2vec · EGES',
+    'Message Passing':'Message passing',
+    'GCN · GAT · GraphSAGE':'GCN · GAT · GraphSAGE',
+    'Signed · Directed':'Signed · Directed',
+    'SGCN · SiGAT · SDGNN':'SGCN · SiGAT · SDGNN',
+    'Heterogeneous':'Heterogeneous',
+    'HAN · GTN · metapath2vec · GATNE · BiNE':'HAN · GTN · metapath2vec · GATNE · BiNE',
+    'Dynamic':'Dynamic',
+    'DySAT · EvolveGCN · TGAT · DGNN':'DySAT · EvolveGCN · TGAT · DGNN',
+    '深度学习 · RL':'Deep learning · RL',
+    'Foundations':'Foundations',
+    'MDP · MRP · POMDP · Bellman':'MDP · MRP · POMDP · Bellman',
+    'Bootstrapping':'Bootstrapping',
+    'MC · TD · DP · n-step TD · TD(λ)':'MC · TD · DP · n-step TD · TD(λ)',
+    'Tabular':'Tabular',
+    'Q-Learning · SARSA':'Q-Learning · SARSA',
+    'Deep Value':'Deep value',
+    'DQN · Double DQN · Prioritized ER':'DQN · Double DQN · Prioritized ER',
+    'Policy · Actor-Critic':'Policy · Actor-Critic',
+    'Policy Gradient · Actor-Critic · PPO · DDPG':'Policy Gradient · Actor-Critic · PPO · DDPG',
+    'Word Repr.':'Word representation',
+    'Autoencoder LM':'Autoencoder LM',
+    'Autoregressive LM':'Autoregressive LM',
+    'Sequence':'Sequence',
+    'Vision':'Vision',
+    'Backbone':'Backbone',
+    'LeNet · AlexNet · ResNet · ViT · Swin · MobileViT · CapsNet':'LeNet · AlexNet · ResNet · ViT · Swin · MobileViT · CapsNet',
+    'Detection':'Detection',
+    'Faster R-CNN · YOLO':'Faster R-CNN · YOLO',
+    'Classical CV':'Classical CV',
+    'Morphology · Binary Ops · Hough · Augmentation':'Morphology · Binary Ops · Hough · Augmentation',
+    'OpenCV':'OpenCV',
+    'OpenCV · cv2 Pipeline':'OpenCV · cv2 Pipeline',
+    'Generative':'Generative',
+    'One-Hot · GloVe · Word2Vec · FastText · TextCNN · ELMo':'One-Hot · GloVe · Word2Vec · FastText · TextCNN · ELMo',
+    'Transformer · Transformer-XL':'Transformer · Transformer-XL',
+    'BERT · ALBERT · RoBERTa · ERNIE · XLNet · BART · T5':'BERT · ALBERT · RoBERTa · ERNIE · XLNet · BART · T5',
+    'GPT-1 · GPT-2 · GPT-3 · InstructGPT':'GPT-1 · GPT-2 · GPT-3 · InstructGPT',
+    'RNN · LSTM · Attention':'RNN · LSTM · Attention',
+    'GAN · U-Net · VAE · Flow':'GAN · U-Net · VAE · Flow',
+    'Protein':'Protein',
+    'ESM · AlphaFold2':'ESM · AlphaFold2',
+    '覆盖经典建模、深度网络、训练框架与模型全生命周期工程。':'Classical modeling, deep networks, training frameworks, and full model lifecycle engineering.',
+    '训练与推理框架':'Training & inference frameworks',
+    'PyTorch · TensorFlow · Scikit-learn':'PyTorch · TensorFlow · Scikit-learn',
+    'MLOps 与模型工程':'MLOps & model engineering',
+    'Feature Engineering · Model Evaluation · Cross-Validation · Ensembling · Explainability · Deployment':'Feature Engineering · Model Evaluation · Cross-Validation · Ensembling · Explainability · Deployment',
+    '支撑独立产品交付的前后端开发、数据访问与工程化质量保障。':'Full-stack development, data access, and engineering quality for independent product delivery.',
+    '前端工程':'Frontend engineering',
+    'React · Vue · TypeScript · HTML · CSS':'React · Vue · TypeScript · HTML · CSS',
+    '后端与服务架构':'Backend & service architecture',
+    'Go · Python · Java · Microservices · Serverless':'Go · Python · Java · Microservices · Serverless',
+    '持久化与缓存':'Persistence & caching',
+    'SQL · PostgreSQL · MySQL · Redis · Kafka · RabbitMQ':'SQL · PostgreSQL · MySQL · Redis · Kafka · RabbitMQ',
+    '集成与交付质量':'Integration & delivery quality',
+    'API Integration · AuthN/AuthZ · Automated Testing · 全栈协同交付':'API Integration · AuthN/AuthZ · Automated Testing · full-stack collaborative delivery',
+    '企业级平台架构、云原生运维与多云环境落地经验。':'Enterprise platform architecture, cloud-native operations, and multi-cloud delivery.',
+    '平台与 API 治理':'Platform & API governance',
+    'Microservices · API Design & Governance · Enterprise Platform':'Microservices · API Design & Governance · Enterprise Platform',
+    'Kubernetes · Docker · CI/CD · Automated Release':'Kubernetes · Docker · CI/CD · Automated Release',
+    '多云基础设施':'Multi-cloud infrastructure',
+    'Microsoft Azure · Alibaba Cloud · Tencent Cloud':'Microsoft Azure · Alibaba Cloud · Tencent Cloud',
+    '经历与教育':'Experience and education',
+    '生物制药领域 · Manager Data Scientist':'Biopharmaceuticals · Manager Data Scientist',
+    'CMC 数据、算法与智能化能力':'CMC data, algorithms, and intelligent systems',
+    '专业能力：具备生物药 CMC 场景的算法研发、数据架构与 AI Agent 应用设计能力，能够将业务需求转化为可交付的技术方案\n技术架构：熟悉数据建模、批流处理、知识图谱、RAG、工作流编排与云原生交付，具备企业级平台架构经验\n工程交付：覆盖需求分析、方案设计、研发实施、测试发布与运维治理，能够推动算法、数据与 Agent 能力产品化落地':'Expertise: Algorithm R&D, data architecture, and AI Agent application design for biologics CMC, translating business needs into deliverable technical solutions\nArchitecture: Data modeling, batch and stream processing, knowledge graphs, RAG, workflow orchestration, cloud-native delivery, and enterprise platform architecture\nDelivery: End-to-end ownership across requirements, solution design, implementation, testing, release, and operations, turning algorithms, data, and Agent capabilities into production-ready products',
+    '科技企业 · 算法实习生':'Technology company · Algorithm intern',
+    '文档智能与信息抽取':'Document intelligence and information extraction',
+    '参与 OCR、文档解析与命名实体识别方案研究，积累非结构化信息处理及团队工程协作经验。':'Researched OCR, document parsing, and named entity recognition, building experience in unstructured information processing and engineering collaboration.',
+    '互联网企业 · 算法实习生':'Internet company · Algorithm intern',
+    '大规模实体关系识别':'Large-scale entity relationship identification',
+    '参与名称结构化、候选召回与语义匹配算法研发，形成大规模数据场景下的建模与评估经验。':'Developed name structuring, candidate retrieval, and semantic matching methods for modeling and evaluation at scale.',
+    '计算机相关专业 · 硕士':'Computer Science · M.Sc.',
+    '计算机科学与技术（NLP 方向）':'Computer Science (NLP focus)',
+    '研究方向：自然语言处理、命名实体识别、预训练语言模型\n获奖荣誉：第十七届中国研究生数学建模竞赛全国一等奖、居家科研二等奖、学业奖学金二等奖\n主修课程：算法与复杂性、自然语言处理技术、矩阵分析与应用、数理统计与随机过程、机器学习、深度学习':'Research: Natural Language Processing, Named Entity Recognition, Pre-trained Language Models\nHonors: National First Prize (17th China Graduate Mathematical Contest in Modeling), Second Prize (Home Research Competition), Second-Class Academic Scholarship\nCore courses: Algorithms & Complexity, Natural Language Processing, Matrix Analysis & Applications, Mathematical Statistics & Stochastic Processes, Machine Learning, Deep Learning',
+    '信息系统相关专业 · 学士':'Information Systems · B.Sc.',
+    '信息管理与信息系统':'Information Management and Information Systems',
+    '获奖荣誉：第三届吉林省互联网+大学生创新创业省铜奖、第三届图灵杯 ACM 程序设计比赛（团队赛）全国赛三等奖、专业一、二等奖学金多次\n主修课程：C++、Java、数据结构、数据库系统概论、计算机网络、计算机组成原理、操作系统、Linux 系统':'Honors: Bronze Award (3rd Jilin Province Internet+ Innovation & Entrepreneurship Competition), National Third Prize (3rd Turing Cup ACM Team Contest), multiple first- and second-class academic scholarships\nCore courses: C++, Java, Data Structures, Database Systems, Computer Networks, Computer Organization, Operating Systems, Linux',
+    '我会持续分享项目拆解、架构选择、踩坑记录与学习笔记——涵盖 Agent、数据平台、机器学习与 CMC 数字化等方向，希望帮助读者更快建立自己的判断框架。':'I share breakdowns, architecture choices, lessons learned, and notes on Agents, data platforms, ML, and CMC digitalization.',
+    '如果你对 Agent Harness、企业数据平台、CMC 数字化、机器学习工程或知识管理感兴趣，欢迎通过 GitHub 联系交流。':'Interested in Agent Harness, enterprise data platforms, CMC digitalization, ML engineering, or knowledge management? Reach out on GitHub.',
+    '⌂ 个人站点':'⌂ Personal site',
+    '算法、数据平台与 Agent Harness 的工程实践者。':'An engineer focused on algorithms, data platforms, and Agent Harness.',
+    '从 0 到 1 搭建数据底座与 DevOps 平台，在 CMC 场景交付可工具接地、结论可追溯的智能体系统；并持续记录架构选择与实践复盘。':'Building data foundations and DevOps from zero to one; delivering traceable, tool-grounded Agents in CMC—and documenting architecture choices along the way.',
+    'AI Agent、数据工程、机器学习与平台架构实践。':'AI agents, data engineering, machine learning, and platform architecture.',
+    'Agent、数据平台、DevOps、机器学习、深度学习与 CMC 生物制药实践。':'Agents, data platforms, DevOps, machine learning, deep learning, and CMC biopharmaceutical practice.',
+    '个人技术门户，记录 Agent、数据平台、DevOps、机器学习、深度学习与 CMC 生物制药实践。':'A personal tech hub for agents, data platforms, DevOps, machine learning, deep learning, and CMC biopharmaceutical practice.',
+    '学习笔记 · Boyang Wang':'Study notes · Boyang Wang',
+    'Markdown 结构化学习笔记，来自 personal-knowledge-wiki 的 wiki 目录。':'Structured Markdown study notes from the wiki folder in personal-knowledge-wiki.',
+    '学习笔记':'Study notes',
+    '展示 wiki 子模块中的 Markdown 笔记（提炼自 raw 资料）。经审核对外发布的副本仍见':'Markdown notes from the wiki submodule (distilled from raw materials). Reviewed public copies are in the',
+    '知识库 ↗':'Knowledge base ↗',
+    '笔记目录':'Notes directory',
+    '全部笔记':'All notes',
+    '渲染 Markdown 正文；含 draft 状态条目，便于持续迭代。':'Renders Markdown bodies, including draft entries for ongoing iteration.',
+    '暂无 wiki 笔记。在':'No wiki notes yet. Add Markdown under',
+    '添加 Markdown 并 push 后重新部署门户即可。':'then redeploy the portal.',
+    '与知识库的区别':'Notes vs knowledge base',
+    '读取':'reads',
+    '（迭代中）；':' (work in progress);',
+    '（审核后公开）。':' (reviewed public).',
+    '← 返回笔记':'← Back to notes',
+    'Wiki 笔记':'Wiki note',
+    '若该主题已有审核版，可在':'If a reviewed version exists, see the',
+    '查看 publish 副本（路径相同时）。':' entry in the knowledge base (when paths match).',
+    '篇 wiki 笔记':' wiki notes',
+    '已关联 wiki':'Wiki linked',
+    '切换到英文':'Switch to English',
+    '1. 为什么随机拆分可能不够':'1. Why random splits may fail',
+    '如果同一实验、批次或小罐—大罐配对的样本同时出现在训练集和验证集，模型可能间接记住相近样本，得到偏乐观的指标。':'If samples from the same experiment, batch, or small-to-large paired runs appear in both train and validation sets, the model may memorize similar examples and report overly optimistic metrics.',
+    '2. 按业务实体分组':'2. Group by business entities',
+    '先确定真正独立的分组单位，再执行 GroupKFold 或等价的分组策略。预处理、特征选择和调参都应限制在每个训练折内部，避免验证信息进入训练流程。':'Identify truly independent grouping units first, then use GroupKFold or an equivalent strategy. Preprocessing, feature selection, and tuning must stay inside each training fold so validation information never leaks into training.',
+    '3. OOF 与独立测试集的职责':'3. Roles of OOF and a holdout test set',
+    'OOF 预测可用于比较候选方案和观察整体误差；独立测试集应尽量锁定，直到模型和参数选择完成后再进行最终评估。指标之外，也要检查残差、分组表现和适用范围。':'OOF predictions help compare candidates and inspect overall error; lock a holdout test set until modeling and tuning are done, then run a final evaluation. Beyond metrics, review residuals, group-level performance, and applicability.',
+    '1. 分层评估':'1. Layered evaluation',
+    '最终答案质量只是一个维度。还应评估任务是否完成、工具选择是否正确、参数是否符合 schema、是否遵守权限边界，以及执行成本和响应延迟。':'Final answer quality is only one dimension. Also measure task completion, correct tool choice, schema-valid parameters, permission boundaries, cost, and latency.',
+    '2. 用可复现的评估集':'2. Use reproducible evaluation sets',
+    '建立覆盖常见、边界和失败场景的测试集，记录输入、期望行为和评分标准。模型、提示词、工具或工作流改动后，运行回归评估。':'Build test sets for common, edge, and failure cases with inputs, expected behavior, and rubrics. Run regression evaluation after changing models, prompts, tools, or workflows.',
+    '3. 评估轨迹与失败原因':'3. Evaluate trajectories and failure modes',
+    '保留关键步骤的结构化日志，区分检索失败、规划失败、工具失败和最终生成失败。失败分类能帮助团队优先修复系统短板，而不是只修改提示词。':'Keep structured logs for critical steps and separate retrieval, planning, tool, and generation failures. Failure taxonomy helps teams fix systemic gaps instead of only tweaking prompts.',
+    'Skill':'Skill',
+    'Agent Skill · Boyang Wang':'Agent Skills · Boyang Wang',
+    '收藏 Cursor Agent Skill，来源 personal-knowledge-wiki/raw/4-Skill。':'A collection of Cursor Agent Skills from personal-knowledge-wiki/raw/4-Skill.',
+    '可复用的 Agent 工作流与规范 · 每个目录一份':'Reusable Agent workflows and conventions · one',
+    '个 Skill':' skills',
+    '未找到目录':'Directory not found',
+    '目录':'Sections',
+    '总览':'Overview',
+    '遵循 Cursor Skill 格式：':'Follow the Cursor Skill format:',
+    '写在 YAML 头；正文为 Agent 执行说明。':' in YAML frontmatter; body text for Agent instructions.',
+    'Wiki 仓库 ↗':'Wiki repo ↗',
+    '暂无 Skill。在 wiki 仓库':'No skills yet. In the wiki repo, add',
+    '下添加文件，保存后重新构建站点即可出现在此。':' then rebuild the site to list them here.',
+    '文件约定':'File conventions',
+    '遵循 Cursor Skill 格式：frontmatter 含':'Follow the Cursor Skill format: frontmatter with',
+    '；正文为 Agent 执行说明。可选子目录':'; body text for Agent instructions. Optional subfolders like',
+    '等不会被当作独立 Skill。':' are not treated as separate skills.',
+    '← 返回 Skill':'← Back to skills',
+    '未找到 Skill 目录':'Skill directory not found',
+  });
+  const enToZh = Object.fromEntries(Object.entries(zhToEn).map(([zh,en]) => [en,zh]));
+  const dictKeysByLength = Object.keys(zhToEn).sort((a, b) => b.length - a.length);
+  const enPatterns = [
+    [/阅读约\s*(\d+)\s*分钟/g, '~$1 min read'],
+    [/阅读\s*(\d+)\s*分钟/g, '$1 min read'],
+    [/(\d+)\s*篇笔记/g, '$1 notes'],
+    [/(\d+)\s*个 Skill/g, '$1 skills'],
+  ];
+  const zhPatterns = [
+    [/~\s*(\d+)\s*min read/g, '阅读约 $1 分钟'],
+    [/(\d+)\s*min read/g, '阅读 $1 分钟'],
+    [/(\d+)\s*notes/g, '$1 篇笔记'],
+    [/(\d+)\s*skills/g, '$1 个 Skill'],
+  ];
+  const transformText = (core, lang, dict) => {
+    if (!core) return core;
+    let translated = core;
+    const keys = lang === 'en' ? dictKeysByLength : Object.keys(dict).sort((a, b) => b.length - a.length);
+    for (const key of keys) {
+      if (!translated.includes(key)) continue;
+      translated = translated.split(key).join(dict[key]);
+    }
+    const patterns = lang === 'en' ? enPatterns : zhPatterns;
+    for (const [pattern, replacement] of patterns) translated = translated.replace(pattern, replacement);
+    return translated;
+  };
+  const translate = (lang) => {
+    const dict = lang === 'en' ? zhToEn : enToZh;
+    const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    while (textWalker.nextNode()) textNodes.push(textWalker.currentNode);
+    textNodes.forEach((node) => {
+      const value = node.nodeValue ?? '';
+      const match = value.match(/^(\s*)([\s\S]*?)(\s*)$/);
+      if (!match || !match[2]) return;
+      const translated = transformText(match[2], lang, dict);
+      if (translated !== match[2]) node.nodeValue = `${match[1]}${translated}${match[3]}`;
+    });
+    document.querySelectorAll('[placeholder],[aria-label],[title]').forEach((el) => {
+      for (const attr of ['placeholder','aria-label','title']) {
+        const value = el.getAttribute(attr);
+        if (!value) continue;
+        const next = transformText(value, lang, dict);
+        if (next !== value) el.setAttribute(attr, next);
+      }
+    });
+    const metaDescription = document.querySelector('meta[name="description"]');
+    if (metaDescription) {
+      const content = metaDescription.getAttribute('content');
+      if (content) {
+        const next = transformText(content, lang, dict);
+        if (next !== content) metaDescription.setAttribute('content', next);
+      }
+    }
+    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+    localStorage.setItem('language', lang);
+    const titleMap = {'关于我 · Boyang Wang':'About · Boyang Wang','技术博客 · Boyang Wang':'Technical blog · Boyang Wang','学习笔记 · Boyang Wang':'Study notes · Boyang Wang','技术知识库 · Boyang Wang':'Knowledge base · Boyang Wang','Agent Skill · Boyang Wang':'Agent Skills · Boyang Wang','Boyang Wang · AI & Data Engineering':'Boyang Wang · AI & Data Engineering'};
+    const reverseTitleMap = Object.fromEntries(Object.entries(titleMap).map(([zh,en]) => [en,zh]));
+    const titleSuffix = ' · Boyang Wang';
+    if (document.title.endsWith(titleSuffix)) {
+      const titleCore = document.title.slice(0, -titleSuffix.length);
+      const nextCore = transformText(titleCore, lang, dict);
+      if (nextCore !== titleCore) document.title = `${nextCore}${titleSuffix}`;
+    }
+    if (lang === 'en' && titleMap[document.title]) document.title = titleMap[document.title];
+    if (lang !== 'en' && reverseTitleMap[document.title]) document.title = reverseTitleMap[document.title];
+    const languageButton = document.querySelector('#language-toggle');
+    if (languageButton) {
+      const english = lang === 'en';
+      languageButton.textContent = english ? 'ZH' : 'EN';
+      languageButton.setAttribute('aria-label', english ? 'Switch to Chinese' : '切换到英文');
+      languageButton.setAttribute('title', english ? 'Switch to Chinese' : '切换到英文');
+    }
+  };
+  if (localStorage.getItem('language') === 'en') translate('en');
+  window.addEventListener('language-change', (event) => translate(event.detail));
+</script> </body></html> <script type="module">const g=[...document.querySelectorAll("[data-page-zh][data-page-en]")],i=c=>{g.forEach(a=>{a.textContent=c==="en"?a.dataset.pageEn??"":a.dataset.pageZh??""})};i(document.documentElement.lang);window.addEventListener("language-change",c=>{i(c.detail)});const s=[...document.querySelectorAll(".post-toc-link")];if(s.length>0){const c=new Map(s.map(e=>[decodeURIComponent(e.hash.slice(1)),e])),a=window.expandTocBranchForLink,r=e=>{s.forEach(n=>{const t=decodeURIComponent(n.hash.slice(1))===e;n.classList.toggle("is-active",t),t?(n.setAttribute("aria-current","location"),a?.(n)):n.removeAttribute("aria-current")})},o=[...document.querySelectorAll(".prose h2[id], .prose h3[id], .prose h4[id], .prose h5[id]")].filter(e=>c.has(e.id));if(o.length>0){r(o[0].id);const e=()=>{const l=window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-2?o[o.length-1]:o.reduce((h,d)=>d.getBoundingClientRect().top<=112?d:h,o[0]);r(l.id)},n=new IntersectionObserver(e,{rootMargin:"-96px 0px -65% 0px",threshold:[0,1]});o.forEach(t=>n.observe(t)),window.addEventListener("scroll",e,{passive:!0}),s.forEach(t=>t.addEventListener("click",()=>r(decodeURIComponent(t.hash.slice(1)))))}}</script> 

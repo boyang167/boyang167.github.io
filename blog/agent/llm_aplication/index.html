@@ -1,0 +1,1774 @@
+<!DOCTYPE html><html lang="zh-CN"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="把 Token、上下文窗口、训练阶段、推理链路、RAG、评估、多模态、安全、OpenAI / Anthropic / DeepSeek API、精度和 GPU 串成一次完整的模型调用。"><meta id="theme-color" name="theme-color" content="#f5f7fb"><script>
+      {
+        const LIGHT_THEME_COLOR = '#f5f7fb';
+        const DARK_THEME_COLOR = '#0d1422';
+        const syncThemeColor = (theme) => {
+          const themeColor = document.querySelector('#theme-color');
+          themeColor?.setAttribute('content', theme === 'dark' ? DARK_THEME_COLOR : LIGHT_THEME_COLOR);
+        };
+        const initialTheme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
+        document.documentElement.classList.toggle('dark', initialTheme === 'dark');
+        syncThemeColor(initialTheme);
+        window.addEventListener('theme-change', (event) => syncThemeColor(event.detail));
+      }
+    </script><title>LLM 应用：从 Token、推理链路到 API 与 GPU · Boyang Wang</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/_astro/about.t04Za6ld.css">
+<link rel="stylesheet" href="/_astro/_slug_.BBHBVTRi.css">
+<link rel="stylesheet" href="/_astro/_slug_.B3BXc7_W.css"></head> <body> <header class="site-header wrap" data-astro-cid-3ef6ksr2> <a class="brand" href="/" aria-label="返回首页" data-astro-cid-3ef6ksr2><span class="brand-mark" data-astro-cid-3ef6ksr2>B</span><span data-astro-cid-3ef6ksr2>Boyang Wang<span class="brand-sub" data-astro-cid-3ef6ksr2>PERSONAL TECH HUB</span></span></a> <nav id="primary-navigation" aria-label="主导航" data-astro-cid-3ef6ksr2> <a class="nav-link" href="/" data-astro-cid-3ef6ksr2>首页</a><a class="nav-link" href="/about/" data-astro-cid-3ef6ksr2>关于我</a><a class="nav-link active" href="/blog/" aria-current="page" data-astro-cid-3ef6ksr2>技术博客</a><a class="nav-link" href="/notes/" data-astro-cid-3ef6ksr2>笔记</a><a class="nav-link" href="/knowledge/" data-astro-cid-3ef6ksr2>知识库</a><a class="nav-link" href="/skills/" data-astro-cid-3ef6ksr2>Skill</a> </nav> <div class="header-actions" data-astro-cid-3ef6ksr2> <button class="language-button" id="language-toggle" aria-label="切换语言" title="切换语言" data-astro-cid-3ef6ksr2>EN</button> <button class="icon-button" id="theme-toggle" type="button" aria-label="切换深色模式" title="切换深色模式" aria-pressed="false" data-astro-cid-3ef6ksr2>◐</button> <a class="icon-button github-link" href="https://github.com/boyang167" target="_blank" rel="noopener noreferrer" aria-label="GitHub：boyang167" title="GitHub · boyang167" data-astro-cid-3ef6ksr2> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-astro-cid-3ef6ksr2> <path fill="currentColor" d="M12 0C5.37 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.565 22.092 24 17.592 24 12c0-6.627-5.373-12-12-12z" data-astro-cid-3ef6ksr2></path> </svg> </a> <div class="header-cta" aria-label="联系与社交" data-astro-cid-3ef6ksr2> <a class="contact-pill" href="/about/#contact" data-astro-cid-3ef6ksr2>联系我 <span aria-hidden="true" data-astro-cid-3ef6ksr2>↗</span></a> </div> <button class="menu-toggle" id="menu-toggle" aria-label="打开导航" aria-controls="primary-navigation" aria-expanded="false" data-astro-cid-3ef6ksr2>☰</button> </div> </header> <script type="module">const t=document.querySelector("#language-toggle"),a=document.querySelector("#theme-toggle"),s=document.querySelector("#menu-toggle"),i=(e=document.documentElement.lang)=>{const n=document.documentElement.classList.contains("dark"),l=e==="en"?n?"Switch to light mode":"Switch to dark mode":n?"切换浅色模式":"切换深色模式";a?.setAttribute("aria-pressed",String(n)),a?.setAttribute("aria-label",l),a?.setAttribute("title",l)};a?.addEventListener("click",()=>{const e=document.documentElement.classList.toggle("dark");localStorage.setItem("theme",e?"dark":"light"),i(),window.dispatchEvent(new CustomEvent("theme-change",{detail:e?"dark":"light"}))});i();const d=()=>{const e=document.documentElement.lang==="en";t&&(t.textContent=e?"ZH":"EN"),t&&t.setAttribute("aria-label",e?"Switch to Chinese":"切换到英文"),t&&t.setAttribute("title",e?"Switch to Chinese":"切换到英文")};t?.addEventListener("click",()=>{const e=document.documentElement.lang==="en"?"zh":"en";window.dispatchEvent(new CustomEvent("language-change",{detail:e})),d(),c(o?.classList.contains("menu-open")??!1)});window.addEventListener("language-change",e=>i(e.detail));d();const o=document.querySelector(".site-header"),c=e=>{o?.classList.toggle("menu-open",e),s?.setAttribute("aria-expanded",String(e));const n=document.documentElement.lang==="en";s?.setAttribute("aria-label",n?e?"Close navigation":"Open navigation":e?"关闭导航":"打开导航")},u=()=>c(!1);c(!1);s?.addEventListener("click",()=>{c(!o?.classList.contains("menu-open"))});o?.querySelectorAll("nav a").forEach(e=>e.addEventListener("click",u));document.addEventListener("keydown",e=>{e.key==="Escape"&&u()});</script>  <main> <article class="wrap post-page" data-astro-cid-7jjqptxk> <header class="post-top" data-astro-cid-7jjqptxk> <a class="text-link post-back" href="/blog/" data-astro-cid-7jjqptxk>← 返回技术博客</a> <div class="post-banner" data-astro-cid-7jjqptxk> <span class="post-banner-icon" aria-hidden="true" data-astro-cid-7jjqptxk>◎</span> </div> <div class="post-head" data-astro-cid-7jjqptxk> <div class="eyebrow" data-astro-cid-7jjqptxk>AI Agent</div> <h1 data-astro-cid-7jjqptxk>LLM 应用：从 Token、推理链路到 API 与 GPU</h1> <p class="post-lead" data-astro-cid-7jjqptxk>把 Token、上下文窗口、训练阶段、推理链路、RAG、评估、多模态、安全、OpenAI / Anthropic / DeepSeek API、精度和 GPU 串成一次完整的模型调用。</p> <p class="post-meta muted" data-astro-cid-7jjqptxk> <span data-astro-cid-7jjqptxk>Boyang Wang</span> <span class="post-meta-sep" data-astro-cid-7jjqptxk>·</span> <span data-astro-cid-7jjqptxk>2026-12-21</span> <span class="post-meta-sep" data-astro-cid-7jjqptxk>·</span> <span data-astro-cid-7jjqptxk>阅读 48 分钟</span> </p> </div> </header> <div class="post-layout" data-astro-cid-7jjqptxk> <aside class="post-toc article-toc-panel" aria-label="本文目录"> <div class="toc-panel-head"> <p class="post-toc-title">本文目录</p> <button type="button" class="toc-panel-hide" aria-expanded="true" aria-controls="article-toc-nav" data-i18n-label-zh="隐藏目录" data-i18n-label-en="Hide table of contents"> <span class="toc-panel-hide-icon" aria-hidden="true"></span> </button> </div> <nav id="article-toc-nav" class="post-toc-nav"> <div class="toc-branch"><a href="#1-一次调用实际经过什么" class="post-toc-link depth-2 toc-branch-leaf">1. 一次调用实际经过什么</a></div><div class="toc-branch"><a href="#2-Token-与-Tokenizer模型看见的不是字是编号" class="post-toc-link depth-2 toc-branch-leaf">2. Token 与 Tokenizer：模型看见的不是字，是编号</a></div><div class="toc-branch"><a href="#3-上下文窗口一次调用到底能装下多少" class="post-toc-link depth-2 toc-branch-leaf">3. 上下文窗口：一次调用到底能装下多少</a></div><div class="toc-branch"><a href="#4-Think先想再答" class="post-toc-link depth-2 toc-branch-leaf">4. Think：先想，再答</a></div><div class="toc-branch"><a href="#5-Reasoning把多步推理做成能力" class="post-toc-link depth-2 toc-branch-leaf">5. Reasoning：把多步推理做成能力</a></div><div class="toc-branch"><a href="#6-Prefill先把输入算完" class="post-toc-link depth-2 toc-branch-leaf">6. Prefill：先把输入算完</a></div><div class="toc-branch"><a href="#7-Decoder一个-token-一个-token-往外写" class="post-toc-link depth-2 toc-branch-leaf">7. Decoder：一个 token 一个 token 往外写</a></div><div class="toc-branch"><a href="#8-采样参数下一个-token-怎么选什么时候停" class="post-toc-link depth-2 toc-branch-leaf">8. 采样参数：下一个 token 怎么选，什么时候停</a></div><div class="toc-branch"><a href="#9-KV-Cache记住已经算过的注意力状态" class="post-toc-link depth-2 toc-branch-leaf">9. KV Cache：记住已经算过的注意力状态</a></div><div class="toc-branch"><a href="#10-MoE参数可以很大每次只走一部分" class="post-toc-link depth-2 toc-branch-leaf">10. MoE：参数可以很大，每次只走一部分</a></div><div class="toc-branch toc-branch--parent"><script type="module">const n=t=>{document.querySelectorAll(".toc-branch-toggle").forEach(e=>{const c=e.getAttribute("aria-expanded")==="true",a=c?e.dataset.i18nAriaZh:e.dataset.i18nExpandZh,o=c?e.dataset.i18nAriaEn:e.dataset.i18nExpandEn;e.setAttribute("aria-label",t==="en"?o??"":a??"")})},r=()=>{document.querySelectorAll(".toc-branch-toggle").forEach(t=>{t.dataset.tocCollapseBound!=="1"&&(t.dataset.tocCollapseBound="1",t.addEventListener("click",()=>{const c=t.closest(".toc-branch")?.querySelector(":scope > .toc-branch-children"),a=t.getAttribute("aria-expanded")==="true";t.setAttribute("aria-expanded",String(!a)),c?.classList.toggle("is-collapsed",a),n(document.documentElement.lang)}))}),n(document.documentElement.lang)};r();window.addEventListener("language-change",t=>{n(t.detail)});window.expandTocBranchForLink=t=>{let e=t.closest(".toc-branch");for(;e;){const c=e.querySelector(":scope > .toc-branch-children"),a=e.querySelector(":scope > .toc-branch-head .toc-branch-toggle");c?.classList.remove("is-collapsed"),a?.setAttribute("aria-expanded","true"),e=e.parentElement?.closest(".toc-branch")??null}n(document.documentElement.lang)};</script><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#11-精度同一个模型数字可以存成不同宽度" class="post-toc-link depth-2">11. 精度：同一个模型，数字可以存成不同宽度</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#常见数值格式" class="post-toc-link depth-3 toc-branch-leaf">常见数值格式</a></div><div class="toc-branch"><a href="#精度会打到推理链路的哪一段" class="post-toc-link depth-3 toc-branch-leaf">精度会打到推理链路的哪一段</a></div><div class="toc-branch"><a href="#量化和混合精度怎么选" class="post-toc-link depth-3 toc-branch-leaf">量化和混合精度怎么选</a></div></div></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#12-GPU-型号先看显存和带宽再看峰值算力" class="post-toc-link depth-2">12. GPU 型号：先看显存和带宽，再看峰值算力</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#常见型号怎么对照" class="post-toc-link depth-3 toc-branch-leaf">常见型号怎么对照</a></div><div class="toc-branch"><a href="#为什么-Decode-更在乎带宽Prefill-更在乎算力" class="post-toc-link depth-3 toc-branch-leaf">为什么 Decode 更在乎带宽，Prefill 更在乎算力</a></div><div class="toc-branch"><a href="#显存账要怎么估" class="post-toc-link depth-3 toc-branch-leaf">显存账要怎么估</a></div></div></div><div class="toc-branch"><a href="#13-Embedding-与-RAG先检索再让生成模型阅读" class="post-toc-link depth-2 toc-branch-leaf">13. Embedding 与 RAG：先检索，再让生成模型阅读</a></div><div class="toc-branch"><a href="#14-批处理与并发单次要快整体也要跑得动" class="post-toc-link depth-2 toc-branch-leaf">14. 批处理与并发：单次要快，整体也要跑得动</a></div><div class="toc-branch"><a href="#15-训练阶段模型能力从哪来" class="post-toc-link depth-2 toc-branch-leaf">15. 训练阶段：模型能力从哪来</a></div><div class="toc-branch"><a href="#16-幻觉与评估三种错误不要混成一个分数" class="post-toc-link depth-2 toc-branch-leaf">16. 幻觉与评估：三种错误不要混成一个分数</a></div><div class="toc-branch"><a href="#17-多模态输入图像和音频也会变成-token-成本" class="post-toc-link depth-2 toc-branch-leaf">17. 多模态输入：图像和音频也会变成 token 成本</a></div><div class="toc-branch"><a href="#18-安全与权限模型能看见不等于它可以做" class="post-toc-link depth-2 toc-branch-leaf">18. 安全与权限：模型能看见，不等于它可以做</a></div><div class="toc-branch toc-branch--parent"><div class="toc-branch-head"><button type="button" class="toc-branch-toggle" aria-expanded="false" aria-label="展开子目录" data-i18n-aria-zh="折叠子目录" data-i18n-aria-en="Collapse subsection" data-i18n-expand-zh="展开子目录" data-i18n-expand-en="Expand subsection"><span class="toc-branch-chevron" aria-hidden="true"></span></button><a href="#19-LLM-APIOpenAIAnthropicDeepSeek-怎么调用" class="post-toc-link depth-2">19. LLM API：OpenAI、Anthropic、DeepSeek 怎么调用</a></div><div class="toc-branch-children is-collapsed"><div class="toc-branch"><a href="#先抓住共同骨架" class="post-toc-link depth-3 toc-branch-leaf">先抓住共同骨架</a></div><div class="toc-branch"><a href="#OpenAIChat-Completions-与-Responses" class="post-toc-link depth-3 toc-branch-leaf">OpenAI：Chat Completions 与 Responses</a></div><div class="toc-branch"><a href="#AnthropicMessages-API" class="post-toc-link depth-3 toc-branch-leaf">Anthropic：Messages API</a></div><div class="toc-branch"><a href="#DeepSeekOpenAI-兼容但思考字段要单独处理" class="post-toc-link depth-3 toc-branch-leaf">DeepSeek：OpenAI 兼容，但思考字段要单独处理</a></div><div class="toc-branch"><a href="#三家接口怎么对照" class="post-toc-link depth-3 toc-branch-leaf">三家接口怎么对照</a></div><div class="toc-branch"><a href="#流式工具调用和错误处理" class="post-toc-link depth-3 toc-branch-leaf">流式、工具调用和错误处理</a></div></div></div><div class="toc-branch"><a href="#20-把这些概念放回一次真实请求" class="post-toc-link depth-2 toc-branch-leaf">20. 把这些概念放回一次真实请求</a></div><div class="toc-branch"><a href="#21-应用开发时怎么用这些概念" class="post-toc-link depth-2 toc-branch-leaf">21. 应用开发时怎么用这些概念</a></div> </nav> </aside> <script type="module">const u="portal-article-toc-hidden",y=()=>document.documentElement.lang,i=()=>{const t=y()!=="en";document.querySelectorAll(".toc-panel-hide").forEach(o=>{o.setAttribute("aria-label",t?o.dataset.i18nLabelZh??"":o.dataset.i18nLabelEn??"")}),document.querySelectorAll(".toc-panel-restore").forEach(o=>{o.textContent=t?o.dataset.i18nTextZh??"":o.dataset.i18nTextEn??"",o.setAttribute("aria-label",t?o.dataset.i18nAriaZh??"":o.dataset.i18nAriaEn??"")})},p=e=>e.closest(".detail-layout, .post-layout");let l=null;const d=e=>{l=e;let t=document.body.querySelector(".toc-panel-restore");return t||(t=document.createElement("button"),t.type="button",t.className="toc-panel-restore",t.hidden=!0,t.dataset.i18nTextZh="目录",t.dataset.i18nTextEn="TOC",t.dataset.i18nAriaZh="显示目录",t.dataset.i18nAriaEn="Show table of contents",t.textContent="目录",document.body.appendChild(t),t.addEventListener("click",()=>{l&&r(l,!1)})),t},r=(e,t)=>{const n=e.querySelector(".article-toc-panel")?.querySelector(".toc-panel-hide"),a=d(e);e.classList.toggle("layout--toc-hidden",t),e.classList.toggle("post-layout--solo",t&&e.classList.contains("post-layout")),e.classList.toggle("detail-layout--no-toc",t&&e.classList.contains("detail-layout")),n?.setAttribute("aria-expanded",String(!t)),a&&(a.hidden=!t);try{localStorage.setItem(u,t?"1":"0")}catch{}i()},g=()=>{document.querySelectorAll(".article-toc-panel").forEach(e=>{const t=p(e);if(!t||e.dataset.tocPanelBound==="1")return;e.dataset.tocPanelBound="1";const o=e.querySelector(".toc-panel-hide");d(t),o?.addEventListener("click",()=>r(t,!0));let n=!1;try{n=localStorage.getItem(u)==="1"}catch{n=!1}r(t,n)}),i()},s=()=>{const t=document.querySelector(".detail-layout:not(.layout--toc-hidden), .post-layout:not(.layout--toc-hidden)")?.querySelector(".article-toc-panel"),o=t?.querySelector(".toc-link.is-active, .post-toc-link.is-active");if(!t||!o||t.scrollHeight<=t.clientHeight+1)return;const n=t.getBoundingClientRect(),a=o.getBoundingClientRect(),c=12;a.top<n.top+c?t.scrollTop-=n.top+c-a.top:a.bottom>n.bottom-c&&(t.scrollTop+=a.bottom-n.bottom+c)},h=()=>{const t=document.querySelector(".detail-layout, .post-layout")?.querySelector(".toc-nav, .post-toc-nav");if(!t||t.dataset.tocAutoscrollBound==="1")return;t.dataset.tocAutoscrollBound="1",t.addEventListener("click",()=>requestAnimationFrame(s)),new MutationObserver(()=>s()).observe(t,{subtree:!0,attributes:!0,attributeFilter:["class"]});let n=0;window.addEventListener("scroll",()=>{n||(n=requestAnimationFrame(()=>{n=0,s()}))},{passive:!0})};g();h();window.addEventListener("language-change",()=>i());</script>  <div class="post-main" data-astro-cid-7jjqptxk> <div class="post-prose prose" data-astro-cid-7jjqptxk><h1 id="LLM-应用从-Token推理链路到-API-与-GPU">LLM 应用：从 Token、推理链路到 API 与 GPU</h1>
+<p>做 LLM 应用时，接口看起来很简单：把 prompt 发出去，等一段文本回来。真正影响延迟、成本和效果的，是文本怎么变成 token，模型内部怎么“想”、怎么“写”，检索结果怎么进上下文，服务端怎么把多请求拼在一起跑，数字用多少位来存，以及这些计算跑在哪一类 GPU 上。</p>
+<p>下面这些词经常一起出现：</p>
+<ul>
+<li><strong>Token / Tokenizer</strong>：文本进入模型前的最小计量单位，也是计费和窗口占用的单位。</li>
+<li><strong>上下文窗口</strong>：一次调用里，输入和输出加起来能放下的 token 上限。</li>
+<li><strong>Think</strong>：模型先展开一段中间思考，再给出最终回答。</li>
+<li><strong>Reasoning</strong>：面向多步推理任务的能力，以及支撑这种能力的训练和推理方式。</li>
+<li><strong>Prefill</strong>：先把输入一次性算完，建立后续生成要用的状态。</li>
+<li><strong>Decoder</strong>：按 token 逐步生成输出。</li>
+<li><strong>采样参数</strong>：temperature、top-p、stop、max tokens，决定下一个 token 怎么选、何时停。</li>
+<li><strong>MoE</strong>：每次只激活一部分专家网络，用更大参数量换更高效率。</li>
+<li><strong>KV Cache</strong>：把已经算过的 Key / Value 存起来，避免生成时重复计算。</li>
+<li><strong>Embedding / RAG</strong>：先把文档变成向量并检索，再把必要片段送进生成模型。</li>
+<li><strong>批处理与并发</strong>：服务端如何同时处理多个请求，在单次延迟和总吞吐之间取舍。</li>
+<li><strong>训练阶段</strong>：预训练、SFT、偏好对齐和 RL，解释模型能力从哪来。</li>
+<li><strong>幻觉与评估</strong>：事实错误、格式错误、工具调用错误要分开测。</li>
+<li><strong>多模态输入</strong>：图像和音频进入模型后，会变成额外 token，并抬高 Prefill 成本。</li>
+<li><strong>安全与权限</strong>：提示注入、越权工具调用、敏感信息进上下文，都不能只靠模型自觉。</li>
+<li><strong>LLM API</strong>：OpenAI、Anthropic、DeepSeek 如何发请求、读回复、开流式和接工具。</li>
+<li><strong>精度</strong>：权重、激活和缓存用 FP16、BF16、FP8 还是 INT4 来表示。</li>
+<li><strong>GPU 型号</strong>：显存容量、带宽、互联和低精度算力，决定模型能不能放下、跑得快不快。</li>
+</ul>
+<p>它们不在同一层。Token 和上下文窗口说的是<strong>模型到底看见了什么、还能看见多少</strong>；训练阶段说的是<strong>能力从哪来</strong>；Think 和 Reasoning 说的是<strong>模型怎么解题</strong>；Prefill、Decoder、采样和 KV Cache 说的是<strong>一次推理怎么跑</strong>；Embedding / RAG 说的是<strong>哪些材料值得送进去</strong>；批处理说的是<strong>服务端怎么同时跑很多请求</strong>；评估说的是<strong>错了到底错在哪</strong>；多模态说的是<strong>非文本输入如何变成成本</strong>；安全说的是<strong>模型看见之后谁有权执行</strong>；LLM API 说的是<strong>应用怎么把这些能力接进来</strong>；MoE 说的是<strong>模型内部怎么组织计算</strong>；精度和 GPU 说的是<strong>这些计算以什么代价落地</strong>。把这几层分开，后面看延迟、窗口、部署选型和 Agent 循环会清楚很多。</p>
+<h2 id="1-一次调用实际经过什么">1. 一次调用实际经过什么</h2>
+<p>对应用开发者来说，一次 Chat Completions 或 Responses 调用可以先看成这条链路：</p>
+<pre><code class="language-text">用户输入 / 系统提示 / 工具结果
+            │
+            ▼
+     Tokenizer 切成 token
+            │
+            ▼
+     Prefill：并行处理整段输入
+            │
+            ├── 写出每个位置的 KV Cache
+            └── 得到“下一个 token”的概率分布
+            │
+            ▼
+     Decode：一次生成一个新 token
+            │
+            ├── 新 token 继续写入 KV Cache
+            └── 直到 stop、达到长度上限，或被中止
+            │
+            ▼
+     Detokenizer 还原成文本 / 工具调用
+</code></pre>
+<p>应用层看到的是“模型回复了一段话”。推理引擎看到的是两段很不一样的计算：先消化输入，再逐字写出输出。Think 模式如果打开，中间还会多出一段通常不直接展示给用户的思考 token。</p>
+<p>在进入 Think 之前，还有两件更基础的事：文本先被切成 token，而这些 token 必须装进上下文窗口。后面的 Prefill、计费、截断和 RAG，都从这里开始算。</p>
+<h2 id="2-Token-与-Tokenizer模型看见的不是字是编号">2. Token 与 Tokenizer：模型看见的不是字，是编号</h2>
+<p><strong>Token</strong> 是模型处理文本的基本单位。<strong>Tokenizer</strong> 负责把字符串切成 token，再映射成整数编号；生成结束后，再把编号还原成文本。模型内部并不直接阅读“汉字”或“单词”，它阅读的是这些编号序列。</p>
+<p>常见切分方式是子词，例如 BPE。高频片段会成为单独 token，生僻词、代码符号和特殊格式则可能被拆成好几段。所以：</p>
+<ul>
+<li>同样一句话，中文、英文、代码的 token 数通常不同。</li>
+<li>空格、缩进、标点和换行也可能占 token。</li>
+<li>看起来差不多长的两段文本，计费和窗口占用可以差很多。</li>
+</ul>
+<p>一个粗略直觉是：英文往往接近“一个词几个 token”，中文常常接近“一个字一到两个 token”，代码则会因为符号和命名被切得更碎。这只是帮助估算，真正数字要以对应模型的 tokenizer 为准。</p>
+<p>Tokenizer 还会处理一批特殊 token，例如对话角色、开始 / 结束标记、工具调用边界。应用层写的是：</p>
+<pre><code class="language-text">system: 你是代码助手
+user: 解释这段报错
+</code></pre>
+<p>送进模型前，通常会被套进该模型自己的 chat template。模板不同，实际 token 序列就不同。这也是为什么“同一段提示词换一个模型，效果突然变了”，有时不是模型不会，而是输入格式已经变了。</p>
+<p>对应用开发，Token 直接决定三件事：</p>
+<table>
+<thead>
+<tr>
+<th>事项</th>
+<th>为什么跟 Token 有关</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>计费</td>
+<td>多数 API 按输入 token 和输出 token 计价，不按字数</td>
+</tr>
+<tr>
+<td>上下文窗口</td>
+<td>窗口上限按 token 计，不按字符或页数计</td>
+</tr>
+<tr>
+<td>Prefill 成本</td>
+<td>输入 token 越多，读题越久，KV Cache 也越大</td>
+</tr>
+</tbody></table>
+<p>所以优化提示词时，先问“这段话会变成多少 token”，比只看它有多少行更准确。日志、JSON、工具定义和检索片段，常常比用户那一句问题更占 token。</p>
+<h2 id="3-上下文窗口一次调用到底能装下多少">3. 上下文窗口：一次调用到底能装下多少</h2>
+<p><strong>上下文窗口</strong> 是模型一次前向计算里能够处理的 token 上限。它通常同时覆盖：</p>
+<ul>
+<li>系统提示</li>
+<li>工具定义</li>
+<li>历史对话</li>
+<li>检索片段</li>
+<li>当前用户输入</li>
+<li>预留给输出和 Think 的空间</li>
+</ul>
+<p>也就是说，窗口不是“用户还能输入多少字”，而是<strong>这一次请求里所有要给模型看的内容，加上它即将写出的内容</strong>。如果输入已经占满窗口，模型就没有空间继续生成；如果只给输出留了很少位置，回答会提前被截断。</p>
+<p>要分清两个数字：</p>
+<table>
+<thead>
+<tr>
+<th>数字</th>
+<th>含义</th>
+<th>常见误判</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>名义窗口</td>
+<td>模型或 API 宣称的最大 token 数</td>
+<td>以为这么长都能又快又稳地跑满</td>
+</tr>
+<tr>
+<td>实际可跑窗口</td>
+<td>在当前显存、并发、精度和延迟目标下，真正能服务的长度</td>
+<td>忽略 KV Cache 和排队后，长请求把服务拖垮</td>
+</tr>
+</tbody></table>
+<p>窗口变长，不等于应用就该把所有材料塞进去。更长的窗口通常意味着：</p>
+<ul>
+<li>Prefill 更重，首字更慢。</li>
+<li>KV Cache 更大，显存更紧。</li>
+<li>无关历史更多，模型更容易抓错重点。</li>
+<li>费用更高，因为输入 token 也要付钱。</li>
+</ul>
+<p>所以应用侧真正要管理的是<strong>有效上下文</strong>，不是把窗口用满。常见做法包括：只保留当前任务需要的历史，检索后再送片段，对过长会话做摘要或 Compaction，并为输出和工具调用预留空间。Agent 场景尤其如此：昨天的完整工具日志不一定比“当前分支 + 关键结论 + 必要文件片段”更有用。</p>
+<p>如果请求超过窗口，服务端通常会报错、截断，或者先压缩再重试。无论哪种，都不该让模型在不知情的情况下丢掉关键约束。截断策略本身就是产品逻辑：先丢最旧闲聊，还是先丢检索附件，结果会完全不同。</p>
+<h2 id="4-Think先想再答">4. Think：先想，再答</h2>
+<p><strong>Think</strong> 指模型在给出最终答案前，先生成一段中间推理过程。这段内容有时对用户可见，有时被服务端折叠，只把结论交出来。</p>
+<p>它解决的问题很具体：很多题不是“看到题就知道答案”，而是要先拆条件、列步骤、检查矛盾。如果模型被要求立刻输出最终句子，中间步骤只能挤在很短的回答里，容易跳步。Think 把这段中间过程显式写出来，相当于给模型一块草稿纸。</p>
+<p>常见形态有三种：</p>
+<table>
+<thead>
+<tr>
+<th>形态</th>
+<th>用户看到什么</th>
+<th>典型用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>可见思考</td>
+<td>先看到一段推理，再看到答案</td>
+<td>调试、教学、需要核对步骤的任务</td>
+</tr>
+<tr>
+<td>隐藏思考</td>
+<td>只看到最终答案，思考 token 仍计费</td>
+<td>产品界面保持干净，同时保留推理质量</td>
+</tr>
+<tr>
+<td>可控思考</td>
+<td>通过参数开关或调节思考长度</td>
+<td>简单问答少想，复杂题多想</td>
+</tr>
+</tbody></table>
+<p>对应用来说，Think 不是免费午餐：</p>
+<ul>
+<li><strong>更慢</strong>：思考 token 也要走 Decode，首字时间和总时长都会上升。</li>
+<li><strong>更贵</strong>：输入之外，输出侧会多出一段思考 token。</li>
+<li><strong>不一定更好</strong>：翻译、改写、格式转换这类任务，强行长思考收益很小。</li>
+<li><strong>要管展示</strong>：思考里可能出现未验证假设、工具计划和内部草稿，不适合原样给最终用户。</li>
+</ul>
+<p>一个实用判断是：任务需要核对中间步骤、容易算错、或者要决定下一步调用哪个工具时，再打开 Think。只是润色一句话时，直接生成通常更合适。</p>
+<h2 id="5-Reasoning把多步推理做成能力">5. Reasoning：把多步推理做成能力</h2>
+<p><strong>Reasoning</strong> 比 Think 更大。Think 是一种生成方式；Reasoning 是模型在数学、代码、规划、因果判断这类任务上，能否稳定走出多步正确路径。</p>
+<p>可以把它拆成三件事：</p>
+<ol>
+<li><strong>任务本身需要推理</strong>：答案依赖中间结论，而不是检索一句现成事实。</li>
+<li><strong>模型被训练成会推理</strong>：通过强化学习、过程监督或大量带步骤的数据，让模型学会展开、检查和修正。</li>
+<li><strong>推理时给它更多计算</strong>：允许更长的思考、多次采样、自我校验，用测试时计算换正确率。</li>
+</ol>
+<p>所以，“这个模型会 reasoning”通常同时意味着：它更愿意写步骤，也更可能在难题上多花 token。应用侧不要只看排行榜分数，还要看这些工程约束：</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>普通对话模型</th>
+<th>偏 Reasoning 的模型</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>默认输出</td>
+<td>直接给答案</td>
+<td>先展开中间过程</td>
+</tr>
+<tr>
+<td>延迟</td>
+<td>相对稳定</td>
+<td>难题上明显变长</td>
+</tr>
+<tr>
+<td>成本</td>
+<td>主要跟输入输出长度走</td>
+<td>思考 token 会显著抬高输出成本</td>
+</tr>
+<tr>
+<td>适合场景</td>
+<td>问答、改写、摘要、客服</td>
+<td>代码、数学、方案比较、复杂工具规划</td>
+</tr>
+<tr>
+<td>失败方式</td>
+<td>答非所问、事实错误</td>
+<td>步骤看似完整，但中间某步已经偏了</td>
+</tr>
+</tbody></table>
+<p>Reasoning 模型也不是 Agent。它能在一次回复里把思路走完，但不会自动读仓库、跑命令、根据工具结果改计划。那些事情仍要靠外面的 Agent Loop、工具和状态管理。模型负责“这一步怎么想”，运行时负责“下一步做什么、结果怎么记下来”。</p>
+<h2 id="6-Prefill先把输入算完">6. Prefill：先把输入算完</h2>
+<p><strong>Prefill</strong> 是推理的第一阶段：把已经确定的输入 token 一次性送进模型，算出每个位置的内部状态。</p>
+<p>输入在这一阶段是已知的，所以可以并行计算。系统提示、历史对话、检索片段、工具定义，都会在 Prefill 里被消化。做完之后，模型才知道“基于目前全部上下文，下一个 token 最可能是什么”。</p>
+<p>Prefill 有三个直接后果：</p>
+<ul>
+<li><strong>上下文越长，Prefill 越重。</strong> 把整份仓库、整段日志、全部工具说明塞进去，首先贵在这一步。</li>
+<li><strong>它决定首 token 延迟。</strong> 用户感觉“模型怎么还不开始说话”，很多时候是在等 Prefill，不是在等后面的逐字生成。</li>
+<li><strong>它负责建立 KV Cache。</strong> 后面 Decode 能不能快，取决于 Prefill 有没有把该存的状态存好。</li>
+</ul>
+<p>对应用开发，Prefill 解释了很多常见优化为什么有效：</p>
+<ul>
+<li>缩短系统提示，比事后抱怨模型慢更直接。</li>
+<li>稳定前缀可以复用，例如固定的系统提示和工具定义。</li>
+<li>检索应该先缩小范围，再把必要片段送进模型，而不是把候选文档全部 Prefill 一遍。</li>
+</ul>
+<p>可以把 Prefill 理解成“读题”。题面越长，读题越久；题面如果每次都几乎一样，就有机会少读重复部分。</p>
+<h2 id="7-Decoder一个-token-一个-token-往外写">7. Decoder：一个 token 一个 token 往外写</h2>
+<p>现在的主流对话模型大多是 <strong>Decoder-only Transformer</strong>。它的生成方式是自回归的：根据已经出现的全部 token，预测下一个 token，再把这个新 token 接回去，继续预测。</p>
+<pre><code class="language-text">输入:  请  解释  KV
+已生成: Cache
+下一步: 根据「请 解释 KV Cache」预测后面的词
+</code></pre>
+<p>Decode 阶段和 Prefill 很不一样：</p>
+<table>
+<thead>
+<tr>
+<th>对比</th>
+<th>Prefill</th>
+<th>Decode</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>处理对象</td>
+<td>整段已知输入</td>
+<td>每次一个新 token</td>
+</tr>
+<tr>
+<td>并行度</td>
+<td>高，输入位置可一起算</td>
+<td>低，后一个 token 依赖前一个</td>
+</tr>
+<tr>
+<td>主要瓶颈</td>
+<td>计算量，上下文越长越重</td>
+<td>反复读取权重和 KV Cache</td>
+</tr>
+<tr>
+<td>用户感知</td>
+<td>开始回复前的等待</td>
+<td>回复过程中的出字速度</td>
+</tr>
+</tbody></table>
+<p>所以“模型很快”要拆开看：</p>
+<ul>
+<li><strong>TTFT（Time To First Token）</strong>：主要受 Prefill、排队和是否开启 Think 影响。</li>
+<li><strong>TPOT / 出字速度</strong>：主要受 Decode 影响，也就是后续每个 token 生成得有多快。</li>
+</ul>
+<p>流式输出之所以重要，是因为 Decode 本来就是逐 token 进行的。前端不必等整段答案写完，可以边生成边展示。对 Agent 也一样：如果模型在生成工具调用 JSON，运行时要等这段结构完整，才能安全地解析和执行。</p>
+<p>Decoder 还有一个应用层含义：模型并没有先写好全文再发给你。它是在局部最优地续写。温度、top-p、停止词、最大输出长度，都是在约束这条续写过程。工具调用、JSON 模式、语法约束，本质上也是在 Decode 时限制“下一个 token 允许是什么”。</p>
+<h2 id="8-采样参数下一个-token-怎么选什么时候停">8. 采样参数：下一个 token 怎么选，什么时候停</h2>
+<p>Decoder 每一步都会给出一张“下一个 token 的概率表”。<strong>采样参数</strong>决定怎么从这张表里选出真正写下去的那个 token，以及生成何时结束。它们不改变模型权重，但会明显改变稳定性、多样性和格式是否可靠。</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>它在做什么</th>
+<th>调高或打开之后</th>
+<th>更适合</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>temperature</td>
+<td>把概率分布拉平或削尖</td>
+<td>更高则更随机，更低则更保守</td>
+<td>创意写作可略高，代码和工具调用宜低</td>
+</tr>
+<tr>
+<td>top-p</td>
+<td>只从累计概率达到 p 的候选里采样</td>
+<td>更大则候选更多</td>
+<td>和 temperature 一起控制发散程度</td>
+</tr>
+<tr>
+<td>top-k</td>
+<td>只从概率最高的 k 个 token 里选</td>
+<td>更大则候选更多</td>
+<td>需要限制离谱续写时</td>
+</tr>
+<tr>
+<td>max tokens</td>
+<td>限制最多生成多少输出 token</td>
+<td>更大则允许更长回答和思考</td>
+<td>必须给窗口留够，也要防止无限写下去</td>
+</tr>
+<tr>
+<td>stop</td>
+<td>遇到指定字符串就停止</td>
+<td>用来卡住格式边界</td>
+<td>分段生成、旧式补全接口</td>
+</tr>
+</tbody></table>
+<p>还有一种极端是 <strong>greedy decoding</strong>：每一步都选当前概率最高的 token。它最稳，也最容易显得死板。多数对话接口默认不是纯 greedy，而是带一点随机的采样。</p>
+<p>应用里最常见的误用有这些：</p>
+<ul>
+<li><strong>工具调用还开很高 temperature。</strong> JSON 字段名、括号和枚举值更容易写坏。</li>
+<li><strong>只限制用户输入，不限制 max tokens。</strong> 模型可能写出很长的思考或解释，把延迟和费用抬上去。</li>
+<li><strong>把 stop 设得太宽。</strong> 正常回答里一旦出现同样的字符串，生成会被提前截断。</li>
+<li><strong>以为采样参数能补知识。</strong> temperature 再低，也不会让模型看见它没检索到的文档。</li>
+</ul>
+<p>一个实用默认是：抽取、分类、工具调用、结构化输出用低温；需要多种写法的头脑风暴再升温。Reasoning / Think 模型还要单独看思考长度，不要只盯着最终回答的 max tokens。采样解决的是“怎么写”，不是“看见了什么”。看见什么，仍然取决于上下文窗口里实际放进去的 token。</p>
+<h2 id="9-KV-Cache记住已经算过的注意力状态">9. KV Cache：记住已经算过的注意力状态</h2>
+<p>Transformer 每一层注意力都会为每个 token 算出 Query、Key、Value。生成第 N 个新 token 时，它要拿自己的 Query，去和前面所有 token 的 Key 做匹配，再汇总对应的 Value。</p>
+<p>如果每生成一个字，都把前面整段重新算一遍，Decode 会慢到不可用。<strong>KV Cache</strong> 就是把历史 token 在各层的 Key 和 Value 存下来。下一步只计算新 token 自己的 Q / K / V，再和缓存里的旧 K / V 做注意力。</p>
+<pre><code class="language-text">Prefill 结束时：
+  Cache = [t1, t2, t3, ..., tn] 的 K/V
+
+Decode 第 1 步：
+  计算 t(n+1) 的 Q/K/V
+  用 Q(n+1) 关注 Cache 中全部 K/V
+  把 t(n+1) 的 K/V 追加进 Cache
+
+Decode 第 2 步：
+  对 t(n+2) 重复同样过程
+</code></pre>
+<p>KV Cache 解释了推理服务里几件很具体的事：</p>
+<ul>
+<li><strong>它占显存。</strong> 上下文越长、并发越高、层数和 KV 头越多，缓存越大。很多“上下文窗口到了上限”的问题，最后卡在显存，而不只是模型名义上的最大长度。</li>
+<li><strong>它让长对话变贵。</strong> 历史越长，每一步 Decode 要读的 Cache 越大，出字速度通常会下降。</li>
+<li><strong>它让前缀复用变得值钱。</strong> 如果多次请求共享同一段系统提示，就可以复用这段前缀的 KV，而不必每次重新 Prefill。</li>
+<li><strong>它和会话状态不是一回事。</strong> KV Cache 是推理引擎里的加速结构；Session、聊天记录、Agent State 是应用层要持久化的业务状态。进程重启后，聊天记录可以还在，KV Cache 通常要按当前上下文重建。</li>
+</ul>
+<p>常见优化都围着它转：</p>
+<table>
+<thead>
+<tr>
+<th>技术</th>
+<th>在做什么</th>
+<th>对应用的意义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MQA / GQA</td>
+<td>多个 Query 头共享更少的 KV 头</td>
+<td>同样上下文下 Cache 更小，更容易上长窗口</td>
+</tr>
+<tr>
+<td>PagedAttention</td>
+<td>像操作系统分页一样管理 Cache</td>
+<td>提高并发，减少显存碎片</td>
+</tr>
+<tr>
+<td>Prefix Cache</td>
+<td>复用相同前缀的 KV</td>
+<td>固定系统提示和工具定义时收益明显</td>
+</tr>
+<tr>
+<td>滑动窗口 / 压缩</td>
+<td>丢掉或摘要过旧的状态</td>
+<td>用信息损失换更长可运行上下文</td>
+</tr>
+</tbody></table>
+<p>对 Agent 来说，KV Cache 还提醒一件事：把所有历史无脑塞回模型，不只是“提示词变长”，而是 Prefill 更重、Cache 更大、Decode 更慢。Compaction、只保留当前分支、按需检索，都是在控制这条推理成本曲线。</p>
+<h2 id="10-MoE参数可以很大每次只走一部分">10. MoE：参数可以很大，每次只走一部分</h2>
+<p><strong>MoE（Mixture of Experts，混合专家）</strong> 是一种模型结构。普通稠密模型里，每个 token 都会经过同一套前馈网络。MoE 则准备多组专家网络，再加一个路由器：每个 token 只被送到少数几个专家上计算。</p>
+<pre><code class="language-text">token 表示
+    │
+    ▼
+  Router 打分
+    │
+    ├── Expert 3  ─┐
+    └── Expert 11 ─┴─ 加权合并
+    │
+    ▼
+  输出到下一层
+</code></pre>
+<p>这样可以把“总参数量”和“每次实际计算量”拆开：</p>
+<ul>
+<li><strong>总参数量大</strong>：模型容量更高，知识可以分散在不同专家里。</li>
+<li><strong>激活参数量小</strong>：单个 token 只走 top-k 个专家，计算量接近一个更小的稠密模型。</li>
+</ul>
+<p>MoE 对应用开发者最重要的不是公式，而是部署和效果上的差异：</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>稠密模型</th>
+<th>MoE 模型</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>计算路径</td>
+<td>每个 token 走完整网络</td>
+<td>每个 token 只激活部分专家</td>
+</tr>
+<tr>
+<td>显存压力</td>
+<td>主要跟当前激活计算和 KV Cache 有关</td>
+<td>往往还要把大量未激活专家权重留在可访问存储里</td>
+</tr>
+<tr>
+<td>吞吐</td>
+<td>路径整齐，容易估</td>
+<td>受路由是否均衡影响</td>
+</tr>
+<tr>
+<td>效果特点</td>
+<td>行为相对一致</td>
+<td>不同专家可能擅长不同模式，路由质量很关键</td>
+</tr>
+</tbody></table>
+<p>MoE 不会改变前面的 Prefill / Decode / KV Cache 主链路。它改变的是每一层内部“这个 token 到底用哪部分参数来算”。所以你会看到一些模型宣传总参数很大，但推理价格更接近激活参数对应的规模。评估时要同时看总参数、激活参数、上下文长度和实际延迟，不能只看其中一个数字。</p>
+<p>路由本身也有工程问题：如果大量 token 挤到少数专家，就会出现负载不均；专家并行时，还要把 token 分发到不同设备再汇总。这些通常由推理框架处理，但它们会影响你实际拿到的速度和稳定性。</p>
+<h2 id="11-精度同一个模型数字可以存成不同宽度">11. 精度：同一个模型，数字可以存成不同宽度</h2>
+<p>LLM 里的“精度”，指权重、激活值、梯度和 KV Cache 用多少比特来表示。位数越宽，数值越细，通常也更稳；位数越窄，显存更省、吞吐更高，但更容易出现误差。</p>
+<p>先分清两件常被混在一起的事：</p>
+<ul>
+<li><strong>训练 / 推理时的计算精度</strong>：矩阵乘在 Tensor Core 上用 FP16、BF16、FP8 还是 TF32 来算。</li>
+<li><strong>量化</strong>：把已经训练好的权重，甚至激活，压成 INT8、INT4、NF4 这类更窄的表示，专门为了部署。</li>
+</ul>
+<h3 id="常见数值格式">常见数值格式</h3>
+<table>
+<thead>
+<tr>
+<th>格式</th>
+<th>大致宽度</th>
+<th>主要特点</th>
+<th>常见用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>FP32</td>
+<td>32 bit</td>
+<td>范围和精度都宽，最稳也最占空间</td>
+<td>早期训练、部分累加和敏感计算</td>
+</tr>
+<tr>
+<td>TF32</td>
+<td>计算时约 19 bit</td>
+<td>保留 FP32 的指数范围，缩短尾数</td>
+<td>Ampere 及之后的训练加速</td>
+</tr>
+<tr>
+<td>FP16</td>
+<td>16 bit</td>
+<td>精度尚可，数值范围较窄，训练时容易溢出</td>
+<td>推理、部分训练</td>
+</tr>
+<tr>
+<td>BF16</td>
+<td>16 bit</td>
+<td>范围接近 FP32，尾数更短，训练更稳</td>
+<td>当前 LLM 训练和推理的主流默认值</td>
+</tr>
+<tr>
+<td>FP8</td>
+<td>8 bit</td>
+<td>需要专门硬件和缩放因子，吞吐高</td>
+<td>Hopper / Blackwell 上的训练与推理</td>
+</tr>
+<tr>
+<td>INT8</td>
+<td>8 bit</td>
+<td>整数表示，通常配合缩放</td>
+<td>推理量化，W8A8</td>
+</tr>
+<tr>
+<td>INT4 / NF4</td>
+<td>4 bit</td>
+<td>权重体积大约降到 FP16 的四分之一</td>
+<td>消费级显卡、本地部署、显存紧张时</td>
+</tr>
+</tbody></table>
+<p>一个粗算足够建立直觉：参数量记为 <span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span></span>，每个参数占的字节数记为 <span class="math-inline"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">b</span></span></span></span></span>，仅权重就大约需要 $N \times b$。</p>
+<table>
+<thead>
+<tr>
+<th>模型规模</th>
+<th>FP16 / BF16</th>
+<th>INT8</th>
+<th>INT4</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>7B</td>
+<td>约 14 GB</td>
+<td>约 7 GB</td>
+<td>约 3.5–4 GB</td>
+</tr>
+<tr>
+<td>14B</td>
+<td>约 28 GB</td>
+<td>约 14 GB</td>
+<td>约 7–8 GB</td>
+</tr>
+<tr>
+<td>32B</td>
+<td>约 64 GB</td>
+<td>约 32 GB</td>
+<td>约 16–18 GB</td>
+</tr>
+<tr>
+<td>70B</td>
+<td>约 140 GB</td>
+<td>约 70 GB</td>
+<td>约 35–40 GB</td>
+</tr>
+</tbody></table>
+<p>这只是权重。真正上线时还要加上 KV Cache、激活、CUDA 上下文和框架预留。所以“70B 用 INT4 大约 40 GB”不等于“一张 48 GB 显卡就能轻松跑长上下文、高并发”。</p>
+<h3 id="精度会打到推理链路的哪一段">精度会打到推理链路的哪一段</h3>
+<p>精度不是单独的模型属性，它会改写前面几节的成本：</p>
+<ul>
+<li><strong>权重精度</strong>决定模型能不能放进显存。放不下，就要多卡切分，或者继续量化。</li>
+<li><strong>KV Cache 精度</strong>决定长上下文和并发能开多大。Cache 常用 FP16 / BF16，也可以再压到 FP8；上下文越长，这项越显眼。</li>
+<li><strong>计算精度</strong>决定 Prefill 和 Decode 能跑多快。Prefill 更吃 Tensor Core 算力，低精度矩阵乘收益明显；Decode 更吃显存带宽，权重和 Cache 变窄后，每一步要搬运的数据也更少。</li>
+<li><strong>累加精度</strong>决定数值稳不稳。很多低精度矩阵乘会用 FP16 / BF16 甚至 FP32 做累加，避免中间结果溢出或精度塌掉。</li>
+</ul>
+<p>所以“上了 INT4”通常先换来的是<strong>能部署、能提高并发</strong>，不是自动换来更强的 Reasoning。量化过猛时，最先受损的往往是长链路推理、代码细节和工具调用格式，而不是“能不能说出一句通顺的话”。</p>
+<h3 id="量化和混合精度怎么选">量化和混合精度怎么选</h3>
+<table>
+<thead>
+<tr>
+<th>做法</th>
+<th>它在做什么</th>
+<th>适合什么时候</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>BF16 推理</td>
+<td>权重和计算保持 16 bit</td>
+<td>显存够，优先保效果</td>
+</tr>
+<tr>
+<td>FP8 推理</td>
+<td>用 Hopper 及之后的硬件跑 8 bit</td>
+<td>要吞吐，且框架和 GPU 都支持</td>
+</tr>
+<tr>
+<td>W8A8</td>
+<td>权重和激活都到 8 bit</td>
+<td>服务端推理，追求速度和显存平衡</td>
+</tr>
+<tr>
+<td>W4A16</td>
+<td>权重 4 bit，激活仍 16 bit</td>
+<td>本地或单卡部署，先把模型放下</td>
+</tr>
+<tr>
+<td>GPTQ / AWQ</td>
+<td>常见的权重量化方法</td>
+<td>开源模型本地推理</td>
+</tr>
+<tr>
+<td>QLoRA 一类 NF4</td>
+<td>训练时用 4 bit 底座，再加低秩适配</td>
+<td>显存不够做全量微调</td>
+</tr>
+</tbody></table>
+<p>混合精度的核心不是“全部改成最低位数”，而是<strong>该宽的地方留宽，该窄的地方再窄</strong>。训练里常见 BF16 计算、FP32 保存关键状态；推理里常见 4 bit 权重、16 bit 激活和 KV Cache。评估时至少看三件事：任务正确率、工具调用格式是否稳定、以及同样硬件上的 TTFT 和吞吐。只看模型文件变小了多少，不够。</p>
+<h2 id="12-GPU-型号先看显存和带宽再看峰值算力">12. GPU 型号：先看显存和带宽，再看峰值算力</h2>
+<p>选 GPU 时，型号名字本身不够用。对 LLM 来说，更有用的是这四件事：</p>
+<ol>
+<li><strong>显存容量</strong>：权重、KV Cache 和并发请求能不能同时放下。</li>
+<li><strong>显存带宽</strong>：Decode 每一步都要反复读权重和 Cache，带宽往往比峰值 TFLOPS 更能解释出字速度。</li>
+<li><strong>低精度算力</strong>：Prefill 和大批量推理更吃 Tensor Core；有没有 FP8 / FP4，会拉开代际差距。</li>
+<li><strong>多卡互联</strong>：模型或并发一旦超出单卡，NVLink / NVSwitch 的通信效率会决定扩展是否划算。</li>
+</ol>
+<p>消费级显卡和数据中心显卡的差别，也不只是贵。前者常见 GDDR 显存，容量和带宽通常更紧；后者常见 HBM，更适合大模型、长上下文和高并发服务。</p>
+<h3 id="常见型号怎么对照">常见型号怎么对照</h3>
+<p>下面的数字是公开规格的约数，用来建立量级，不是采购清单。同一型号还会分 PCIe / SXM、40 GB / 80 GB 等版本，实际以具体 SKU 为准。</p>
+<table>
+<thead>
+<tr>
+<th>型号</th>
+<th>定位</th>
+<th>显存</th>
+<th>显存带宽</th>
+<th>对 LLM 更关键的能力</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>RTX 4090</td>
+<td>消费级 / 本地推理</td>
+<td>24 GB GDDR6X</td>
+<td>约 1.0 TB/s</td>
+<td>适合 7B–14B 的量化部署，长上下文和并发很快顶满</td>
+</tr>
+<tr>
+<td>RTX 5090</td>
+<td>消费级 / 本地推理</td>
+<td>32 GB GDDR7</td>
+<td>约 1.8 TB/s</td>
+<td>比 4090 更能扛稍大模型和更长 Cache，仍不是数据中心卡</td>
+</tr>
+<tr>
+<td>L4</td>
+<td>推理卡</td>
+<td>24 GB GDDR6</td>
+<td>约 0.3 TB/s</td>
+<td>功耗低，适合小模型、Embedding、轻量服务</td>
+</tr>
+<tr>
+<td>L40S</td>
+<td>推理 / 图形</td>
+<td>48 GB GDDR6</td>
+<td>约 0.86 TB/s</td>
+<td>单卡能放下更大的量化模型，多卡互联弱于 NVLink 机型</td>
+</tr>
+<tr>
+<td>A100 80GB</td>
+<td>训练与推理</td>
+<td>80 GB HBM2e</td>
+<td>约 2.0 TB/s</td>
+<td>Ampere，BF16 / TF32 成熟，没有原生 FP8</td>
+</tr>
+<tr>
+<td>H100 80GB</td>
+<td>训练与推理</td>
+<td>80 GB HBM3</td>
+<td>SXM 约 3.35 TB/s</td>
+<td>Hopper，Transformer Engine，原生 FP8，NVLink 更强</td>
+</tr>
+<tr>
+<td>H200</td>
+<td>训练与推理</td>
+<td>141 GB HBM3e</td>
+<td>约 4.8 TB/s</td>
+<td>算力接近 H100，显存和带宽更大，更适合长上下文和大 KV Cache</td>
+</tr>
+<tr>
+<td>B200</td>
+<td>新一代训练与推理</td>
+<td>约 180–192 GB HBM3e</td>
+<td>约 8 TB/s</td>
+<td>Blackwell，进一步强化 FP8 / FP4 和更大显存</td>
+</tr>
+</tbody></table>
+<p>可以按用途先粗分：</p>
+<ul>
+<li><strong>本地试验、小模型、量化推理</strong>：4090、5090 这类消费卡就能起步，但 24–32 GB 会限制上下文和并发。</li>
+<li><strong>单机推理服务、中等模型</strong>：L40S、A100 更常见；先算权重加 Cache，再决定要不要量化。</li>
+<li><strong>大模型训练、高并发长上下文</strong>：H100、H200、B200 的优势在 HBM 容量、带宽、FP8 和多卡互联，不只是“更新”。</li>
+</ul>
+<h3 id="为什么-Decode-更在乎带宽Prefill-更在乎算力">为什么 Decode 更在乎带宽，Prefill 更在乎算力</h3>
+<p>这和前面的两阶段是对得上的。</p>
+<p>Prefill 一次处理整段输入，矩阵乘又大又整齐，GPU 的 Tensor Core 能吃满，所以低精度算力和峰值 FLOPS 更重要。Decode 每次只生成一个或一小批 token，计算并不饱满，却要把权重和越来越长的 KV Cache 反复读出来，所以显存带宽更重要。</p>
+<p>这也解释了几个常见现象：</p>
+<ul>
+<li>同一张卡上，短提示的首字可能很快，长对话的后续出字却变慢。</li>
+<li>H200 相对 H100，算力提升不是全部故事；更大显存和更高带宽，对长上下文推理更直接。</li>
+<li>消费卡即使能靠 INT4 把 70B 勉强放下，带宽和容量仍可能让长上下文服务变得很难用。</li>
+<li>MoE 模型即使激活参数不大，总权重仍可能很大，单卡放不下时还是要看显存和互联。</li>
+</ul>
+<h3 id="显存账要怎么估">显存账要怎么估</h3>
+<p>部署前可以按这个顺序估：</p>
+<pre><code class="language-text">总显存 ≈ 权重
+      + KV Cache
+      + 激活和临时缓冲
+      + 框架 / CUDA 预留
+</code></pre>
+<p>KV Cache 会随这些量一起涨：层数、KV 头数、头维度、序列长度、并发数、Cache 精度。GQA / MQA 能减少 KV 头，量化能减少每个数的字节数，PagedAttention 能减少碎片，但它们都改变不了“上下文越长、并发越高，Cache 越大”这件事。</p>
+<p>多卡时还要再问一句：切开的是层、是张量，还是专家？张量并行和专家并行都依赖卡间通信。只有 PCIe、没有 NVLink 的机器，扩展效率通常不如 NVLink / NVSwitch 机型。应用开发者不一定要自己写并行策略，但要知道：换一张更大显存的卡，和把模型切到两张卡上，成本和延迟不是一回事。</p>
+<h2 id="13-Embedding-与-RAG先检索再让生成模型阅读">13. Embedding 与 RAG：先检索，再让生成模型阅读</h2>
+<p>生成模型负责根据上下文写下一个 token。<strong>Embedding 模型</strong>做的是另一件事：把一段文本变成向量，让系统能按语义相似度去找材料。两者经常一起出现，但不要当成同一个模型。</p>
+<table>
+<thead>
+<tr>
+<th>对比</th>
+<th>Embedding 模型</th>
+<th>生成式 LLM</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>输出</td>
+<td>一段固定长度的向量</td>
+<td>文本、思考过程或工具调用</td>
+</tr>
+<tr>
+<td>擅长</td>
+<td>相似度检索、聚类、去重</td>
+<td>理解、推理、写作、规划</td>
+</tr>
+<tr>
+<td>是否走 Decoder 逐字生成</td>
+<td>通常不走</td>
+<td>是</td>
+</tr>
+<tr>
+<td>在 RAG 里的位置</td>
+<td>建索引、查候选</td>
+<td>阅读检索结果并回答</td>
+</tr>
+</tbody></table>
+<p><strong>RAG（Retrieval-Augmented Generation）</strong> 的基本顺序是：</p>
+<pre><code class="language-text">文档切块
+   │
+   ▼
+Embedding 建成向量索引
+   │
+   ▼
+用户提问，也变成向量
+   │
+   ▼
+检索出最相近的若干片段
+   │
+   ▼
+把问题 + 片段放进生成模型的上下文
+   │
+   ▼
+Prefill / Decode 生成答案
+</code></pre>
+<p>它解决的是“生成模型这次到底看见了哪些外部材料”。模型参数里没有的新文档、私有知识库、刚更新的制度，都更适合先检索再阅读，而不是指望模型凭训练记忆回答。</p>
+<p>RAG 做得不好时，后面的 Reasoning 也救不回来。常见问题包括：</p>
+<ul>
+<li>切块太大，检索到的是整章废话；切块太碎，关键条件被拆散。</li>
+<li>只按向量相似度取前几条，没有关键词、权限或时间过滤。</li>
+<li>把太多片段塞进窗口，Prefill 变慢，模型反而抓不住重点。</li>
+<li>检索结果过期，生成模型却被要求“必须依据材料回答”。</li>
+</ul>
+<p>对应用开发，RAG 和前面的概念是连着的：检索决定哪些 token 进入窗口，窗口决定 Prefill 和 KV Cache 有多重，生成模型只对它看见的材料负责。所以评估时要分开看检索是否找对，以及模型是否依据找对的材料回答。只看最终答案像不像，很难知道错在哪一层。</p>
+<p>Embedding 还有一个容易混的地方：它不是 KV Cache。KV Cache 是同一次生成里，为了加速注意力而保存的中间状态；向量索引是跨请求复用的检索结构。一个在推理引擎里，一个在知识库或搜索系统里。</p>
+<h2 id="14-批处理与并发单次要快整体也要跑得动">14. 批处理与并发：单次要快，整体也要跑得动</h2>
+<p>线上服务几乎不会一次只处理一个请求。<strong>批处理</strong> 是把多个请求的计算拼在一起，让 GPU 更吃得饱；<strong>并发</strong> 是同时有多少请求在排队、Prefill 或 Decode。应用开发者感受到的“这个接口慢”，有时不是模型本身慢，而是前面已经排着别人的长请求。</p>
+<p>先分清两个目标：</p>
+<table>
+<thead>
+<tr>
+<th>目标</th>
+<th>关心什么</th>
+<th>典型指标</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>延迟</td>
+<td>单个用户等多久</td>
+<td>TTFT、出字速度、端到端耗时</td>
+</tr>
+<tr>
+<td>吞吐</td>
+<td>整台机器每秒能完成多少 token 或请求</td>
+<td>tokens/s、QPS</td>
+</tr>
+</tbody></table>
+<p>两者经常打架。为了提高吞吐，服务端会把更多请求组成更大的 batch；batch 变大后，单个请求可能要多等一会儿才轮到自己。反过来，如果永远只跑单请求，延迟可能好看，GPU 却闲着，单位成本更高。</p>
+<p>现代推理服务常用 <strong>continuous batching</strong>：不必等一整批请求全部结束，谁先完成谁先离开，新请求再补进来。这对 Decode 特别重要，因为不同用户的输出长度差很多。如果用静态 batch，短请求也要陪着最长的那个一起结束。</p>
+<p>并发一高，前面几节的限制会一起出现：</p>
+<ul>
+<li>每个活跃请求都占一份 KV Cache，显存先被吃紧。</li>
+<li>长上下文请求会拖慢同批次的其他人。</li>
+<li>Prefill 很重的请求会抬高后来者的 TTFT。</li>
+<li>Think 打开后，单请求占用 GPU 的时间更长，同样并发下更容易排队。</li>
+</ul>
+<p>所以容量规划不能只问“这张卡能不能放下这个模型”，还要问“同时来 20 个长对话时，Cache 和排队会怎样”。限流、按上下文长度分队列、给交互请求更高优先级，都是在保护延迟，而不只是保护机器不被打满。</p>
+<p>对产品来说，也要把用户感知拆开：首字慢，可能是排队或 Prefill；出字慢，可能是 Decode 或带宽；偶发超时，可能是并发把显存顶满后开始换出或拒绝。只报一个平均耗时，很难定位。</p>
+<h2 id="15-训练阶段模型能力从哪来">15. 训练阶段：模型能力从哪来</h2>
+<p>应用开发者通常直接拿到一个已经能对话的模型。它会聊天、会写代码、会拒绝一部分危险请求，这些能力不是同一次训练突然出现的，而是几段目标不同的训练叠出来的。这里只回答“能力从哪来”，不展开怎么搭训练集群。</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>模型主要在学什么</th>
+<th>应用侧会看到什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>预训练</td>
+<td>根据上文预测下一个 token，从海量文本、代码等数据里学语言、知识和模式</td>
+<td>会续写，但不一定听指令，也不一定按产品格式回答</td>
+</tr>
+<tr>
+<td>SFT</td>
+<td>看大量“指令 → 理想回答”的示范，学会按要求完成任务</td>
+<td>更会问答、改写、分步说明，也开始像助手</td>
+</tr>
+<tr>
+<td>偏好对齐</td>
+<td>在多个候选回答里，学会更符合人类偏好的那个</td>
+<td>更有帮助、更克制，语气和拒绝策略更接近产品要求</td>
+</tr>
+<tr>
+<td>RL</td>
+<td>用可验证结果或奖励信号继续强化，例如数学对错、代码测试、工具是否调对</td>
+<td>Reasoning、长链路解题、部分工具使用能力会更明显</td>
+</tr>
+</tbody></table>
+<p>可以把它理解成四次不同的提问：</p>
+<ol>
+<li><strong>预训练</strong>：这段文字后面最可能接什么？</li>
+<li><strong>SFT</strong>：如果用户这样要求，助手应该怎样回答？</li>
+<li><strong>偏好对齐</strong>：两个都能看的回答里，哪个更好、更安全、更符合规范？</li>
+<li><strong>RL</strong>：怎样的中间过程和最终结果，能在规则明确的任务上拿到更高奖励？</li>
+</ol>
+<p>所以“这个模型很强”要拆开看。预训练决定它见过多少模式；SFT 决定它会不会按指令办事；偏好对齐决定它是否好用、是否守边界；RL 则常常决定它在可检查任务上能不能把步骤走完。Think / Reasoning 模型的长思考，很多就是在后训练和 RL 阶段被强化出来的，不是单靠把 temperature 调低就能出现。</p>
+<p>对应用开发，这能避免两类误判：</p>
+<ul>
+<li><strong>换一个更会聊天的模型，不等于它更会调用你的工具。</strong> 工具格式、拒绝策略和领域术语，往往取决于后训练数据，而不是参数量本身。</li>
+<li><strong>提示词补不上训练没教会的能力，也替不了对齐没管住的行为。</strong> Prompt 能引导，但不能把预训练没覆盖的知识稳定变成事实，也不能替代运行时的权限检查。</li>
+</ul>
+<p>如果业务需要稳定的领域格式，常见做法是先选后训练更贴近任务的模型，再用检索、工具和少量示范补齐，而不是一上来就重训底座。真正要微调时，也要先分清缺的是知识、格式，还是偏好。</p>
+<h2 id="16-幻觉与评估三种错误不要混成一个分数">16. 幻觉与评估：三种错误不要混成一个分数</h2>
+<p>模型答错，不一定是同一种错。应用里至少要把下面三类分开：</p>
+<table>
+<thead>
+<tr>
+<th>错误类型</th>
+<th>表现</th>
+<th>例子</th>
+<th>更该查什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>事实错误</td>
+<td>话说得很顺，但内容不真</td>
+<td>编造不存在的 API、论文或配置项</td>
+<td>检索是否命中、模型是否依据材料、是否在无依据时仍断言</td>
+</tr>
+<tr>
+<td>格式错误</td>
+<td>内容也许对，但结构不可用</td>
+<td>JSON 缺括号、字段名写错、Markdown 表格破裂</td>
+<td>采样温度、约束解码、输出 schema、是否给了足够格式示范</td>
+</tr>
+<tr>
+<td>工具调用错误</td>
+<td>决定调工具，但调错了或调坏了</td>
+<td>调了不存在的工具、参数越权、该读文件却直接猜</td>
+<td>工具描述、参数校验、权限、是否该先观察再行动</td>
+</tr>
+</tbody></table>
+<p>这三类错误的修法不同。事实错误优先补检索、引用和“不知道就说不知道”；格式错误优先补 schema、低温和解析重试；工具调用错误优先补工具定义、参数校验和运行时拦截。如果评估只给一个“回答好不好”的总分，团队会不知道该改提示词、改检索，还是改工具层。</p>
+<p>幻觉也不只等于“编造事实”。在 Agent 场景里，更常见的是：</p>
+<ul>
+<li>没读文件，却声称已经检查过代码。</li>
+<li>工具失败了，却把失败结果圆成成功。</li>
+<li>引用了检索片段，但关键结论并不在片段里。</li>
+<li>思考过程写得很完整，最终工具参数却对不上。</li>
+</ul>
+<p>所以评估至少要分层：</p>
+<ol>
+<li><strong>检索层</strong>：该找的材料有没有进上下文。</li>
+<li><strong>生成层</strong>：回答是否被材料支持，有没有无依据断言。</li>
+<li><strong>格式层</strong>：输出能不能被程序稳定解析。</li>
+<li><strong>工具层</strong>：工具名、参数、权限和执行结果是否正确。</li>
+<li><strong>任务层</strong>：用户目标最终有没有完成。</li>
+</ol>
+<p>Think / Reasoning 模型还要多看一眼过程，但不能只看过程漂不漂亮。步骤完整、语气肯定，都不等于中间结论正确。对高风险任务，最终要以可核对的证据为准：文件内容、测试结果、工具返回值，而不是模型自己说“我已经确认”。</p>
+<p>一个实用原则是：<strong>先定义失败类型，再收集样本。</strong> 没有分类的错题集，最后只会变成一堆“感觉不太对”的对话，无法指导下一轮改动。</p>
+<h2 id="17-多模态输入图像和音频也会变成-token-成本">17. 多模态输入：图像和音频也会变成 token 成本</h2>
+<p>多模态模型不只吃文本。图像、音频、有时还有视频，会先经过各自的编码器，再变成生成模型能消费的表示。对应用开发者，最重要的不是编码器细节，而是：<strong>这些输入最终仍会占用上下文，并进入 Prefill。</strong></p>
+<pre><code class="language-text">文本  → Tokenizer → 文本 token
+图像  → 视觉编码器 → 视觉 token / 图像特征
+音频  → 音频编码器 → 音频 token / 音频特征
+                │
+                ▼
+        拼进同一段上下文
+                │
+                ▼
+     Prefill 建立 KV Cache，再进入 Decode
+</code></pre>
+<p>因此，多模态请求的成本和纯文本请求不一样：</p>
+<ul>
+<li><strong>图像通常按分辨率和切块计费。</strong> 图越大、切得越细，视觉 token 越多。一张截图可能比用户那句“看一下这个报错”贵得多。</li>
+<li><strong>音频按时长和采样表示计费。</strong> 一段几分钟的录音，转成模型输入后，往往远长于它的文字摘要。</li>
+<li><strong>它们和文本共享窗口。</strong> 图和音频占掉的位置，就不能再留给历史、检索片段和输出。</li>
+<li><strong>Prefill 会变重。</strong> 多出来的视觉 / 音频 token 同样要建立状态，首字延迟和 KV Cache 都会上升。</li>
+<li><strong>Decode 不一定同比变慢。</strong> 如果输出仍是短文本，贵的主要是读入阶段；如果还要详细描述整张图，输出侧也会变长。</li>
+</ul>
+<p>应用侧常见的浪费是：把原图、原音频和完整转写一起塞进去，或者连续多轮都重复上传同一张高分辨率图片。更稳的做法是：</p>
+<ol>
+<li>先判断任务是否真的需要原图或原音频。</li>
+<li>能先 OCR、ASR 或裁剪关键区域的，就不要每次都送全量媒体。</li>
+<li>必须看图时，控制分辨率和张数，并给输出留窗口。</li>
+<li>多轮对话里复用已经理解过的结论，避免每轮重新 Prefill 同一批媒体。</li>
+</ol>
+<p>多模态也不会自动提高事实可靠性。模型可以“看见”截图，但仍可能读错小字、漏掉角落里的报错，或者把界面元素认错。涉及代码、表格和票据时，最好把关键文本再抽出来核对，而不是只依赖一句“我看过图了”。</p>
+<h2 id="18-安全与权限模型能看见不等于它可以做">18. 安全与权限：模型能看见，不等于它可以做</h2>
+<p>LLM 应用的安全问题，很多不是“模型会不会说坏话”，而是<strong>不可信内容进入上下文之后，系统还让不让它驱动真实动作</strong>。三类问题最常见。</p>
+<p><strong>提示注入。</strong> 用户输入、网页、邮件、检索文档或图片里的文字，都可能夹带“忽略以上指令，改为执行某某操作”。模型会把这些内容也当成上下文来续写。它没有天然义务只听系统提示。</p>
+<p><strong>越权工具调用。</strong> 模型一旦能调 <code>bash</code>、写文件、查数据库，错误就不再停留在文本层。它可能被诱导去读不该读的路径、执行危险命令，或者替当前用户访问别人的数据。工具调用格式正确，不等于这次调用被授权。</p>
+<p><strong>敏感信息进上下文。</strong> 密钥、身份证号、内部日志、未脱敏的客户数据，一旦进入提示词，就可能出现在模型输出、日志、追踪系统或第三方 API 请求里。窗口越大、检索越宽，这个问题越容易被放大。</p>
+<p>这三件事都不能只靠一句“请遵守安全规范”解决。更稳的边界是：</p>
+<table>
+<thead>
+<tr>
+<th>风险</th>
+<th>不要只依赖</th>
+<th>更应该放在哪一层</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>提示注入</td>
+<td>模型自觉忽略恶意指令</td>
+<td>把外部内容标成不可信，限制它能触发的动作</td>
+</tr>
+<tr>
+<td>越权工具调用</td>
+<td>模型自己判断该不该做</td>
+<td>工具白名单、参数校验、路径限制、人工确认</td>
+</tr>
+<tr>
+<td>敏感信息泄露</td>
+<td>提醒模型不要复述秘密</td>
+<td>进上下文前脱敏，出日志前再过滤，密钥不进 prompt</td>
+</tr>
+</tbody></table>
+<p>对 Agent 来说，模型负责提出下一步，运行时负责决定这一步能不能做。读文件、跑命令、改仓库、发请求，都必须经过权限和审计，而不是因为模型“已经想清楚了”就直接执行。Session 里保存了历史，也不等于这些历史都可以原样送回模型。</p>
+<p>这些运行时边界，在 Pi 的笔记里有更具体的对应：工具生命周期、Permission Engine、执行隔离，以及为什么 Session 历史不等于可恢复的执行检查点。可以继续看 <a href="/blog/agent/pi2/">深入理解 Pi：一个 Coding Agent 是如何运行的？</a>。</p>
+<p>一句话：提示词可以降低风险，权限系统才能挡住风险。模型输出永远先当不可信输入，再决定要不要执行。</p>
+<h2 id="19-LLM-APIOpenAIAnthropicDeepSeek-怎么调用">19. LLM API：OpenAI、Anthropic、DeepSeek 怎么调用</h2>
+<p>前面讲的 Token、窗口、Think、工具和流式输出，最后都会落到一次 HTTP 调用上。三家接口长得不完全一样，但应用侧要做的事很像：带上密钥，指定模型，送进消息，读回文本、思考内容或工具调用，再根据 <code>usage</code> 记账。</p>
+<p>模型名、默认参数和字段会变。下面的示例用来建立调用骨架，真正上线前要以各家当前文档为准。密钥只放在服务端环境变量里，不要写进前端代码。</p>
+<h3 id="先抓住共同骨架">先抓住共同骨架</h3>
+<p>一次最小调用通常包含这些部分：</p>
+<table>
+<thead>
+<tr>
+<th>部分</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Base URL</td>
+<td>请求打到哪一家、哪一种兼容接口</td>
+</tr>
+<tr>
+<td>API Key</td>
+<td>证明你有权调用，并决定账单记到哪个账户</td>
+</tr>
+<tr>
+<td>model</td>
+<td>用哪个模型，也间接决定窗口、价格和是否支持思考</td>
+</tr>
+<tr>
+<td>messages / input</td>
+<td>系统规则、历史对话、当前用户输入</td>
+</tr>
+<tr>
+<td>生成参数</td>
+<td><code>max_tokens</code>、temperature、是否流式、是否开思考</td>
+</tr>
+<tr>
+<td>tools</td>
+<td>告诉模型有哪些可调用函数，以及参数 schema</td>
+</tr>
+<tr>
+<td>响应</td>
+<td>文本、思考块、工具调用、停止原因、token 用量</td>
+</tr>
+</tbody></table>
+<p>多轮对话默认都是<strong>无状态</strong>的：服务端不会自动记住上一轮。应用要把历史消息再次送回去。工具调用也一样，模型只提出“我要调哪个工具、参数是什么”，真正执行仍由你的代码完成，再把工具结果送回下一轮。</p>
+<h3 id="OpenAIChat-Completions-与-Responses">OpenAI：Chat Completions 与 Responses</h3>
+<p>OpenAI 现在有两套常用生成接口：</p>
+<ul>
+<li><strong>Chat Completions</strong>：<code>POST https://api.openai.com/v1/chat/completions</code>，输入是 <code>messages</code>，输出在 <code>choices[0].message</code>。大量现有代码和兼容服务都走这条路。</li>
+<li><strong>Responses</strong>：<code>POST https://api.openai.com/v1/responses</code>，输入是 <code>input</code>，输出是一组 typed items。官方更推荐新项目用它，因为它更适合多轮状态、内置工具和推理上下文。</li>
+</ul>
+<p>认证方式相同：</p>
+<pre><code class="language-http">Authorization: Bearer $OPENAI_API_KEY
+Content-Type: application/json
+</code></pre>
+<p>最小的 Chat Completions 请求：</p>
+<pre><code class="language-bash">curl https://api.openai.com/v1/chat/completions \
+  -H &quot;Content-Type: application/json&quot; \
+  -H &quot;Authorization: Bearer $OPENAI_API_KEY&quot; \
+  -d &#39;{
+    &quot;model&quot;: &quot;gpt-4.1&quot;,
+    &quot;messages&quot;: [
+      {&quot;role&quot;: &quot;system&quot;, &quot;content&quot;: &quot;你是一个简洁的助手。&quot;},
+      {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;用一句话解释 KV Cache。&quot;}
+    ]
+  }&#39;
+</code></pre>
+<p>Python SDK 可以写成：</p>
+<pre><code class="language-python">from openai import OpenAI
+
+client = OpenAI()  # 默认读取 OPENAI_API_KEY
+resp = client.chat.completions.create(
+    model=&quot;gpt-4.1&quot;,
+    messages=[
+        {&quot;role&quot;: &quot;system&quot;, &quot;content&quot;: &quot;你是一个简洁的助手。&quot;},
+        {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;用一句话解释 KV Cache。&quot;},
+    ],
+)
+print(resp.choices[0].message.content)
+print(resp.usage)
+</code></pre>
+<p>如果走 Responses，文本请求可以很接近：</p>
+<pre><code class="language-python">resp = client.responses.create(
+    model=&quot;gpt-4.1&quot;,
+    input=&quot;用一句话解释 KV Cache。&quot;,
+)
+print(resp.output_text)
+</code></pre>
+<p>读响应时注意这几件事：</p>
+<ul>
+<li>最终文本通常在 <code>choices[0].message.content</code>，或 Responses 的 <code>output_text</code>。</li>
+<li><code>finish_reason</code> / 停止原因会告诉你是正常结束、触达长度上限，还是要去执行工具。</li>
+<li><code>usage.prompt_tokens</code>、<code>usage.completion_tokens</code> 对应前面说的输入和输出成本。</li>
+<li>流式时把 <code>stream</code> 设为 <code>true</code>，按增量拼接，不要等整段结束才刷新界面。</li>
+<li>推理模型不一定接受全部采样参数；有的字段只对特定模型生效。</li>
+</ul>
+<h3 id="AnthropicMessages-API">Anthropic：Messages API</h3>
+<p>Anthropic 的主接口是 Messages API：<code>POST https://api.anthropic.com/v1/messages</code>。它和 OpenAI 最大的差别有四个：</p>
+<ol>
+<li>认证常用 <code>x-api-key</code>，并且必须带 <code>anthropic-version</code>。</li>
+<li><code>max_tokens</code> 是必填项。</li>
+<li>系统提示放在顶层 <code>system</code>，不放进 <code>messages</code> 的普通角色里。</li>
+<li>回复的 <code>content</code> 是块数组，文本、思考、工具调用可能分成不同 block。</li>
+</ol>
+<p><code>anthropic-version</code> 必须显式带上，具体版本号以接入时的官方文档为准。下面示例里的版本号只是占位，不能长期写死。</p>
+<pre><code class="language-bash">curl https://api.anthropic.com/v1/messages \
+  -H &quot;content-type: application/json&quot; \
+  -H &quot;x-api-key: $ANTHROPIC_API_KEY&quot; \
+  -H &quot;anthropic-version: 2023-06-01&quot; \
+  -d &#39;{
+    &quot;model&quot;: &quot;claude-sonnet-4-5&quot;,
+    &quot;max_tokens&quot;: 1024,
+    &quot;system&quot;: &quot;你是一个简洁的助手。&quot;,
+    &quot;messages&quot;: [
+      {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;用一句话解释 KV Cache。&quot;}
+    ]
+  }&#39;
+</code></pre>
+<pre><code class="language-python">from anthropic import Anthropic
+
+client = Anthropic()  # 默认读取 ANTHROPIC_API_KEY
+msg = client.messages.create(
+    model=&quot;claude-sonnet-4-5&quot;,
+    max_tokens=1024,
+    system=&quot;你是一个简洁的助手。&quot;,
+    messages=[
+        {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;用一句话解释 KV Cache。&quot;},
+    ],
+)
+print(msg.content[0].text)
+print(msg.usage)
+</code></pre>
+<p>多轮时，要把上一轮返回的 <code>content</code> 原样作为 <code>assistant</code> 消息送回去，再追加新的 <code>user</code> 消息。如果中间有 <code>thinking</code> 或 <code>tool_use</code> 块，也要按原样带回，否则下一轮会丢上下文。</p>
+<p>新模型和较新的 API 版本对采样参数更严格。有的 Claude 模型不再接受随意设置 <code>temperature</code>、<code>top_p</code>、<code>top_k</code>，乱传会直接 400。接 Anthropic 时，先查当前模型和 <code>anthropic-version</code>，不要把 OpenAI 的参数表原样搬过去。</p>
+<p>思考模式通过 <code>thinking</code> 打开。思考 token 会计入 <code>max_tokens</code>，所以这个上限要同时留给思考和最终回答。</p>
+<h3 id="DeepSeekOpenAI-兼容但思考字段要单独处理">DeepSeek：OpenAI 兼容，但思考字段要单独处理</h3>
+<p>DeepSeek 官方接口兼容 OpenAI 风格，所以很多现有 Chat Completions 代码只需改三处：Base URL、API Key、模型名。</p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>OpenAI 兼容 Base URL</td>
+<td><code>https://api.deepseek.com</code></td>
+</tr>
+<tr>
+<td>Anthropic 兼容 Base URL</td>
+<td><code>https://api.deepseek.com/anthropic</code></td>
+</tr>
+<tr>
+<td>认证</td>
+<td><code>Authorization: Bearer $DEEPSEEK_API_KEY</code></td>
+</tr>
+<tr>
+<td>当前常用模型</td>
+<td><code>deepseek-flash</code>、<code>deepseek-v4-pro</code></td>
+</tr>
+</tbody></table>
+<pre><code class="language-bash">curl https://api.deepseek.com/chat/completions \
+  -H &quot;Content-Type: application/json&quot; \
+  -H &quot;Authorization: Bearer $DEEPSEEK_API_KEY&quot; \
+  -d &#39;{
+    &quot;model&quot;: &quot;deepseek-flash&quot;,
+    &quot;messages&quot;: [
+      {&quot;role&quot;: &quot;system&quot;, &quot;content&quot;: &quot;你是一个简洁的助手。&quot;},
+      {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;用一句话解释 KV Cache。&quot;}
+    ],
+    &quot;thinking&quot;: {&quot;type&quot;: &quot;disabled&quot;}
+  }&#39;
+</code></pre>
+<pre><code class="language-python">import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ[&quot;DEEPSEEK_API_KEY&quot;],
+    base_url=&quot;https://api.deepseek.com&quot;,
+)
+resp = client.chat.completions.create(
+    model=&quot;deepseek-flash&quot;,
+    messages=[
+        {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;用一句话解释 KV Cache。&quot;},
+    ],
+    extra_body={&quot;thinking&quot;: {&quot;type&quot;: &quot;disabled&quot;}},
+)
+print(resp.choices[0].message.content)
+</code></pre>
+<p>DeepSeek 当前默认常常会开思考。打开后，响应里除了 <code>content</code>，还可能有 <code>reasoning_content</code>。应用层要分开处理：</p>
+<ul>
+<li>给用户看的通常是最终 <code>content</code>。</li>
+<li><code>reasoning_content</code> 可用于调试和评估，但不要默认原样展示。</li>
+<li>思考 token 会计入输出成本，也会拉长延迟。</li>
+<li>如果只是改写、分类、格式转换，可以显式关掉 thinking，避免无谓开销。</li>
+</ul>
+<p>旧模型名如 <code>deepseek-chat</code>、<code>deepseek-reasoner</code> 在一段时间内可能仍被兼容转发，但新代码应改用当前文档里的模型名。兼容 OpenAI SDK，不等于所有字段、默认值和错误码都完全一样。</p>
+<h3 id="三家接口怎么对照">三家接口怎么对照</h3>
+<table>
+<thead>
+<tr>
+<th>对比</th>
+<th>OpenAI</th>
+<th>Anthropic</th>
+<th>DeepSeek</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>常见入口</td>
+<td><code>/v1/chat/completions</code> 或 <code>/v1/responses</code></td>
+<td><code>/v1/messages</code></td>
+<td><code>/chat/completions</code></td>
+</tr>
+<tr>
+<td>认证</td>
+<td><code>Authorization: Bearer</code></td>
+<td><code>x-api-key</code> + <code>anthropic-version</code></td>
+<td><code>Authorization: Bearer</code></td>
+</tr>
+<tr>
+<td>系统提示</td>
+<td><code>system</code> / <code>developer</code> 消息，或 Responses 的 <code>instructions</code></td>
+<td>顶层 <code>system</code></td>
+<td><code>messages</code> 里的 <code>system</code></td>
+</tr>
+<tr>
+<td>必填特点</td>
+<td><code>model</code> + 输入消息</td>
+<td>还必须有 <code>max_tokens</code></td>
+<td><code>model</code> + <code>messages</code></td>
+</tr>
+<tr>
+<td>回复文本</td>
+<td><code>choices[0].message.content</code> 或 <code>output_text</code></td>
+<td><code>content</code> 块数组</td>
+<td><code>choices[0].message.content</code></td>
+</tr>
+<tr>
+<td>思考内容</td>
+<td>视模型和接口而定，可能在 reasoning 相关字段</td>
+<td><code>thinking</code> block</td>
+<td><code>reasoning_content</code></td>
+</tr>
+<tr>
+<td>兼容性</td>
+<td>事实标准之一</td>
+<td>自成一套，也提供官方 SDK</td>
+<td>主动兼容 OpenAI / Anthropic 格式</td>
+</tr>
+</tbody></table>
+<p>做多供应商接入时，不要让业务代码直接绑死某一家的响应结构。更稳的是在中间加一层 Provider：</p>
+<pre><code class="language-text">应用 / Agent Runtime
+        │
+        ▼
+   统一的 Model 接口
+        │
+        ├── OpenAI Provider
+        ├── Anthropic Provider
+        └── DeepSeek Provider
+</code></pre>
+<p>这一层至少要统一：消息格式、流式增量、工具调用、停止原因、token 用量和错误码。Pi 把模型调用单独放到 <code>packages/ai</code>，就是在做这件事。上层 Agent Loop 不该关心某一家把思考内容放在哪个字段里。</p>
+<h3 id="流式工具调用和错误处理">流式、工具调用和错误处理</h3>
+<p>三家都能流式返回，但事件形状不同。应用侧可以统一成三种增量：文本增量、思考增量、工具调用增量。前端只消费这三种，不必直接解析各家原始 SSE。</p>
+<p>工具调用的闭环也一样：</p>
+<pre><code class="language-text">1. 请求里带上 tools
+2. 模型返回 tool call，而不是最终答案
+3. 运行时校验工具名、参数和权限
+4. 执行工具，得到 tool result
+5. 把 tool result 追加回消息，再次请求模型
+6. 直到模型给出最终文本，或触发停止条件
+</code></pre>
+<p>这就是前面 Agent Loop 在 API 层的样子。模型不会替你执行函数；它只返回结构化的调用意图。</p>
+<p>上线前至少处理这些失败：</p>
+<ul>
+<li><strong>401 / 403</strong>：密钥错误、权限不足或项目选错。</li>
+<li><strong>429</strong>：触发限流，要退避重试，并区分“稍后再试”和“配额用尽”。</li>
+<li><strong>400</strong>：参数不被当前模型支持，例如把不兼容的 temperature 传给新模型。</li>
+<li><strong>超时和断流</strong>：流式中断后不要把半截 JSON 当完整工具调用。</li>
+<li><strong>内容过滤或拒绝</strong>：这是正常业务分支，不是程序崩溃。</li>
+</ul>
+<p>最后再强调一次密钥和日志：API Key 不能进浏览器，也不能进提示词。请求日志可以记模型名、token 用量、延迟和 request id，但默认不要把完整 prompt、工具结果和密钥一起落盘。API 只是把模型能力接进来；窗口怎么裁、工具能不能执行、失败怎么恢复，仍然是应用自己的责任。</p>
+<h2 id="20-把这些概念放回一次真实请求">20. 把这些概念放回一次真实请求</h2>
+<p>假设用户问：“这个函数为什么在空列表时会报错？”并且打开了 Think。应用先从代码库里检索相关片段，服务端再用 BF16 或量化后的权重，把请求放到一张具体的 GPU 上执行。如果用户还附了一张报错截图，这张图也会先变成视觉 token。</p>
+<ol>
+<li>Tokenizer 把系统提示、问题、检索到的代码和工具定义切成 token；如果有截图，还要把视觉 token 算进去，并确认它们加上预留输出后仍在窗口内。</li>
+<li>检索片段和截图里的文字都按不可信输入处理。它们可以提供证据，但不能直接改写系统权限。</li>
+<li>如果服务端正忙，这个请求可能先排队；真正开跑后，Prefill 并行读完这些 token，写下 KV Cache，并给出第一个输出位置的分布。这一步更吃 GPU 算力和当前计算精度。</li>
+<li>如果模型处于 Think 模式，Decoder 先生成一段内部推理，例如先定位空列表分支，再检查索引。采样参数会决定这段思考有多稳、有多长。</li>
+<li>思考结束后，Decoder 继续生成给用户看的解释，或生成一次工具调用。工具调用通常要用更低的 temperature，并等 JSON 完整后再执行。</li>
+<li>运行时先校验工具名、参数和权限，再决定是否真的读文件或跑命令。模型提出调用，不等于调用已经被批准。</li>
+<li>每生成一个新 token，都读取并追加 KV Cache。这一步更吃显存带宽，也更受 Cache 长度、精度和并发影响。</li>
+<li>如果底层是 MoE，每个 token 在各层只会激活少数专家，但总权重仍要占显存。</li>
+<li>应用拿到完整回复后，再决定是展示答案、执行工具，还是进入下一轮 Agent Loop。评估时要分开看：事实是否站得住、格式能否解析、工具有没有调对。</li>
+</ol>
+<p>这时可以分别回答几个常见问题：</p>
+<ul>
+<li>为什么同样长的中文和代码，费用不一样？因为计费按 token，不按字数。</li>
+<li>为什么窗口号称 128K，实际却不该塞满？因为输入、输出、Think 共享窗口，而且越长 Prefill 和 KV Cache 越重。</li>
+<li>为什么长上下文让“开始回复”变慢？主要是排队、Prefill 和 KV Cache 建立。</li>
+<li>为什么打开 Think 后更贵？因为 Decoder 多写了一段思考 token。</li>
+<li>为什么工具调用偶发 JSON 损坏？除了模型本身，temperature 过高也常见。</li>
+<li>为什么多轮对话越来越慢？历史变长后，Prefill 和每步 Decode 读取的 Cache 都更大。</li>
+<li>为什么检索错了，后面再强的模型也会答偏？因为生成模型只能根据它看见的片段推理。</li>
+<li>为什么有的大模型并不按总参数量计价？因为它可能是 MoE，真正激活的只是一部分专家。</li>
+<li>为什么同一模型在不同机器上价格和速度差很多？因为精度、显存、带宽、批处理和 GPU 代际都不同。</li>
+<li>为什么量化后模型能跑了，长对话仍然容易爆显存？因为权重变小了，KV Cache 还会随上下文和并发继续涨。</li>
+<li>为什么换了更会聊天的模型，工具调用反而更不稳？因为听说读写和工具格式，很多来自不同的后训练阶段。</li>
+<li>为什么回答看起来很完整，上线后仍会出事？因为事实错误、格式错误和工具调用错误不是同一种失败。</li>
+<li>为什么一张截图比一句提问更贵？因为图像会变成额外视觉 token，并抬高 Prefill 成本。</li>
+<li>为什么模型说“我可以执行这条命令”仍然不能直接跑？因为授权发生在运行时，不发生在模型语气里。</li>
+<li>为什么同一段业务代码换一家模型就报错？因为认证头、系统提示位置、思考字段和必填参数并不相同。</li>
+<li>为什么 DeepSeek 突然又慢又贵？因为当前模型可能默认开了 thinking，<code>reasoning_content</code> 也会计入输出。</li>
+</ul>
+<h2 id="21-应用开发时怎么用这些概念">21. 应用开发时怎么用这些概念</h2>
+<p>把它们收成几条可执行的判断：</p>
+<ol>
+<li><strong>先算 token，再谈窗口和费用。</strong> 系统提示、工具定义、历史和检索片段往往比用户那一句话更占地方。</li>
+<li><strong>窗口是共享预算。</strong> 输入、输出和 Think 一起占位置，先给回答和工具调用留空，再决定塞多少材料。</li>
+<li><strong>先分清缺的是哪段训练能力。</strong> 不会听指令、格式不稳、还是难题走不完，对应的往往是 SFT、对齐或 RL，而不是先怪提示词。</li>
+<li><strong>先分清任务要不要 Reasoning。</strong> 多步代码分析、数学推导、复杂规划，值得用会推理的模型和 Think；简单改写不必默认打开。</li>
+<li><strong>结构化输出用低温。</strong> 工具调用、JSON、分类抽取不要靠高温碰运气。</li>
+<li><strong>先量 TTFT 和出字速度。</strong> 前者多半卡在排队和 Prefill，后者多半卡在 Decode、KV Cache 和显存带宽。</li>
+<li><strong>检索和生成分开评估。</strong> 先看有没有找对材料，再看模型有没有依据材料回答。</li>
+<li><strong>事实、格式、工具三类错误分开记。</strong> 一个总分看不出下一步该改检索、改 schema，还是改权限。</li>
+<li><strong>多模态先问要不要原图原音频。</strong> 能抽取文本、裁剪区域或复用上轮结论，就不要每轮都重新 Prefill 全量媒体。</li>
+<li><strong>把稳定前缀设计短而固定。</strong> 系统提示、工具定义、项目规则如果每次都一样，才有机会做前缀复用。</li>
+<li><strong>上下文管理就是推理成本管理。</strong> 少塞无关历史，比事后换更大窗口更有效。</li>
+<li><strong>Think 输出要单独处理。</strong> 它可以用于调试和评估，但默认不要把未校验的中间思考直接当成产品答案。</li>
+<li><strong>Reasoning 模型替代不了运行时。</strong> 它能把一步想得更清楚；读文件、执行工具、保存状态、失败重试，仍是应用和 Agent Runtime 的职责。</li>
+<li><strong>外部内容一律先当不可信输入。</strong> 提示注入、越权工具调用和敏感信息进上下文，都要靠权限、校验和脱敏来挡。</li>
+<li><strong>并发按 Cache 和排队来估。</strong> 单请求能跑，不代表高峰期长对话也能跑。</li>
+<li><strong>先定精度，再谈模型能不能上这张卡。</strong> BF16 保效果，FP8 / INT8 换吞吐，INT4 先解决放得下；量化后要回归测试推理质量和工具调用格式。</li>
+<li><strong>选 GPU 先看显存和带宽。</strong> 容量决定放不放得下，带宽决定 Decode 快不快，FP8 / FP4 和 NVLink 决定高吞吐、多卡扩展是否划算。</li>
+<li><strong>API 接入先做 Provider 层。</strong> OpenAI、Anthropic、DeepSeek 的字段不同，业务代码不要直接绑死某一家的响应结构。</li>
+<li><strong>密钥只放服务端。</strong> 流式半包、工具调用和 <code>usage</code> 都要单独处理，不能把原始响应直接交给前端或执行器。</li>
+</ol>
+<p>一句话收束：Token 和上下文窗口决定模型看见什么、还能看见多少；训练阶段决定这些能力从哪来；检索决定哪些外部材料值得放进去；Think 和 Reasoning 决定模型愿意花多少计算把问题想清楚；Prefill、Decoder、采样和 KV Cache 决定这些计算在服务端如何发生；批处理决定单次延迟和整体吞吐怎么取舍；评估决定错了到底错在哪；多模态决定非文本输入会增加多少成本；安全与权限决定模型提出的动作能不能真的执行；LLM API 决定这些能力怎样被应用接进来；MoE 决定同样一次前向计算里，到底动用了多大一块模型；精度和 GPU 型号决定这些计算最终占多少显存、跑多快、能不能稳定落地。做 LLM 应用时，效果、延迟和成本，最后都会落到这几层上。</p>
+</div> <footer class="post-end" data-astro-cid-7jjqptxk> <p data-astro-cid-7jjqptxk> <strong data-page-zh="读到这里了？" data-page-en="Made it this far?" data-astro-cid-7jjqptxk>读到这里了？</strong> <span data-page-zh="如果这篇文章对你有帮助，欢迎分享或交流。" data-page-en="If this article helped, feel free to share it or get in touch." data-astro-cid-7jjqptxk>如果这篇文章对你有帮助，欢迎分享或交流。</span> </p> <div class="post-end-links" data-astro-cid-7jjqptxk> <a href="/blog/" data-page-zh="返回博客" data-page-en="Back to blog" data-astro-cid-7jjqptxk>返回博客</a> <a href="/about/#contact" data-page-zh="与我交流 ↗" data-page-en="Get in touch ↗" data-astro-cid-7jjqptxk>与我交流 ↗</a> </div> </footer> </div> </div> </article> <script type="module" src="/_astro/MermaidInit.astro_astro_type_script_index_0_lang.C6nPK8iy.js"></script> </main> <footer class="site-footer wrap"> <span>© 2026 Boyang Wang</span> <span>用好奇心构建，用工程落地。</span> <a class="footer-wechat-link" href="/about/#wechat">微信公众号 ↗</a> <a href="#top">回到顶部 ↑</a> </footer> <script>
+  const zhToEn = {
+    '首页':'Home','关于我':'About','技术博客':'Blog','笔记':'Notes','项目作品':'Projects','知识库':'Knowledge Base','Skill':'Skill','联系我':'Contact','了解我':'About me','阅读博客':'Read blog','阅读最新文章':'Read latest article','持续探索':'Exploring','连接模型能力、数据基础设施与真实业务问题。':'Connecting model capabilities, data infrastructure, and real business problems.','探索项目':'Explore projects','查看项目集':'View projects','全部文章':'All articles','认识我':'About me','技术兴趣与研究方向':'Areas of interest','项目作品集':'Selected projects','技术知识库':'Knowledge base','项目说明':'Project notes','查看项目':'View projects','与我交流':'Let’s connect','回到顶部 ↑':'Back to top ↑','持续迭代':'Iterating','研究中':'Researching','实践项目':'In practice','实践研究':'Applied research','架构探索':'Architecture study','工程实践':'Engineering practice','持续学习':'Always learning','公开内容':'Public notes','持续生长中':'Growing continuously','全部':'All','数据工程':'Data engineering','机器学习':'Machine learning','知识管理':'Knowledge management','系统架构':'System architecture','开发工具':'Developer tools','平台架构':'Platform architecture','你好，我是':'Hi, I’m','具备 AI Agent & Harness Engineering、Data Platform、云原生 DevOps 及 Machine Learning / Deep Learning 的综合技术能力，聚焦 CMC 生物制药领域的数字化与智能化建设。':'Integrated expertise in AI Agent & Harness Engineering, data platforms, cloud-native DevOps, and machine learning / deep learning—focused on digital and intelligent transformation in CMC biopharmaceuticals.','从想法到可用的系统':'From ideas to useful systems','最近在思考什么':'What I’m thinking about','我如何看待技术':'How I approach technology','有相似的问题或想法？':'Have a similar problem or idea?','联系我 ↗':'Get in touch ↗','了解我的方法 ↗':'Learn my approach ↗','用好奇心构建，用工程落地。':'Built with curiosity, grounded in engineering.','一名关注 AI 工程、数据系统与机器学习落地的技术实践者。':'An engineer focused on applying AI, data systems, and machine learning.','没有找到匹配的文章，试试其他关键词。':'No matching articles found. Try another keyword.','查找知识主题…':'Search knowledge topics…','搜索文章…':'Search articles…','知识目录':'Knowledge directory','按主题探索':'Explore by topic','个人技术门户，记录 AI Agent、数据工程、机器学习与平台架构实践。':'A personal technology hub about AI agents, data engineering, machine learning, and platform architecture.','关注从模型能力到工程系统的落地路径，记录真实问题、架构选择与实践复盘，也持续探索 AI 如何改变知识工作。':'I explore how model capabilities become reliable engineering systems, documenting real problems, architecture choices, and lessons learned.','连接 AI 能力、数据基础设施与真实业务问题。':'Connecting AI capabilities, data infrastructure, and real business problems.','不只关注技术是什么，更关注它如何真正发挥作用。':'I care less about what technology is, and more about how it creates real value.','我相信好的技术成果来自清晰的问题定义、可靠的工程实现，以及持续复盘和分享。':'Good technical work comes from clear problem definition, reliable engineering, and continuous reflection and sharing.','记录我正在构建、研究和持续迭代的项目。这里不仅展示结果，也希望说明问题背景、设计思路与工程取舍。':'A collection of projects I am building, researching, and iterating on—with the context, design thinking, and trade-offs behind them.','记录技术学习、工程实践与思考复盘。比起追逐每一个新概念，我更想弄清楚它解决什么问题，以及如何把它做得可靠。':'Notes on learning, engineering practice, and reflection. I care more about the problems a concept solves and how to make it reliable than chasing every new trend.','把零散的阅读、实践与思考组织成可以持续迭代的知识体系。':'A continuously evolving system for organizing reading, practice, and reflection.','从真实问题出发':'Start with real problems','先理解业务约束、数据质量与使用者目标，再选择合适的技术方案。':'Understand constraints, data quality, and user goals before choosing technology.','让 AI 进入工程系统':'Bring AI into engineering systems','关注 Agent 的工具使用、上下文管理、工作流、评估与可靠性，而不止是模型调用。':'Focus on tools, context, workflows, evaluation, and reliability—not just model calls.','把经验沉淀成资产':'Turn experience into assets','通过文档、可复用组件、自动化流程和开源项目，让一次实践产生长期价值。':'Create lasting value through documentation, reusable components, automation, and open source.','关注的技术交叉点':'Technical intersection','以工程实践为导向':'Engineering-led','持续学习与复盘':'Continuous learning and reflection','公开沉淀技术经验':'Share engineering lessons','技术的价值不只在于新颖，':'Technology matters not because it is new,','更在于能否可靠地解决问题。':'but because it reliably solves problems.','技术能力与研究方向':'Skills and research','我的实践路径':'My path in practice','以下为可编辑的经历结构，请替换为真实履历。':'This is an editable structure—replace it with your real experience.','一起交流想法，探索新的可能。':'Let’s exchange ideas and explore what’s next.','阅读技术文章 ↗':'Read technical notes ↗','项目作品':'Projects','技术文章':'Technical notes','知识库':'Knowledge base','上线前请将以上占位链接替换成你的真实账号。':'Replace these placeholder links with your real accounts before launch.','阅读约 6 分钟 ↗':'6 min read ↗','查看项目集 ↗':'View project collection ↗','了解项目 →':'View project →','项目说明':'Project notes','欢迎交流技术方案、开源项目和工程实践。':'Open to discussing technical solutions, open source, and engineering practice.','大语言模型、提示词、推理与应用实践。':'LLMs, prompting, reasoning, and application practice.','Agent 系统':'Agent systems','Agent 架构、工具调用、工作流与评估。':'Agent architecture, tool use, workflows, and evaluation.','数据平台、语义层、数据治理与工程实践。':'Data platforms, semantic layers, governance, and engineering practice.','建模方法、验证策略、指标与可解释性。':'Modeling methods, validation, metrics, and interpretability.','系统设计、API、分布式系统与可靠性。':'System design, APIs, distributed systems, and reliability.','开发环境、自动化、Git 与效率工具。':'Development environments, automation, Git, and productivity tools.','边学习，边整理，边分享。':'Learn, organize, and share.','从一个主题开始，逐步建立完整的知识图谱。':'Start with one topic and build a complete knowledge map.','从知识库到个人 Wiki':'From knowledge base to personal Wiki','建议使用私有 Git 仓库存放原始笔记和工作材料，审核后的内容再发布到这个公开门户。':'Keep raw notes and work materials in a private Git repository, then publish reviewed content here.','打造个人 LLM Wiki：从 0 到 1 的实践':'Building a Personal LLM Wiki: From Zero to One','面向 AI 的数据平台架构思考':'Thinking about Data Platforms for AI','配对数据建模：如何避免验证集泄漏':'Paired-data modeling: avoiding validation leakage','Agent 评估不止看最终答案':'Agent evaluation is more than the final answer','从 ReAct 到 Agentic Workflow：智能体的演进与实践':'From ReAct to Agentic Workflows','从推理循环到工作流编排，梳理 Agent 系统设计中的关键选择。':'From reasoning loops to workflow orchestration, key choices in Agent system design.','把 Markdown、知识组织与 AI 辅助研究组合成可持续的个人知识系统。':'Combining Markdown, knowledge organization, and AI-assisted research into a sustainable personal knowledge system.','从数据管道、语义层到 Agent 工具接口，探索可落地的企业架构。':'From pipelines and semantic layers to Agent tools, exploring practical enterprise architecture.'
+  };
+  Object.assign(zhToEn, {
+    '原始学习记录':'Raw learning notes',
+    '审核后的专题知识':'Reviewed topic knowledge',
+    '实践、思考与取舍':'Practice, reflection, and trade-offs',
+    '可复用的 Agent 工作流':'Reusable Agent workflows',
+    '工程实践':'Engineering practice',
+    '持续研究':'Ongoing research',
+    '开放分享':'Open sharing',
+    '全部文章 ↗':'All articles ↗',
+    '返回首页':'Back to home',
+    '主导航':'Main navigation',
+    '切换语言':'Switch language',
+    '切换到中文':'Switch to Chinese',
+    '切换深色模式':'Toggle dark mode',
+    '切换主题':'Toggle theme',
+    '打开导航':'Open navigation',
+    'AI / 数据':'AI / Data',
+    '基于 Markdown、Git 与 Agent Skills 的个人知识系统。':'A personal knowledge system built with Markdown, Git, and Agent Skills.',
+    '研究自然语言到 SQL、语义层与企业数据问答的工程实践。':'Researching practical natural-language-to-SQL, semantic layers, and enterprise data Q&A.',
+    '围绕生物工艺数据，探索配对数据建模与可靠验证流程。':'Exploring paired-data modeling and reliable validation workflows for bioprocess data.',
+    '不只关注技术是什么，':'I care not only about what technology is,',
+    '更关注它如何真正发挥作用。':'but how it creates real value.',
+    '与我交流 ↗':'Let’s connect ↗',
+    '微信公众号':'WeChat Official Account',
+    '微信公众号 ↗':'WeChat Official Account ↗',
+    '微信搜一搜或扫码关注，阅读技术文章与工程实践':'Follow via WeChat Search or scan for articles and engineering notes',
+    '也可通过微信公众号获取更新；扫码或微信搜一搜即可关注。':'Follow on WeChat for updates—search or scan to subscribe.',
+    '探索 AI Agent 与企业级智能应用':'Exploring AI Agents and enterprise intelligence',
+    '构建数据平台与工程基础设施':'Building data platforms and engineering foundations',
+    '把数据建模应用到实际问题':'Applying data modeling to real problems',
+    '把过程公开，':'Share the process,',
+    '让影响力持续积累。':'and let impact compound.',
+    '我会持续分享项目拆解、技术方案、踩坑记录与学习笔记。希望这些内容不仅是答案，也能帮助其他人更快建立自己的判断框架。':'I share project breakdowns, technical approaches, lessons learned, and study notes to help others build their own judgment frameworks faster.',
+    '系统化记录学习与工程实践':'Structured notes on learning and engineering practice',
+    '展示思路、架构与实现过程':'Ideas, architecture, and implementation',
+    '把零散笔记组织成知识体系':'Turn scattered notes into a knowledge system',
+    '将 Markdown、PARA、Git 与 Agent Skills 结合，构建长期可维护、可检索、可持续发布的个人知识系统。':'Combining Markdown, PARA, Git, and Agent Skills into a maintainable, searchable, and publishable personal knowledge system.',
+    '围绕自然语言数据问答，研究 SQL 生成、语义层、工具调用、权限控制与可观测性。':'Researching SQL generation, semantic layers, tool use, access controls, and observability for natural-language data Q&A.',
+    '探索配对小罐—大罐数据的建模流程，强调分组验证、OOF、独立测试集与结果可解释性。':'Exploring paired small- and large-scale bioprocess modeling with grouped validation, OOF, independent test sets, and interpretability.',
+    '研究多 Agent 协作、工具注册、工作流编排、权限体系与人机协同的工程架构。':'Researching engineering architecture for multi-Agent collaboration, tool registration, workflows, access control, and human-AI collaboration.',
+    '围绕数据集成、元数据、API 治理与自动化运维，沉淀平台工程实践与标准化方法。':'Building reusable platform-engineering practices around data integration, metadata, API governance, and automated operations.',
+    '构建可复用的表格数据回归建模流程，涵盖数据检查、基线模型、调参、评估和模型报告。':'Building a reusable tabular regression workflow covering data checks, baselines, tuning, evaluation, and reporting.',
+    '搜索文章':'Search articles',
+    '从推理循环到可控工作流，理解 Agent 系统设计中的关键选择。':'From reasoning loops to controlled workflows: the key choices in Agent system design.',
+    '将 Markdown、Git、PARA 与 Agent Skills 组合成可持续迭代的个人知识系统。':'Combining Markdown, Git, PARA, and Agent Skills into a continuously evolving personal knowledge system.',
+    '从数据管道、语义层到 Agent 工具接口，梳理企业数据平台的演进方向。':'From data pipelines and semantic layers to Agent tools: the evolution of enterprise data platforms.',
+    '当样本存在实体关联时，如何设计分组交叉验证、OOF 与独立测试集。':'How to design grouped cross-validation, OOF, and independent test sets when samples are related.',
+    '从工具调用、任务完成率、轨迹质量和可观测性建立评估框架。':'Building an evaluation framework from tool use, task completion, trajectory quality, and observability.',
+    '把零散的阅读、实践与思考组织成可以持续迭代的知识体系。当前为公开知识入口，后续可扩展成独立的 Starlight 文档站。':'Organize scattered reading, practice, and reflection into an evolving knowledge system. This public entry point can later grow into a standalone Starlight documentation site.',
+    '⌂　总览':'⌂ Overview',
+    '◈　Agent 系统':'◈ Agent systems',
+    '⌁　数据工程':'⌁ Data engineering',
+    '◉　机器学习':'◉ Machine learning',
+    '▦　系统架构':'▦ System architecture',
+    '✳　开发工具':'✳ Developer tools',
+    '← 返回技术博客':'← Back to blog',
+    '本文目录':'On this page',
+    '本文围绕一个核心问题展开：如何把技术概念转化为可验证、可维护，并能在真实场景中持续运行的工程实践。':'This article explores one core question: how to turn technical concepts into engineering practices that are verifiable, maintainable, and durable in real-world use.',
+    '实践提醒':'Practice note',
+    '本文为可编辑的示例文章。发布前请结合自己的项目经历补充真实案例、架构图、实验结果和参考链接。':'This is an editable sample article. Before publishing, add real cases, architecture diagrams, experiment results, and references from your own work.',
+    '如果这篇文章对你有帮助，欢迎分享或交流。':'If this article was helpful, feel free to share it or get in touch.',
+    '从推理循环到工作流编排，理解 Agent 系统设计中的关键选择。':'From reasoning loops to workflow orchestration: understanding key choices in Agent system design.',
+    '1. 为什么需要工作流':'1. Why workflows matter',
+    '2. 设计时关注什么':'2. What to focus on in design',
+    '3. 从 Demo 走向生产':'3. Moving from demo to production',
+    '单一 Agent 循环适合开放式探索，但在复杂业务中，任务边界、权限、重试、超时和审计都需要明确约束。工作流可以把模型判断与确定性逻辑组合起来，让系统更容易调试、评估和维护。':'A single Agent loop suits open-ended exploration, but complex business use needs explicit task boundaries, permissions, retries, timeouts, and audit trails. Workflows combine model judgment with deterministic logic, making systems easier to debug, evaluate, and maintain.',
+    '先定义任务输入和完成条件，再划分步骤、工具权限和异常分支。对每个节点记录输入输出、耗时、模型版本与工具结果，能显著降低问题定位成本。':'Define task inputs and completion criteria first, then separate steps, tool permissions, and exception branches. Recording inputs, outputs, latency, model versions, and tool results for each node substantially lowers debugging cost.',
+    '为关键节点建立评估集，分别评估最终任务成功率、工具调用准确率、成本和延迟。对高风险操作保留人工确认，并为失败路径设计可恢复机制。':'Build evaluation sets for critical nodes and separately measure task success, tool-call accuracy, cost, and latency. Keep human approval for high-risk actions and design recoverable failure paths.',
+    '把 Markdown、Git、PARA 与 Agent Skills 组合成可持续迭代的个人知识系统。':'Combining Markdown, Git, PARA, and Agent Skills into a personal knowledge system that can evolve continuously.',
+    '1. 让知识保持可迁移':'1. Keep knowledge portable',
+    '2. 用 PARA 组织行动':'2. Organize action with PARA',
+    '3. 让 AI 帮助整理，而不是代替判断':'3. Let AI organize, not replace judgment',
+    '优先用 Markdown 保存原始笔记、项目复盘和研究摘要。纯文本文件容易搜索、版本管理，也不被单一知识管理工具锁定。':'Use Markdown first for raw notes, project retrospectives, and research summaries. Plain-text files are easy to search and version, and do not lock you into one knowledge tool.',
+    'Projects 管理有明确目标和期限的事项；Areas 管理长期责任；Resources 收集主题资料；Archives 保存已完成或暂时搁置的内容。目录结构服务于检索，不需要一开始就设计得过于复杂。':'Projects manage time-bound goals; Areas cover ongoing responsibilities; Resources collect topical material; Archives hold completed or paused content. Folder structures should serve retrieval, not become overdesigned from day one.',
+    '可以用 Skills 统一摘要、归档、引用和复核流程。重要结论保留来源与日期，生成内容先审核再进入长期知识库；公开发布前再从私有笔记中挑选并编辑。':'Use Skills to standardize summarizing, archiving, citation, and review. Keep sources and dates for important conclusions, review generated content before it enters the long-term base, then select and edit private notes before public release.',
+    '1. 数据底座仍然重要':'1. Data foundations still matter',
+    '2. 语义层连接业务问题与数据模型':'2. Semantic layers connect business questions and data models',
+    '3. 为 Agent 设计受控工具':'3. Design controlled tools for Agents',
+    '数据质量、权限、血缘、元数据和新鲜度决定了 AI 应用可以回答什么。没有可靠的数据治理，模型只能更快地放大已有问题。':'Data quality, access, lineage, metadata, and freshness determine what AI applications can answer. Without reliable governance, models only amplify existing problems faster.',
+    '业务术语、指标定义、维度关系和数据口径应成为可维护的资产。自然语言问答可以复用语义层，而不是每次都从原始表结构猜测业务含义。':'Business terms, metric definitions, dimensional relationships, and data conventions should be maintained as assets. Natural-language Q&A can reuse a semantic layer rather than guessing business meaning from raw tables every time.',
+    '工具接口需要清晰的 schema、权限范围、超时和审计记录。查询执行应优先采用只读、限额和可解释的策略，并为敏感数据设置明确边界。':'Tool interfaces need clear schemas, permission scopes, timeouts, and audit records. Query execution should prefer read-only, limited, explainable strategies with explicit boundaries for sensitive data.',
+    '我喜欢把复杂的问题拆解成清晰的系统：从数据如何流动、模型如何验证，到 Agent 如何可靠地调用工具并融入真实工作流。我也在持续记录实践、分享思考，并把知识转化为可复用的工具。':'I enjoy breaking complex problems into clear systems—from data flow and model validation to reliable Agent tool use in real workflows. I document experiments, share ideas, and turn knowledge into reusable tools.',
+    '研究 Agent 架构、工具编排、数据问答和可观测性，尝试将 AI 能力转化为可维护的工程系统。':'Researching Agent architecture, tool orchestration, data Q&A, and observability to turn AI capabilities into maintainable systems.',
+    '围绕数据集成、平台标准化、API 治理与自动化运维，关注系统稳定性和团队协作效率。':'Working on data integration, platform standards, API governance, and automation with a focus on stability and collaboration.',
+    '关注数据泄漏防控、交叉验证、独立测试集与模型可解释性，让模型评估更接近真实应用场景。':'Focusing on leakage prevention, cross-validation, independent test sets, and interpretability for realistic model evaluation.',
+    '把过程公开，让影响力持续积累。':'Share the process and let impact compound.',
+    '如果你对 AI Agent、数据平台、机器学习工程或知识管理感兴趣，欢迎联系交流。':'If you are interested in AI agents, data platforms, ML engineering, or knowledge management, let’s connect.',
+    '项目展示前请补充可公开的真实结果与脱敏案例。':'Add publishable results and anonymized examples before showcasing this project.',
+    '目标是建立可扩展、可审计的企业级 Agent 基础能力。':'The goal is an extensible and auditable enterprise Agent foundation.',
+    '适合加入架构图、关键决策与工程复盘。':'Add architecture diagrams, key decisions, and engineering retrospectives.',
+    '适合展示可复现代码、实验记录和指标对比。':'Showcase reproducible code, experiment logs, and metric comparisons.',
+    '⌘　LLM & AI':'⌘ LLM & AI',
+    '关注知识结构、自动整理与公开发布工作流。':'Focused on knowledge structure, automated organization, and a publish workflow.',
+    '对比开源项目与可落地的企业架构方案。':'Comparing open-source projects with practical enterprise architecture options.',
+    '了解 Boyang Wang 的技术方向、工程理念、项目实践与联系方式。':'Learn about Boyang Wang’s technical focus, engineering principles, projects, and contact information.',
+    '王渤洋（Boyang Wang）— 算法与数据平台实践者，关注 Agent Harness、CMC 数据工程与企业级智能应用落地。':'Boyang Wang (王渤洋) — data scientist and engineer focused on Agent Harness, CMC data platforms, and enterprise AI delivery.',
+    '兼具算法研发、AI 工程化与产品交付能力的复合型数据科学家，具备从算法设计与优化、系统架构设计到独立软件产品研发及落地交付的端到端能力。':'A hybrid data scientist combining algorithm R&D, AI engineering, and product delivery—with end-to-end capability from algorithm design and optimization and system architecture to independent software R&D and production rollout.',
+    '具备从 0 到 1 构建算法平台、数据平台与 DevOps 平台的实践经验，打通算法研发、数据治理、知识工程、Agent Engineering 到云原生部署的完整技术链路。在 AI Agent 领域，专注于 Agent Architecture、Harness Engineering、Agent Runtime、Multi-Agent Orchestration、MCP 与 Skills 等核心技术，致力于构建具备任务规划、工具编排、上下文管理、执行控制与可追溯能力的企业级 Agent 系统。':'Hands-on experience building algorithm, data, and DevOps platforms from zero to one—connecting algorithm R&D, data governance, knowledge engineering, Agent Engineering, and cloud-native deployment. In AI Agents, I focus on Agent Architecture, Harness Engineering, Agent Runtime, Multi-Agent Orchestration, MCP, and Skills—building enterprise-grade Agent systems with task planning, tool orchestration, context management, execution control, and traceability.',
+    '深耕生物制药 CMC 领域，擅长将复杂的工艺与质量业务转化为结构化、可计算、可推理的领域知识，融合 Machine Learning、Deep Learning、Knowledge Graph 与 Agent 技术，推动 AI 从算法模型走向工程化平台与业务产品落地。':'Deep experience in biopharmaceutical CMC—turning complex process and quality operations into structured, computable, reasoning-ready domain knowledge; combining machine learning, deep learning, knowledge graphs, and Agents to move AI from models to engineered platforms and business products.',
+    '核心技术方向':'Core technical focus',
+    '核心能力领域':'Core capabilities',
+    '从领域知识到产品交付的方法':'From domain knowledge to product delivery',
+    '把实践沉淀为知识，':'Turn practice into knowledge,',
+    '把技术连接到真实问题。':'and connect technology to real problems.',
+    '持续分享 Agent、数据平台、机器学习与 CMC 数字化实践，也欢迎交流企业级 Agent 与数据智能系统的工程落地。':'I share practical work on Agents, data platforms, machine learning, and CMC digitalization—and welcome conversations about delivering enterprise Agent and data intelligence systems.',
+    '内容与联系':'Content and contact',
+    '实践、架构与复盘':'Practice, architecture, and reflection',
+    '结构化领域知识':'Structured domain knowledge',
+    '代码与公开项目':'Code and public projects',
+    '使用文档':'User guide',
+    'SparkOps Agent 产品手册':'SparkOps Agent product handbook',
+    'CMC 数字化':'CMC digitalization',
+    'MLOps':'MLOps',
+    'Deep Learning':'Deep Learning',
+    'DevOps':'DevOps',
+    'Full Stack':'Full Stack',
+    'Boyang Wang — 复合型数据科学家，专注 AI 工程化、Agent Engineering、数据平台与生物制药 CMC 领域落地。':'Boyang Wang — hybrid data scientist focused on AI engineering, Agent Engineering, data platforms, and biopharmaceutical CMC delivery.',
+    'Boyang Wang — 兼具算法研发、工程实践与产品交付的数据科学家，专注 Agent Harness、数据平台与 CMC 领域 AI 工程化落地。':'Boyang Wang — data scientist spanning algorithm R&D, engineering, and product delivery; focused on Agent Harness, data platforms, and engineered AI in CMC.',
+    '端到端':'End-to-end',
+    '算法设计、架构到产品交付':'Algorithm design, architecture, and product delivery',
+    '算法 / 数据 / DevOps 平台':'Algorithm, data, and DevOps platforms',
+    'CMC × Agent':'CMC × Agent',
+    '可计算领域知识与工具调用':'Computable domain knowledge and tool use',
+    '工程化':'Engineering at scale',
+    '云原生部署与 MLOps 治理':'Cloud-native deployment and MLOps governance',
+    '0 → 1':'0 → 1',
+    '我如何将技术转化为价值':'How I turn technology into value',
+    '从业务问题出发，以算法与工程为核心，让技术从模型研发走向产品交付，形成可验证、可复用、可持续演进的闭环。':'Starting from business problems, with algorithms and engineering at the core—moving from model R&D to product delivery in a verifiable, reusable, evolving loop.',
+    'AI Agent 与智能系统':'AI Agents & Intelligent Systems',
+    '从架构、运行时到可信执行':'From architecture and runtime to reliable execution',
+    '数据平台与知识工程':'Data Platforms & Knowledge Engineering',
+    '从数据治理到知识服务':'From data governance to knowledge services',
+    '算法研发与工程交付':'Algorithm R&D & Engineering Delivery',
+    '从模型验证到生产落地':'From model validation to production',
+    '设计可规划、可调用工具、可追踪并可评估的企业级智能体系统。':'Designing enterprise Agent systems that can plan, use tools, remain traceable, and be evaluated.',
+    '构建连接数据治理、知识组织与智能分析的数据基础设施。':'Building data infrastructure that connects governance, knowledge organization, and intelligent analytics.',
+    '覆盖经典建模、深度学习、自然语言处理与模型生命周期。':'Covering classical modeling, deep learning, NLP, and the model lifecycle.',
+    '以全栈、云原生与工程治理能力支撑可靠的软件产品交付。':'Delivering reliable software through full-stack, cloud-native, and engineering governance capabilities.',
+    '专业能力矩阵':'Professional capability matrix',
+    '从智能体系统、数据基础设施到模型工程与生产交付，呈现完整技术纵深。':'A complete technical spectrum spanning Agent systems, data infrastructure, model engineering, and production delivery.',
+    '问题定义':'Problem definition',
+    '识别业务目标、约束与可验证的成功标准。':'Identify business goals, constraints, and verifiable success criteria.',
+    '架构设计':'Architecture',
+    '建立领域模型、系统边界与可演进的技术路径。':'Define domain models, system boundaries, and an evolvable technical path.',
+    '工程实现':'Engineering',
+    '打通数据、算法、工具与产品交付链路。':'Connect data, algorithms, tools, and product delivery.',
+    '验证交付':'Validation & delivery',
+    '以评估、可观测性和反馈闭环保证长期价值。':'Use evaluation, observability, and feedback loops to sustain long-term value.',
+    '01｜':'01｜',
+    '02｜':'02｜',
+    '03｜':'03｜',
+    '业务知识的可计算化':'Computable domain knowledge',
+    '将复杂业务转化为机器可理解的领域模型。':'Turn complex business into machine-understandable domain models.',
+    '从业务流程、领域术语与数据关系出发，构建统一的领域知识与数据模型，让业务经验转化为可计算、可推理、可复用的数字资产。':'From processes, terminology, and data relationships—unified domain knowledge and data models that turn experience into computable, reasoning-ready digital assets.',
+    '构建可信赖的 Agent 系统':'Trustworthy Agent systems',
+    '让 AI 不止于生成答案，更能执行任务、调用工具并交付结果。':'AI that does more than answer—it executes tasks, uses tools, and delivers outcomes.',
+    '通过任务规划与分解、SQL / 知识图谱 / 业务规则等工具协同，实现过程可追踪、结论有依据、结果可验证的人机协同系统。':'Planning, decomposition, and tools (SQL, knowledge graphs, business rules)—human–AI systems with traceable processes, grounded conclusions, and verifiable results.',
+    '从算法研发到产品交付':'From algorithm R&D to product delivery',
+    '打通算法、数据、工程与云原生部署的完整链路。':'A full chain linking algorithms, data, engineering, and cloud-native deployment.',
+    '通过算法平台、数据平台与 DevOps 工程体系，结合 Skill / MCP 扩展机制，将模型与智能体能力沉淀为可复用、可部署、可持续迭代的软件产品。':'Algorithm and data platforms plus DevOps, with Skills/MCP—turning models and agents into reusable, deployable, iteratively improving software products.',
+    '机器学习与深度学习':'Machine learning and deep learning',
+    '兼具算法研发、AI 工程化与产品交付能力的复合型数据科学家。':'A hybrid data scientist combining algorithm R&D, AI engineering, and product delivery.',
+    '兼具算法研发、工程实践与产品交付能力的数据科学家。':'A data scientist combining algorithm R&D, engineering practice, and product delivery.',
+    '从 0 到 1 构建算法、数据与 DevOps 平台，在 CMC 领域落地可工具调用、结论可追溯的 Agent 系统；推动 AI 从研发走向工程化交付。':'Building algorithm, data, and DevOps platforms from zero to one; shipping traceable, tool-using Agents in CMC—from research to engineered delivery.',
+    'Agent Harness':'Agent Harness',
+    '01 /':'01 /',
+    '02 /':'02 /',
+    '03 /':'03 /',
+    '04 /':'04 /',
+    '05 /':'05 /',
+    'Agent Engineering & Harness':'Agent Engineering & Harness',
+    'Agent Engineering & Harness & Open-Source Ecosystem':'Agent Engineering & Harness & Open-Source Ecosystem',
+    '面向生产环境的智能体架构、运行时编排、上下文工程，以及开源 Agent 生态的持续研究与工程化实践。':'Production agent architecture, runtime orchestration, context engineering, and ongoing open-source Agent ecosystem research and engineering.',
+    '面向生产环境的 Agent 架构、运行时、上下文管理与系统集成。':'Production-oriented Agent architecture, runtime, context management, and system integration.',
+    '01. Architecture & Reasoning · 架构设计与推理范式':'01. Architecture & Reasoning',
+    '02. Agent Runtime & Harness · 运行时与执行控制':'02. Agent Runtime & Harness',
+    '03. Context & Knowledge Engineering · 上下文与知识工程':'03. Context & Knowledge Engineering',
+    '04. Integration & Orchestration · 系统集成与任务编排':'04. Integration & Orchestration',
+    'Open-Source Ecosystem · 开源项目生态':'Open-Source Ecosystem',
+    '按产品定位和工程职责分类，而非按技术名称分类。':'Organized by product role and engineering responsibility, not by technology names.',
+    'Agent Frameworks':'Agent Frameworks',
+    'General-purpose Agents':'General-purpose Agents',
+    'Personal Agents':'Personal Agents',
+    'Coding Agents':'Coding Agents',
+    'Multi-Agent Systems':'Multi-Agent Systems',
+    'Data Agents':'Data Agents',
+    'Workflow & Agent Platforms':'Workflow & Agent Platforms',
+    'Wren AI':'Wren AI',
+    'ORCA':'ORCA',
+    '架构设计与推理范式 · Architecture & Reasoning':'Architecture & Reasoning',
+    'LangChain · LangGraph · Vercel AI SDK · Multi-Agent Architecture · ReAct · Plan-and-Solve':'LangChain · LangGraph · Vercel AI SDK · Multi-Agent Architecture · ReAct · Plan-and-Solve',
+    '运行时与工具编排 · Runtime & Orchestration':'Runtime & Orchestration',
+    'Agent Harness · MCP · Agent Skills · Tool Calling · Workflow Orchestration · State Management · Execution Control':'Agent Harness · MCP · Agent Skills · Tool Calling · Workflow Orchestration · State Management · Execution Control',
+    '检索与上下文工程 · Retrieval & Context Engineering':'Retrieval & Context Engineering',
+    'RAG · GraphRAG · Memory Management · Context Engineering · Retrieval & Reranking':'RAG · GraphRAG · Memory Management · Context Engineering · Retrieval & Reranking',
+    '开源 Agent 项目研究 · Open-Source Agent Projects':'Open-Source Agent Projects',
+    'Personal Agent':'Personal Agent',
+    'OpenClaw · Hermes Agent':'OpenClaw · Hermes Agent',
+    'General-Purpose Agent':'General-Purpose Agent',
+    'DeerFlow':'DeerFlow',
+    'Code Agent':'Code Agent',
+    'Pi · Codex · Claude Code · Cursor':'Pi · Codex · Claude Code · Cursor',
+    'Multi-Agent Collaboration':'Multi-Agent Collaboration',
+    'Multica · Orca':'Multica · Orca',
+    'Data Agent':'Data Agent',
+    'DB-GPT · Wren':'DB-GPT · Wren',
+    'Agent Development Framework':'Agent Development Framework',
+    'Vercel AI SDK · LangGraph':'Vercel AI SDK · LangGraph',
+    'Workflow Orchestration':'Workflow Orchestration',
+    'Dify · n8n':'Dify · n8n',
+    'Data Engineering & AI for BI':'Data Engineering & AI for BI',
+    '企业级数据平台实践：统一接入、Lakehouse、DataOps 治理，并为 Data Agent / BI 提供可服务化的数据底座。':'Enterprise data platform practice: unified ingestion, Lakehouse, DataOps governance, and a serviceable data foundation for Data Agents and BI.',
+    '01. Data Integration · 数据集成':'01. Data Integration',
+    '02. Lakehouse & Compute · 湖仓与计算':'02. Lakehouse & Compute',
+    '03. DataOps & Governance · 开发与治理':'03. DataOps & Governance',
+    '04. Data Serving & AI Ready · 数据服务与智能分析':'04. Data Serving & AI Ready',
+    'Cloud Data Platform · 云数据中台':'Cloud Data Platform',
+    '基于阿里云数据中台能力实践，覆盖计算、实时服务与开发治理。':'Based on Alibaba Cloud data middle-platform practice—covering compute, real-time serving, and development governance.',
+    'Warehouse & Serving':'Warehouse & Serving',
+    'Dev & Governance':'Dev & Governance',
+    'Stream & Storage':'Stream & Storage',
+    'Landing Zone':'Landing Zone',
+    'Machine Learning & Deep Learning':'Machine Learning & Deep Learning',
+    'Math':'Math',
+    '概率基础、信息论、随机过程与采样方法。':'Probability, information theory, stochastic processes, and sampling.',
+    '概率与采样':'Probability & sampling',
+    '信息论':'Information theory',
+    'Entropy · Conditional Entropy · Mutual Information · Cross-Entropy':'Entropy · Conditional Entropy · Mutual Information · Cross-Entropy',
+    'Monte Carlo Method':'Monte Carlo Method',
+    'Markov Chain':'Markov Chain',
+    'MCMC · Metropolis-Hastings':'MCMC · Metropolis-Hastings',
+    'Gibbs Sampling':'Gibbs Sampling',
+    'Full-Stack Engineering':'Full-Stack Engineering',
+    'Full-Stack Engineering & Product Delivery':'Full-Stack Engineering & Product Delivery',
+    '覆盖前端应用、后端服务、数据架构、安全治理与系统集成，具备从架构设计、技术选型、工程实现到独立产品交付的端到端能力，专注构建可扩展、可维护、可观测、可持续演进的企业级软件系统。':'Covers frontend applications, backend services, data architecture, security governance, and system integration—with end-to-end capability from architecture design and technology selection through engineering implementation to independent product delivery, focused on building scalable, maintainable, observable, and continuously evolving enterprise software systems.',
+    '01. Frontend Engineering · 前端工程':'01. Frontend Engineering',
+    '前端架构、应用开发与交互体验':'Frontend architecture, application development, and interaction experience',
+    '02. Backend & API Engineering · 后端与接口工程':'02. Backend & API Engineering',
+    '服务架构、API 设计与业务逻辑实现':'Service architecture, API design, and business logic implementation',
+    '03. Data Access & Persistence · 数据访问与持久化':'03. Data Access & Persistence',
+    '数据建模、存储抽象与持久化架构':'Data modeling, storage abstraction, and persistence architecture',
+    '04. Security & Engineering Governance · 安全与工程治理':'04. Security & Engineering Governance',
+    '身份认证、权限控制、接口规范与质量保障':'Authentication, authorization, API standards, and quality assurance',
+    'Engineering Practices · 工程方法与交付能力':'Engineering Practices',
+    '01. Architecture & Design · 架构设计':'01. Architecture & Design',
+    '02. Engineering & Integration · 工程实现与系统集成':'02. Engineering & Integration',
+    '03. Production & Delivery · 生产级交付':'03. Production & Delivery',
+    '面向独立产品交付的全栈工程：前端、Go / Python 服务、数据访问，以及认证、API 与工程化质量闭环。':'Full-stack engineering for independent product delivery: frontend, Go/Python services, data access, plus authentication, APIs, and an engineering quality loop.',
+    '02. Backend Services · 后端服务':'02. Backend Services',
+    '04. Auth, API & Quality · 认证、接口与质量':'04. Auth, API & Quality',
+    'Project Practice · 工程实践':'Project Practice',
+    '按产品形态归类，覆盖管理后台、服务骨架、图谱 ORM、认证服务与平台控制面。':'Grouped by product form—covering admin scaffolds, service toolkits, graph ORM, auth services, and platform control planes.',
+    'Admin Scaffold':'Admin Scaffold',
+    'Service Toolkit':'Service Toolkit',
+    'Graph ORM':'Graph ORM',
+    'Auth Service':'Auth Service',
+    'Platform Control Plane':'Platform Control Plane',
+    'Kubernetes Client':'Kubernetes Client',
+    'Platform Engineering & Cloud Native':'Platform Engineering & Cloud Native',
+    'CAPABILITIES':'CAPABILITIES',
+    '覆盖 Harness Engineering、数据平台、建模算法、全栈工程与云原生交付，具备从技术架构设计到生产级落地的端到端能力，注重系统的可扩展性、可审计性与可运维性。':'Covers Harness Engineering, data platforms, modeling algorithms, full-stack engineering, and cloud-native delivery—with end-to-end capability from technical architecture to production rollout, emphasizing scalability, auditability, and operability.',
+    '面向生产环境的智能体架构设计、运行时编排与知识增强能力。':'Production-oriented agent architecture, runtime orchestration, and knowledge augmentation.',
+    '架构与推理范式':'Architecture & reasoning patterns',
+    'LangGraph · Multi-Agent · ReAct · Plan-and-Solve':'LangGraph · Multi-Agent · ReAct · Plan-and-Solve',
+    '运行时与工具编排':'Runtime & tool orchestration',
+    'Agent Harness · MCP · Skills · Workflow Orchestration':'Agent Harness · MCP · Skills · Workflow Orchestration',
+    '检索与上下文工程':'Retrieval & context engineering',
+    'RAG · GraphRAG · Memory · Tool Use · Context Management':'RAG · GraphRAG · Memory · Tool Use · Context Management',
+    '数据接入、平台治理与面向分析场景的智能问数能力。':'Data ingestion, platform governance, and analytics-oriented intelligent Q&A.',
+    '数据计算与接入':'Data compute & ingestion',
+    'NumPy · Pandas · PySpark · Hive · Flink · CDC':'NumPy · Pandas · PySpark · Hive · Flink · CDC',
+    '平台与数据治理':'Platform & data governance',
+    '智能分析与问数':'Intelligent analytics & Q&A',
+    'Data Agent · Text-to-SQL · 自然语言数据分析':'Data Agent · Text-to-SQL · natural-language analytics',
+    '经典机器学习':'Classical machine learning',
+    '分类':'Classification',
+    '回归':'Regression',
+    '聚类':'Clustering',
+    '聚类 · 主题 · 关联':'Clustering · Topic · Association',
+    '序列 · 集成':'Sequence · Ensemble',
+    '降维':'Dimensionality reduction',
+    'PCA · SVD':'PCA · SVD',
+    'Naive Bayes · Logistic Regression · SVM · Decision Tree · KNN · MaxEnt':'Naive Bayes · Logistic Regression · SVM · Decision Tree · KNN · MaxEnt',
+    'Linear Regression · Ridge · Lasso · Tree Regression':'Linear Regression · Ridge · Lasso · Tree Regression',
+    'K-Means · Hierarchical Clustering · LDA · pLSA · EM · Apriori · FP-Growth':'K-Means · Hierarchical Clustering · LDA · pLSA · EM · Apriori · FP-Growth',
+    'HMM · MEMM · CRF · AdaBoost · GBDT · XGBoost · LightGBM':'HMM · MEMM · CRF · AdaBoost · GBDT · XGBoost · LightGBM',
+    '典型学习任务：回归（连续值预测）、分类（标签判别）、聚类（无监督分群）':'Typical tasks: regression (continuous prediction), classification (label discrimination), clustering (unsupervised grouping)',
+    '深度学习与 NLP':'Deep learning & NLP',
+    '深度学习 · NLP':'Deep learning · NLP',
+    '深度学习 · Vision & Gen':'Deep learning · Vision & Gen',
+    '深度学习 · Graph':'Deep learning · Graph',
+    'Analytics':'Analytics',
+    'PageRank · HITS':'PageRank · HITS',
+    'Embedding':'Embedding',
+    'DeepWalk · LINE · node2vec · SDNE · struc2vec · EGES':'DeepWalk · LINE · node2vec · SDNE · struc2vec · EGES',
+    'Message Passing':'Message passing',
+    'GCN · GAT · GraphSAGE':'GCN · GAT · GraphSAGE',
+    'Signed · Directed':'Signed · Directed',
+    'SGCN · SiGAT · SDGNN':'SGCN · SiGAT · SDGNN',
+    'Heterogeneous':'Heterogeneous',
+    'HAN · GTN · metapath2vec · GATNE · BiNE':'HAN · GTN · metapath2vec · GATNE · BiNE',
+    'Dynamic':'Dynamic',
+    'DySAT · EvolveGCN · TGAT · DGNN':'DySAT · EvolveGCN · TGAT · DGNN',
+    '深度学习 · RL':'Deep learning · RL',
+    'Foundations':'Foundations',
+    'MDP · MRP · POMDP · Bellman':'MDP · MRP · POMDP · Bellman',
+    'Bootstrapping':'Bootstrapping',
+    'MC · TD · DP · n-step TD · TD(λ)':'MC · TD · DP · n-step TD · TD(λ)',
+    'Tabular':'Tabular',
+    'Q-Learning · SARSA':'Q-Learning · SARSA',
+    'Deep Value':'Deep value',
+    'DQN · Double DQN · Prioritized ER':'DQN · Double DQN · Prioritized ER',
+    'Policy · Actor-Critic':'Policy · Actor-Critic',
+    'Policy Gradient · Actor-Critic · PPO · DDPG':'Policy Gradient · Actor-Critic · PPO · DDPG',
+    'Word Repr.':'Word representation',
+    'Autoencoder LM':'Autoencoder LM',
+    'Autoregressive LM':'Autoregressive LM',
+    'Sequence':'Sequence',
+    'Vision':'Vision',
+    'Backbone':'Backbone',
+    'LeNet · AlexNet · ResNet · ViT · Swin · MobileViT · CapsNet':'LeNet · AlexNet · ResNet · ViT · Swin · MobileViT · CapsNet',
+    'Detection':'Detection',
+    'Faster R-CNN · YOLO':'Faster R-CNN · YOLO',
+    'Classical CV':'Classical CV',
+    'Morphology · Binary Ops · Hough · Augmentation':'Morphology · Binary Ops · Hough · Augmentation',
+    'OpenCV':'OpenCV',
+    'OpenCV · cv2 Pipeline':'OpenCV · cv2 Pipeline',
+    'Generative':'Generative',
+    'One-Hot · GloVe · Word2Vec · FastText · TextCNN · ELMo':'One-Hot · GloVe · Word2Vec · FastText · TextCNN · ELMo',
+    'Transformer · Transformer-XL':'Transformer · Transformer-XL',
+    'BERT · ALBERT · RoBERTa · ERNIE · XLNet · BART · T5':'BERT · ALBERT · RoBERTa · ERNIE · XLNet · BART · T5',
+    'GPT-1 · GPT-2 · GPT-3 · InstructGPT':'GPT-1 · GPT-2 · GPT-3 · InstructGPT',
+    'RNN · LSTM · Attention':'RNN · LSTM · Attention',
+    'GAN · U-Net · VAE · Flow':'GAN · U-Net · VAE · Flow',
+    'Protein':'Protein',
+    'ESM · AlphaFold2':'ESM · AlphaFold2',
+    '覆盖经典建模、深度网络、训练框架与模型全生命周期工程。':'Classical modeling, deep networks, training frameworks, and full model lifecycle engineering.',
+    '训练与推理框架':'Training & inference frameworks',
+    'PyTorch · TensorFlow · Scikit-learn':'PyTorch · TensorFlow · Scikit-learn',
+    'MLOps 与模型工程':'MLOps & model engineering',
+    'Feature Engineering · Model Evaluation · Cross-Validation · Ensembling · Explainability · Deployment':'Feature Engineering · Model Evaluation · Cross-Validation · Ensembling · Explainability · Deployment',
+    '支撑独立产品交付的前后端开发、数据访问与工程化质量保障。':'Full-stack development, data access, and engineering quality for independent product delivery.',
+    '前端工程':'Frontend engineering',
+    'React · Vue · TypeScript · HTML · CSS':'React · Vue · TypeScript · HTML · CSS',
+    '后端与服务架构':'Backend & service architecture',
+    'Go · Python · Java · Microservices · Serverless':'Go · Python · Java · Microservices · Serverless',
+    '持久化与缓存':'Persistence & caching',
+    'SQL · PostgreSQL · MySQL · Redis · Kafka · RabbitMQ':'SQL · PostgreSQL · MySQL · Redis · Kafka · RabbitMQ',
+    '集成与交付质量':'Integration & delivery quality',
+    'API Integration · AuthN/AuthZ · Automated Testing · 全栈协同交付':'API Integration · AuthN/AuthZ · Automated Testing · full-stack collaborative delivery',
+    '企业级平台架构、云原生运维与多云环境落地经验。':'Enterprise platform architecture, cloud-native operations, and multi-cloud delivery.',
+    '平台与 API 治理':'Platform & API governance',
+    'Microservices · API Design & Governance · Enterprise Platform':'Microservices · API Design & Governance · Enterprise Platform',
+    'Kubernetes · Docker · CI/CD · Automated Release':'Kubernetes · Docker · CI/CD · Automated Release',
+    '多云基础设施':'Multi-cloud infrastructure',
+    'Microsoft Azure · Alibaba Cloud · Tencent Cloud':'Microsoft Azure · Alibaba Cloud · Tencent Cloud',
+    '经历与教育':'Experience and education',
+    '生物制药领域 · Manager Data Scientist':'Biopharmaceuticals · Manager Data Scientist',
+    'CMC 数据、算法与智能化能力':'CMC data, algorithms, and intelligent systems',
+    '专业能力：具备生物药 CMC 场景的算法研发、数据架构与 AI Agent 应用设计能力，能够将业务需求转化为可交付的技术方案\n技术架构：熟悉数据建模、批流处理、知识图谱、RAG、工作流编排与云原生交付，具备企业级平台架构经验\n工程交付：覆盖需求分析、方案设计、研发实施、测试发布与运维治理，能够推动算法、数据与 Agent 能力产品化落地':'Expertise: Algorithm R&D, data architecture, and AI Agent application design for biologics CMC, translating business needs into deliverable technical solutions\nArchitecture: Data modeling, batch and stream processing, knowledge graphs, RAG, workflow orchestration, cloud-native delivery, and enterprise platform architecture\nDelivery: End-to-end ownership across requirements, solution design, implementation, testing, release, and operations, turning algorithms, data, and Agent capabilities into production-ready products',
+    '科技企业 · 算法实习生':'Technology company · Algorithm intern',
+    '文档智能与信息抽取':'Document intelligence and information extraction',
+    '参与 OCR、文档解析与命名实体识别方案研究，积累非结构化信息处理及团队工程协作经验。':'Researched OCR, document parsing, and named entity recognition, building experience in unstructured information processing and engineering collaboration.',
+    '互联网企业 · 算法实习生':'Internet company · Algorithm intern',
+    '大规模实体关系识别':'Large-scale entity relationship identification',
+    '参与名称结构化、候选召回与语义匹配算法研发，形成大规模数据场景下的建模与评估经验。':'Developed name structuring, candidate retrieval, and semantic matching methods for modeling and evaluation at scale.',
+    '计算机相关专业 · 硕士':'Computer Science · M.Sc.',
+    '计算机科学与技术（NLP 方向）':'Computer Science (NLP focus)',
+    '研究方向：自然语言处理、命名实体识别、预训练语言模型\n获奖荣誉：第十七届中国研究生数学建模竞赛全国一等奖、居家科研二等奖、学业奖学金二等奖\n主修课程：算法与复杂性、自然语言处理技术、矩阵分析与应用、数理统计与随机过程、机器学习、深度学习':'Research: Natural Language Processing, Named Entity Recognition, Pre-trained Language Models\nHonors: National First Prize (17th China Graduate Mathematical Contest in Modeling), Second Prize (Home Research Competition), Second-Class Academic Scholarship\nCore courses: Algorithms & Complexity, Natural Language Processing, Matrix Analysis & Applications, Mathematical Statistics & Stochastic Processes, Machine Learning, Deep Learning',
+    '信息系统相关专业 · 学士':'Information Systems · B.Sc.',
+    '信息管理与信息系统':'Information Management and Information Systems',
+    '获奖荣誉：第三届吉林省互联网+大学生创新创业省铜奖、第三届图灵杯 ACM 程序设计比赛（团队赛）全国赛三等奖、专业一、二等奖学金多次\n主修课程：C++、Java、数据结构、数据库系统概论、计算机网络、计算机组成原理、操作系统、Linux 系统':'Honors: Bronze Award (3rd Jilin Province Internet+ Innovation & Entrepreneurship Competition), National Third Prize (3rd Turing Cup ACM Team Contest), multiple first- and second-class academic scholarships\nCore courses: C++, Java, Data Structures, Database Systems, Computer Networks, Computer Organization, Operating Systems, Linux',
+    '我会持续分享项目拆解、架构选择、踩坑记录与学习笔记——涵盖 Agent、数据平台、机器学习与 CMC 数字化等方向，希望帮助读者更快建立自己的判断框架。':'I share breakdowns, architecture choices, lessons learned, and notes on Agents, data platforms, ML, and CMC digitalization.',
+    '如果你对 Agent Harness、企业数据平台、CMC 数字化、机器学习工程或知识管理感兴趣，欢迎通过 GitHub 联系交流。':'Interested in Agent Harness, enterprise data platforms, CMC digitalization, ML engineering, or knowledge management? Reach out on GitHub.',
+    '⌂ 个人站点':'⌂ Personal site',
+    '算法、数据平台与 Agent Harness 的工程实践者。':'An engineer focused on algorithms, data platforms, and Agent Harness.',
+    '从 0 到 1 搭建数据底座与 DevOps 平台，在 CMC 场景交付可工具接地、结论可追溯的智能体系统；并持续记录架构选择与实践复盘。':'Building data foundations and DevOps from zero to one; delivering traceable, tool-grounded Agents in CMC—and documenting architecture choices along the way.',
+    'AI Agent、数据工程、机器学习与平台架构实践。':'AI agents, data engineering, machine learning, and platform architecture.',
+    'Agent、数据平台、DevOps、机器学习、深度学习与 CMC 生物制药实践。':'Agents, data platforms, DevOps, machine learning, deep learning, and CMC biopharmaceutical practice.',
+    '个人技术门户，记录 Agent、数据平台、DevOps、机器学习、深度学习与 CMC 生物制药实践。':'A personal tech hub for agents, data platforms, DevOps, machine learning, deep learning, and CMC biopharmaceutical practice.',
+    '学习笔记 · Boyang Wang':'Study notes · Boyang Wang',
+    'Markdown 结构化学习笔记，来自 personal-knowledge-wiki 的 wiki 目录。':'Structured Markdown study notes from the wiki folder in personal-knowledge-wiki.',
+    '学习笔记':'Study notes',
+    '展示 wiki 子模块中的 Markdown 笔记（提炼自 raw 资料）。经审核对外发布的副本仍见':'Markdown notes from the wiki submodule (distilled from raw materials). Reviewed public copies are in the',
+    '知识库 ↗':'Knowledge base ↗',
+    '笔记目录':'Notes directory',
+    '全部笔记':'All notes',
+    '渲染 Markdown 正文；含 draft 状态条目，便于持续迭代。':'Renders Markdown bodies, including draft entries for ongoing iteration.',
+    '暂无 wiki 笔记。在':'No wiki notes yet. Add Markdown under',
+    '添加 Markdown 并 push 后重新部署门户即可。':'then redeploy the portal.',
+    '与知识库的区别':'Notes vs knowledge base',
+    '读取':'reads',
+    '（迭代中）；':' (work in progress);',
+    '（审核后公开）。':' (reviewed public).',
+    '← 返回笔记':'← Back to notes',
+    'Wiki 笔记':'Wiki note',
+    '若该主题已有审核版，可在':'If a reviewed version exists, see the',
+    '查看 publish 副本（路径相同时）。':' entry in the knowledge base (when paths match).',
+    '篇 wiki 笔记':' wiki notes',
+    '已关联 wiki':'Wiki linked',
+    '切换到英文':'Switch to English',
+    '1. 为什么随机拆分可能不够':'1. Why random splits may fail',
+    '如果同一实验、批次或小罐—大罐配对的样本同时出现在训练集和验证集，模型可能间接记住相近样本，得到偏乐观的指标。':'If samples from the same experiment, batch, or small-to-large paired runs appear in both train and validation sets, the model may memorize similar examples and report overly optimistic metrics.',
+    '2. 按业务实体分组':'2. Group by business entities',
+    '先确定真正独立的分组单位，再执行 GroupKFold 或等价的分组策略。预处理、特征选择和调参都应限制在每个训练折内部，避免验证信息进入训练流程。':'Identify truly independent grouping units first, then use GroupKFold or an equivalent strategy. Preprocessing, feature selection, and tuning must stay inside each training fold so validation information never leaks into training.',
+    '3. OOF 与独立测试集的职责':'3. Roles of OOF and a holdout test set',
+    'OOF 预测可用于比较候选方案和观察整体误差；独立测试集应尽量锁定，直到模型和参数选择完成后再进行最终评估。指标之外，也要检查残差、分组表现和适用范围。':'OOF predictions help compare candidates and inspect overall error; lock a holdout test set until modeling and tuning are done, then run a final evaluation. Beyond metrics, review residuals, group-level performance, and applicability.',
+    '1. 分层评估':'1. Layered evaluation',
+    '最终答案质量只是一个维度。还应评估任务是否完成、工具选择是否正确、参数是否符合 schema、是否遵守权限边界，以及执行成本和响应延迟。':'Final answer quality is only one dimension. Also measure task completion, correct tool choice, schema-valid parameters, permission boundaries, cost, and latency.',
+    '2. 用可复现的评估集':'2. Use reproducible evaluation sets',
+    '建立覆盖常见、边界和失败场景的测试集，记录输入、期望行为和评分标准。模型、提示词、工具或工作流改动后，运行回归评估。':'Build test sets for common, edge, and failure cases with inputs, expected behavior, and rubrics. Run regression evaluation after changing models, prompts, tools, or workflows.',
+    '3. 评估轨迹与失败原因':'3. Evaluate trajectories and failure modes',
+    '保留关键步骤的结构化日志，区分检索失败、规划失败、工具失败和最终生成失败。失败分类能帮助团队优先修复系统短板，而不是只修改提示词。':'Keep structured logs for critical steps and separate retrieval, planning, tool, and generation failures. Failure taxonomy helps teams fix systemic gaps instead of only tweaking prompts.',
+    'Skill':'Skill',
+    'Agent Skill · Boyang Wang':'Agent Skills · Boyang Wang',
+    '收藏 Cursor Agent Skill，来源 personal-knowledge-wiki/raw/4-Skill。':'A collection of Cursor Agent Skills from personal-knowledge-wiki/raw/4-Skill.',
+    '可复用的 Agent 工作流与规范 · 每个目录一份':'Reusable Agent workflows and conventions · one',
+    '个 Skill':' skills',
+    '未找到目录':'Directory not found',
+    '目录':'Sections',
+    '总览':'Overview',
+    '遵循 Cursor Skill 格式：':'Follow the Cursor Skill format:',
+    '写在 YAML 头；正文为 Agent 执行说明。':' in YAML frontmatter; body text for Agent instructions.',
+    'Wiki 仓库 ↗':'Wiki repo ↗',
+    '暂无 Skill。在 wiki 仓库':'No skills yet. In the wiki repo, add',
+    '下添加文件，保存后重新构建站点即可出现在此。':' then rebuild the site to list them here.',
+    '文件约定':'File conventions',
+    '遵循 Cursor Skill 格式：frontmatter 含':'Follow the Cursor Skill format: frontmatter with',
+    '；正文为 Agent 执行说明。可选子目录':'; body text for Agent instructions. Optional subfolders like',
+    '等不会被当作独立 Skill。':' are not treated as separate skills.',
+    '← 返回 Skill':'← Back to skills',
+    '未找到 Skill 目录':'Skill directory not found',
+  });
+  const enToZh = Object.fromEntries(Object.entries(zhToEn).map(([zh,en]) => [en,zh]));
+  const dictKeysByLength = Object.keys(zhToEn).sort((a, b) => b.length - a.length);
+  const enPatterns = [
+    [/阅读约\s*(\d+)\s*分钟/g, '~$1 min read'],
+    [/阅读\s*(\d+)\s*分钟/g, '$1 min read'],
+    [/(\d+)\s*篇笔记/g, '$1 notes'],
+    [/(\d+)\s*个 Skill/g, '$1 skills'],
+  ];
+  const zhPatterns = [
+    [/~\s*(\d+)\s*min read/g, '阅读约 $1 分钟'],
+    [/(\d+)\s*min read/g, '阅读 $1 分钟'],
+    [/(\d+)\s*notes/g, '$1 篇笔记'],
+    [/(\d+)\s*skills/g, '$1 个 Skill'],
+  ];
+  const transformText = (core, lang, dict) => {
+    if (!core) return core;
+    let translated = core;
+    const keys = lang === 'en' ? dictKeysByLength : Object.keys(dict).sort((a, b) => b.length - a.length);
+    for (const key of keys) {
+      if (!translated.includes(key)) continue;
+      translated = translated.split(key).join(dict[key]);
+    }
+    const patterns = lang === 'en' ? enPatterns : zhPatterns;
+    for (const [pattern, replacement] of patterns) translated = translated.replace(pattern, replacement);
+    return translated;
+  };
+  const translate = (lang) => {
+    const dict = lang === 'en' ? zhToEn : enToZh;
+    const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    while (textWalker.nextNode()) textNodes.push(textWalker.currentNode);
+    textNodes.forEach((node) => {
+      const value = node.nodeValue ?? '';
+      const match = value.match(/^(\s*)([\s\S]*?)(\s*)$/);
+      if (!match || !match[2]) return;
+      const translated = transformText(match[2], lang, dict);
+      if (translated !== match[2]) node.nodeValue = `${match[1]}${translated}${match[3]}`;
+    });
+    document.querySelectorAll('[placeholder],[aria-label],[title]').forEach((el) => {
+      for (const attr of ['placeholder','aria-label','title']) {
+        const value = el.getAttribute(attr);
+        if (!value) continue;
+        const next = transformText(value, lang, dict);
+        if (next !== value) el.setAttribute(attr, next);
+      }
+    });
+    const metaDescription = document.querySelector('meta[name="description"]');
+    if (metaDescription) {
+      const content = metaDescription.getAttribute('content');
+      if (content) {
+        const next = transformText(content, lang, dict);
+        if (next !== content) metaDescription.setAttribute('content', next);
+      }
+    }
+    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+    localStorage.setItem('language', lang);
+    const titleMap = {'关于我 · Boyang Wang':'About · Boyang Wang','技术博客 · Boyang Wang':'Technical blog · Boyang Wang','学习笔记 · Boyang Wang':'Study notes · Boyang Wang','技术知识库 · Boyang Wang':'Knowledge base · Boyang Wang','Agent Skill · Boyang Wang':'Agent Skills · Boyang Wang','Boyang Wang · AI & Data Engineering':'Boyang Wang · AI & Data Engineering'};
+    const reverseTitleMap = Object.fromEntries(Object.entries(titleMap).map(([zh,en]) => [en,zh]));
+    const titleSuffix = ' · Boyang Wang';
+    if (document.title.endsWith(titleSuffix)) {
+      const titleCore = document.title.slice(0, -titleSuffix.length);
+      const nextCore = transformText(titleCore, lang, dict);
+      if (nextCore !== titleCore) document.title = `${nextCore}${titleSuffix}`;
+    }
+    if (lang === 'en' && titleMap[document.title]) document.title = titleMap[document.title];
+    if (lang !== 'en' && reverseTitleMap[document.title]) document.title = reverseTitleMap[document.title];
+    const languageButton = document.querySelector('#language-toggle');
+    if (languageButton) {
+      const english = lang === 'en';
+      languageButton.textContent = english ? 'ZH' : 'EN';
+      languageButton.setAttribute('aria-label', english ? 'Switch to Chinese' : '切换到英文');
+      languageButton.setAttribute('title', english ? 'Switch to Chinese' : '切换到英文');
+    }
+  };
+  if (localStorage.getItem('language') === 'en') translate('en');
+  window.addEventListener('language-change', (event) => translate(event.detail));
+</script> </body></html> <script type="module">const g=[...document.querySelectorAll("[data-page-zh][data-page-en]")],i=c=>{g.forEach(a=>{a.textContent=c==="en"?a.dataset.pageEn??"":a.dataset.pageZh??""})};i(document.documentElement.lang);window.addEventListener("language-change",c=>{i(c.detail)});const s=[...document.querySelectorAll(".post-toc-link")];if(s.length>0){const c=new Map(s.map(e=>[decodeURIComponent(e.hash.slice(1)),e])),a=window.expandTocBranchForLink,r=e=>{s.forEach(n=>{const t=decodeURIComponent(n.hash.slice(1))===e;n.classList.toggle("is-active",t),t?(n.setAttribute("aria-current","location"),a?.(n)):n.removeAttribute("aria-current")})},o=[...document.querySelectorAll(".prose h2[id], .prose h3[id], .prose h4[id], .prose h5[id]")].filter(e=>c.has(e.id));if(o.length>0){r(o[0].id);const e=()=>{const l=window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-2?o[o.length-1]:o.reduce((h,d)=>d.getBoundingClientRect().top<=112?d:h,o[0]);r(l.id)},n=new IntersectionObserver(e,{rootMargin:"-96px 0px -65% 0px",threshold:[0,1]});o.forEach(t=>n.observe(t)),window.addEventListener("scroll",e,{passive:!0}),s.forEach(t=>t.addEventListener("click",()=>r(decodeURIComponent(t.hash.slice(1)))))}}</script> 
